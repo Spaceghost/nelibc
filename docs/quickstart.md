@@ -164,6 +164,26 @@ working-directory changes, and synchronous child setup errors on Zig/glibc,
 GCC/glibc, Zig/musl, and TinyCC/glibc. It avoids standalone validation details
 that differ between host libcs.
 
+### Resolve a hostname with standalone Nelibc
+
+Use `getaddrinfo`, `freeaddrinfo`, and `gai_strerror` from `<netdb.h>`.
+Standalone builds handle numeric IPv4 and IPv6 addresses, consult
+`/etc/hosts` and `/etc/services`, and use the servers and search domains in
+`/etc/resolv.conf` for DNS A and AAAA queries. DNS aliases are followed and
+truncated UDP responses are retried over TCP. Reverse lookup and
+`AI_ADDRCONFIG` are outside the current standalone API coverage.
+Hybrid builds use the host's resolver.
+
+Run the smoke tests with:
+
+```sh
+make smoke-netdb-standalone-gcc smoke-netdb-standalone-zig
+```
+
+The tests use an unprivileged loopback DNS server and temporary configuration
+files. They cover numeric and file-based results, DNS search and aliases,
+TCP fallback, malformed and mismatched replies, and concurrent queries.
+
 ### Use POSIX message queues
 
 The archive includes `mqueue.h` functions for opening, sending, receiving,

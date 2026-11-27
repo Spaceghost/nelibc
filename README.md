@@ -50,7 +50,7 @@ x86_64-unknown-cosmo-cc -fno-builtin app.c build/libnelibc-cosmo.a -o app
 | Math | Broad real and complex coverage | Broad; edge cases remain |
 | Stdio | Mostly host libc | Partial Nelua implementation |
 | Files, processes, threads | Host and Nelua mix | Linux x86-64 base; gaps remain |
-| Locale, wide chars, networking | Host and Nelua mix | Partial; resolver APIs remain |
+| Locale, wide chars, networking | Host and Nelua mix | Partial; forward address lookup through `getaddrinfo` |
 
 Hybrid archives add Nelua implementations while uncovered symbols continue to
 come from the selected host libc. Standalone is a separate profile with its

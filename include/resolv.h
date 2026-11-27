@@ -1,9 +1,8 @@
 #ifndef NELIBC_RESOLV_WRAPPER_H
 #define NELIBC_RESOLV_WRAPPER_H
 
-/* Hybrid builds use the host's <resolv.h>. The standalone profile has no
- * resolver: only the DNS name helpers dn_expand and dn_skipname
- * (src/stdio_extras_adapter.c, after musl 1.2.5). */
+/* Standalone hostname lookup is exposed through <netdb.h>. This header
+ * exposes the DNS name helpers implemented in src/stdio_extras_adapter.c. */
 #ifdef NELIBC_STANDALONE
 
 #ifdef __cplusplus
