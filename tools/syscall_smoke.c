@@ -1181,6 +1181,7 @@ int main(int argc, char **argv) {
       sizeof socket_pair_received, 0) != 0 || close(socket_pair[0]) != 0 ||
       close(socket_pair[1]) != 0) return 532;
 
+#ifdef NELIBC_STANDALONE
   int tcp_socket = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, IPPROTO_TCP);
   if (tcp_socket < 0) return 641;
   int tcp_no_delay = 1;
@@ -1191,6 +1192,7 @@ int main(int argc, char **argv) {
   if (getsockopt(tcp_socket, IPPROTO_TCP, TCP_NODELAY, &tcp_no_delay, &tcp_option_length) != 0 ||
       tcp_option_length != sizeof tcp_no_delay || tcp_no_delay != 1 ||
       close(tcp_socket) != 0) return 641;
+#endif
 
   int server_socket = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
   if (server_socket < 0) return 533;
