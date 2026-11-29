@@ -20,6 +20,7 @@ struct nelibc_host_result {
 
 int nelibc_address_parse(const char *text, struct nelibc_address *address);
 int nelibc_dns_lookup(const char *name, int family, struct nelibc_host_result *result);
+int nelibc_dns_reverse(const char *name, char canonical[NETDB_NAME_SIZE]);
 
 /* Discard the remainder of an overlong line before parsing the next record. */
 int nelibc_netdb_line(FILE *file, char *line, size_t size);

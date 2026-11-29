@@ -100,6 +100,7 @@ OPERATIONS = [
     ("msgsnd", 69), ("msgrcv", 70), ("msgctl", 71), ("semtimedop", 220),
     ("renameat2", 316),
     ("inotify_init1", 294), ("inotify_add_watch", 254), ("inotify_rm_watch", 255),
+    ("sendmmsg", 307), ("recvmmsg", 299), ("getcpu", 309),
 ]
 
 NELUA_MODULES = [

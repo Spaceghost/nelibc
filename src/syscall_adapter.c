@@ -4,13 +4,22 @@
  * leave it out. */
 #include <stdarg.h>
 #include <stdint.h>
+#include <errno.h>
+#include <sys/epoll.h>
 #include <sys/inotify.h>
+#include <sys/socket.h>
+#include <sys/statfs.h>
+#include <sys/sysinfo.h>
 
 #include "nelibc_sys.h"
 
 extern long nelibc_raw_syscall6(unsigned long number, unsigned long a1, unsigned long a2,
 	unsigned long a3, unsigned long a4, unsigned long a5, unsigned long a6);
 extern int *nelibc_errno_location(void);
+extern long nelibc_cancellable_sys6(unsigned long operation, unsigned long a1,
+                                    unsigned long a2, unsigned long a3,
+                                    unsigned long a4, unsigned long a5,
+                                    unsigned long a6);
 
 static long syscall_result(long result)
 {
@@ -57,4 +66,62 @@ int inotify_rm_watch(int fd, int watch)
 {
 	return (int)syscall_result(nelibc_sys3(NELIBC_SYS_INOTIFY_RM_WATCH,
 	                                      (unsigned long)fd, (unsigned long)watch, 0));
+}
+
+/* Linux's variadic prctl ABI passes all option words in registers on both
+ * supported architectures. The kernel consumes only the words for its option. */
+int prctl_words(int option, unsigned long a2, unsigned long a3,
+                unsigned long a4, unsigned long a5) __asm__("prctl");
+
+int prctl_words(int option, unsigned long a2, unsigned long a3,
+                unsigned long a4, unsigned long a5)
+{
+	return (int)syscall_result(nelibc_sys6(NELIBC_SYS_PRCTL,
+	                                      (unsigned long)option, a2, a3, a4, a5, 0));
+}
+
+int sendmmsg(int fd, struct mmsghdr *messages, unsigned int count, int flags)
+{
+	return (int)syscall_result(nelibc_cancellable_sys6(NELIBC_SYS_SENDMMSG,
+	                          (unsigned long)fd, (uintptr_t)messages, count,
+	                          (unsigned long)flags, 0, 0));
+}
+
+int recvmmsg(int fd, struct mmsghdr *messages, unsigned int count, int flags,
+             struct timespec *timeout)
+{
+	return (int)syscall_result(nelibc_cancellable_sys6(NELIBC_SYS_RECVMMSG,
+	                          (unsigned long)fd, (uintptr_t)messages, count,
+	                          (unsigned long)flags, (uintptr_t)timeout, 0));
+}
+
+int sysinfo(struct sysinfo *info)
+{
+	return (int)syscall_result(nelibc_sys3(NELIBC_SYS_SYSINFO, (uintptr_t)info, 0, 0));
+}
+
+int statfs(const char *path, struct statfs *info)
+{
+	return (int)syscall_result(nelibc_sys3(NELIBC_SYS_STATFS,
+	                                      (uintptr_t)path, (uintptr_t)info, 0));
+}
+
+int fstatfs(int fd, struct statfs *info)
+{
+	return (int)syscall_result(nelibc_sys3(NELIBC_SYS_FSTATFS,
+	                                      (unsigned long)fd, (uintptr_t)info, 0));
+}
+
+int epoll_create(int size)
+{
+	if (size <= 0) return (int)syscall_result(-EINVAL);
+	return epoll_create1(0);
+}
+
+int sched_getcpu(void)
+{
+	unsigned int cpu;
+	long result = nelibc_sys3(NELIBC_SYS_GETCPU, (uintptr_t)&cpu, 0, 0);
+	if (result < 0) return (int)syscall_result(result);
+	return (int)cpu;
 }

@@ -677,4 +677,13 @@ static const unsigned short linux_aarch64_numbers[NELIBC_SYS_COUNT] = {
 #ifdef __NR_inotify_rm_watch
   [NELIBC_SYS_INOTIFY_RM_WATCH] = __NR_inotify_rm_watch + 1,
 #endif
+#ifdef __NR_sendmmsg
+  [NELIBC_SYS_SENDMMSG] = __NR_sendmmsg + 1,
+#endif
+#ifdef __NR_recvmmsg
+  [NELIBC_SYS_RECVMMSG] = __NR_recvmmsg + 1,
+#endif
+#ifdef __NR_getcpu
+  [NELIBC_SYS_GETCPU] = __NR_getcpu + 1,
+#endif
 };

@@ -70,10 +70,15 @@ _Static_assert(offsetof(struct epoll_event, data) == 4, "Linux x86_64 epoll_even
 #include <signal.h>
 #include <termios.h>
 #ifdef NELIBC_STANDALONE
+#include <dlfcn.h>
 #include <iconv.h>
 #include <netinet/tcp.h>
 #include <resolv.h>
 #include <sys/inotify.h>
+#include <sys/prctl.h>
+#include <sys/statfs.h>
+#include <sys/sysinfo.h>
+#include <sys/sysmacros.h>
 #endif
 #include <setjmp.h>
 #ifdef NELIBC_TESTING
@@ -1078,6 +1083,50 @@ static int inotify_smoke(void) {
   return status;
 }
 
+static int static_loader_smoke(void) {
+  if (dlerror() || dlopen("missing.so", RTLD_NOW) || !dlerror() || dlerror())
+    return 644;
+  if (dlsym(RTLD_DEFAULT, "missing") || !dlerror() || dlerror()) return 644;
+  if (dlclose(NULL) != -1 || !dlerror() || dlerror()) return 644;
+  return 0;
+}
+
+static int linux_process_smoke(void) {
+  char original[16], current[16];
+  if (prctl(PR_GET_NAME, original) || prctl(PR_SET_NAME, "nelibc-smoke") ||
+      prctl(PR_GET_NAME, current) || prctl(PR_SET_NAME, original) ||
+      strcmp(current, "nelibc-smoke")) return 645;
+  struct sysinfo memory;
+  if (sysinfo(&memory) || !memory.totalram || !memory.mem_unit) return 645;
+  struct statfs by_path, by_fd;
+  int fd = open(".", O_RDONLY | O_CLOEXEC);
+  if (fd < 0 || statfs(".", &by_path) || fstatfs(fd, &by_fd) || close(fd) ||
+      by_path.f_type != by_fd.f_type || by_path.f_bsize != by_fd.f_bsize) return 645;
+  dev_t dev = makedev(0x1234abcd, 0xabcd1234);
+  if (major(dev) != 0x1234abcd || minor(dev) != 0xabcd1234) return 645;
+  return 0;
+}
+
+static int socket_batch_smoke(void) {
+  int sockets[2];
+  if (socketpair(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0, sockets)) return 646;
+  char output[2] = {'a', 'b'}, input[2] = {0};
+  struct iovec tx[2] = {{&output[0], 1}, {&output[1], 1}};
+  struct iovec rx[2] = {{&input[0], 1}, {&input[1], 1}};
+  struct mmsghdr sent[2] = {{{.msg_iov = tx, .msg_iovlen = 1}, 0},
+                          {{.msg_iov = tx + 1, .msg_iovlen = 1}, 0}};
+  struct mmsghdr received[2] = {{{.msg_iov = rx, .msg_iovlen = 1}, 0},
+                              {{.msg_iov = rx + 1, .msg_iovlen = 1}, 0}};
+  if (sendmmsg(sockets[0], sent, 2, 0) != 2 ||
+      recvmmsg(sockets[1], received, 2, MSG_DONTWAIT, NULL) != 2 ||
+      memcmp(output, input, sizeof output)) return 646;
+  for (size_t i = 0; i < 2; ++i)
+    if (sent[i].msg_len != 1 || received[i].msg_len != 1) return 646;
+  if (!IN6_IS_ADDR_UNSPECIFIED(&in6addr_any) || !IN6_IS_ADDR_LOOPBACK(&in6addr_loopback) ||
+      close(sockets[0]) || close(sockets[1])) return 646;
+  return 0;
+}
+
 static int socket_rights_smoke(void) {
   int sockets[2], data[2];
   if (socketpair(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0, sockets) || pipe(data))
@@ -1268,6 +1317,12 @@ int main(int argc, char **argv) {
   if (rights_result) return rights_result;
   int inotify_result = inotify_smoke();
   if (inotify_result) return inotify_result;
+  int loader_result = static_loader_smoke();
+  if (loader_result) return loader_result;
+  int process_result = linux_process_smoke();
+  if (process_result) return process_result;
+  int batch_result = socket_batch_smoke();
+  if (batch_result) return batch_result;
 #endif
 
   int server_socket = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);

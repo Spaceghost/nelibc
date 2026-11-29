@@ -121,6 +121,23 @@ static int expect_interfaces(void)
   return link && loopback;
 }
 
+static int expect_reverse(void)
+{
+  struct sockaddr_in address = {.sin_family = AF_INET, .sin_port = htons(1234)};
+  char host[NI_MAXHOST], service[NI_MAXSERV];
+  inet_pton(AF_INET, "192.0.2.5", &address.sin_addr);
+  if (getnameinfo((struct sockaddr *)&address, sizeof address, host, sizeof host,
+                  service, sizeof service, NI_NAMEREQD) ||
+      strcmp(host, "hosts.fixture.test") || strcmp(service, "fixture")) return 0;
+  inet_pton(AF_INET, "192.0.2.10", &address.sin_addr);
+  if (getnameinfo((struct sockaddr *)&address, sizeof address, host, sizeof host,
+                  service, sizeof service, NI_NAMEREQD | NI_NUMERICSERV) ||
+      strcmp(host, "short.fixture.test") || strcmp(service, "1234")) return 0;
+  if (getnameinfo((struct sockaddr *)&address, sizeof address, host, 4,
+                  NULL, 0, NI_NUMERICHOST) != EAI_OVERFLOW) return 0;
+  return 1;
+}
+
 int main(void)
 {
   if (!expect_host("192.0.2.1", "443", AF_INET, AI_NUMERICHOST, "192.0.2.1", 443, NULL) ||
@@ -153,5 +170,6 @@ int main(void)
   }
   if (!expect_scope()) return 6;
   if (!expect_interfaces()) return 7;
+  if (!expect_reverse()) return 8;
   return 0;
 }

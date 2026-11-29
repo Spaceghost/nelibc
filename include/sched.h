@@ -62,6 +62,7 @@ static inline int nelibc_cpu_count(const void *set, size_t size) {
 #define CPU_COUNT_S(size, set) nelibc_cpu_count((set), (size))
 
 int sched_yield(void);
+int sched_getcpu(void);
 int sched_getaffinity(pid_t process, size_t size, cpu_set_t *mask);
 int sched_setaffinity(pid_t process, size_t size, const cpu_set_t *mask);
 

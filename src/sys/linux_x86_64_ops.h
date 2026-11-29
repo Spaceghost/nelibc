@@ -248,4 +248,7 @@ static const unsigned short nelibc_sys_linux_x86_64_numbers[NELIBC_SYS_COUNT] = 
   294, /* inotify_init1 */
   254, /* inotify_add_watch */
   255, /* inotify_rm_watch */
+  307, /* sendmmsg */
+  299, /* recvmmsg */
+  309, /* getcpu */
 };

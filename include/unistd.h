@@ -17,6 +17,7 @@
 
 extern char **environ;
 int _Fork(void);
+int ttyname_r(int fd, char *name, size_t size);
 
 /* XSI crypt and encrypt, src/crypt_standalone.nelua. */
 char *crypt(const char *, const char *);

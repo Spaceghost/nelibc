@@ -1194,10 +1194,13 @@ local function pthread_cancel_wake(context: *PthreadContext): void
 end
 
 local function pthread_testcancel(): void <cexport, codename 'pthread_testcancel'>
-  local context = pthread_current_context()
+  -- Only registered threads can be cancellation targets. Most cancellation
+  -- points have no request pending and do not need the robust-list refresh.
+  local context = nelibc_thread_current_pthread_context()
   if context == nilptr or context.exiting ~= 0 or
      context.cancel_state == PTHREAD_CANCEL_DISABLE or
      nelibc_atomic_load_int(&context.cancel_pending) == 0 then return end
+  context = pthread_current_context()
   nelibc_atomic_store_int(&context.cancel_pending, 0)
   pthread_context_exit(context, PTHREAD_CANCELED)
 end

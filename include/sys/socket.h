@@ -34,6 +34,22 @@ struct msghdr {
   int msg_flags;
 };
 
+struct timespec;
+struct mmsghdr {
+  struct msghdr msg_hdr;
+  unsigned int msg_len;
+};
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+int sendmmsg(int fd, struct mmsghdr *messages, unsigned int count, int flags);
+int recvmmsg(int fd, struct mmsghdr *messages, unsigned int count, int flags,
+             struct timespec *timeout);
+#ifdef __cplusplus
+}
+#endif
+
 struct cmsghdr {
   size_t cmsg_len;
   int cmsg_level;

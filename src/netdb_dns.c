@@ -17,6 +17,7 @@ enum {
   DNS_PORT = 53,
   DNS_A = 1,
   DNS_CNAME = 5,
+  DNS_PTR = 12,
   DNS_AAAA = 28,
   DNS_IN = 1,
   DNS_SERVER_LIMIT = 3,
@@ -239,6 +240,7 @@ static int read_answers(const unsigned char *packet, size_t size, size_t answers
     const unsigned char *end = packet + size;
     size_t before = result->count;
     char canonical[NETDB_NAME_SIZE] = "";
+    char pointer[NETDB_NAME_SIZE] = "";
     for (unsigned count = dns_word(packet + 6); count; --count) {
       char owner[NETDB_NAME_SIZE];
       int used = expand_name(packet, end, record, owner);
@@ -262,6 +264,9 @@ static int read_answers(const unsigned char *packet, size_t size, size_t answers
             result->count = before;
             return EAI_FAIL;
           }
+        } else if (rrtype == type && type == DNS_PTR) {
+          int expanded = expand_name(packet, end, record, pointer);
+          if (expanded <= 0 || (unsigned)expanded != length || !*pointer) return EAI_FAIL;
         } else if (rrtype == type) {
           if (length != (type == DNS_A ? 4u : 16u)) {
             result->count = before;
@@ -275,6 +280,10 @@ static int read_answers(const unsigned char *packet, size_t size, size_t answers
         }
       }
       record += length;
+    }
+    if (*pointer) {
+      strcpy(result->canonical, pointer);
+      return 0;
     }
     if (result->count != before) return 0;
     if (!*canonical) return EAI_NODATA;
@@ -366,7 +375,7 @@ static int lookup_type(const struct dns_config *config, const char *full_name, u
       if (status != EAI_AGAIN) break;
     }
     if (!status) {
-      strcpy(result->canonical, name);
+      if (type != DNS_PTR) strcpy(result->canonical, name);
       return 0;
     }
     if (status != EAI_NODATA || !strcasecmp(initial, name)) return status;
@@ -422,4 +431,14 @@ int nelibc_dns_lookup(const char *name, int family, struct nelibc_host_result *r
   }
   full_name[length] = 0;
   return absolute_first ? status : lookup_name(&config, full_name, family, result);
+}
+
+int nelibc_dns_reverse(const char *name, char canonical[NETDB_NAME_SIZE])
+{
+  struct dns_config config;
+  struct nelibc_host_result result = {0};
+  read_config(&config);
+  int status = lookup_type(&config, name, DNS_PTR, &result);
+  if (!status) strcpy(canonical, result.canonical);
+  return status;
 }

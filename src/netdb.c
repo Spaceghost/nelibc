@@ -333,3 +333,151 @@ const char *gai_strerror(int error)
     default: return "Unknown address lookup error";
   }
 }
+
+static void reverse_query_name(const struct nelibc_address *address, char query[80])
+{
+  const unsigned char *bytes = address->bytes;
+  static const unsigned char mapped_prefix[12] = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255};
+  if (address->family == AF_INET6 && !memcmp(bytes, mapped_prefix, sizeof mapped_prefix)) {
+    bytes += 12;
+  } else if (address->family == AF_INET6) {
+    static const char hex[] = "0123456789abcdef";
+    char *output = query;
+    for (size_t i = 16; i > 0; --i) {
+      *output++ = hex[bytes[i - 1] & 15];
+      *output++ = '.';
+      *output++ = hex[bytes[i - 1] >> 4];
+      *output++ = '.';
+    }
+    strcpy(output, "ip6.arpa");
+    return;
+  }
+  snprintf(query, 80, "%u.%u.%u.%u.in-addr.arpa", (unsigned)bytes[3],
+           (unsigned)bytes[2], (unsigned)bytes[1], (unsigned)bytes[0]);
+}
+
+static int reverse_hosts(const struct nelibc_address *address, char result[NETDB_NAME_SIZE])
+{
+  FILE *file = fopen("/etc/hosts", "r");
+  if (!file) return 0;
+  char line[1024];
+  int found = 0;
+  while (nelibc_netdb_line(file, line, sizeof line)) {
+    char *rest;
+    char *ip = strtok_r(line, WORD_DELIMITERS, &rest);
+    char *name = strtok_r(NULL, WORD_DELIMITERS, &rest);
+    if (!ip || !name || strlen(name) >= NETDB_NAME_SIZE) continue;
+    struct nelibc_address parsed;
+    if (nelibc_address_parse(ip, &parsed) && parsed.family == address->family &&
+        !memcmp(parsed.bytes, address->bytes, address->family == AF_INET ? 4 : 16) &&
+        (!parsed.scope || parsed.scope == address->scope)) {
+      strcpy(result, name);
+      found = 1;
+      break;
+    }
+  }
+  fclose(file);
+  return found;
+}
+
+static void reverse_service(unsigned int port, int flags, char output[NI_MAXSERV])
+{
+  const char *transport = flags & NI_DGRAM ? "udp" : "tcp";
+  FILE *file = flags & NI_NUMERICSERV ? NULL : fopen("/etc/services", "r");
+  if (file) {
+    char line[1024];
+    while (nelibc_netdb_line(file, line, sizeof line)) {
+      char *rest;
+      char *name = strtok_r(line, WORD_DELIMITERS, &rest);
+      char *spec = strtok_r(NULL, WORD_DELIMITERS, &rest);
+      if (!name || !spec || strlen(name) >= NI_MAXSERV) continue;
+      char *separator = strchr(spec, '/');
+      if (!separator) continue;
+      *separator++ = 0;
+      unsigned long value;
+      if (!strcmp(separator, transport) && decimal(spec, 65535, &value) && value == port) {
+        strcpy(output, name);
+        fclose(file);
+        return;
+      }
+    }
+    fclose(file);
+  }
+  snprintf(output, NI_MAXSERV, "%u", port);
+}
+
+static int public_hostname(const struct nelibc_address *address, int flags,
+                           char output[NETDB_NAME_SIZE])
+{
+  if ((flags & (NI_NUMERICHOST | NI_NAMEREQD)) == (NI_NUMERICHOST | NI_NAMEREQD))
+    return EAI_NONAME;
+  if (!(flags & NI_NUMERICHOST)) {
+    if (reverse_hosts(address, output)) {
+      if (flags & NI_NOFQDN) {
+        char *suffix = strchr(output, '.');
+        if (suffix) *suffix = 0;
+      }
+      return 0;
+    }
+    char query[80];
+    reverse_query_name(address, query);
+    int error = nelibc_dns_reverse(query, output);
+    if (error == EAI_NODATA) error = EAI_NONAME;
+    if (!error || (flags & NI_NAMEREQD)) return error;
+  }
+
+  if (!inet_ntop(address->family, address->bytes, output, NETDB_NAME_SIZE)) return EAI_SYSTEM;
+  if (address->family == AF_INET6 && address->scope) {
+    size_t length = strlen(output);
+    char interface[IF_NAMESIZE];
+    if (if_indextoname(address->scope, interface)) {
+      snprintf(output + length, NETDB_NAME_SIZE - length, "%%%s", interface);
+    } else {
+      snprintf(output + length, NETDB_NAME_SIZE - length, "%%%u", address->scope);
+    }
+  }
+  return 0;
+}
+
+int getnameinfo(const struct sockaddr *peer, socklen_t length,
+                char *host, socklen_t host_length, char *service,
+                socklen_t service_length, int flags)
+{
+  int supported = NI_NUMERICHOST | NI_NUMERICSERV | NI_NOFQDN | NI_NAMEREQD | NI_DGRAM;
+  if (flags & ~supported) return EAI_BADFLAGS;
+  if (!peer || length < sizeof peer->sa_family) return EAI_FAMILY;
+  if ((!host || !host_length) && (!service || !service_length)) return EAI_NONAME;
+
+  struct nelibc_address address = {.family = peer->sa_family};
+  unsigned int port;
+  if (address.family == AF_INET && length >= sizeof(struct sockaddr_in)) {
+    const struct sockaddr_in *ipv4 = (const struct sockaddr_in *)peer;
+    memcpy(address.bytes, &ipv4->sin_addr, 4);
+    port = ntohs(ipv4->sin_port);
+  } else if (address.family == AF_INET6 && length >= sizeof(struct sockaddr_in6)) {
+    const struct sockaddr_in6 *ipv6 = (const struct sockaddr_in6 *)peer;
+    memcpy(address.bytes, &ipv6->sin6_addr, 16);
+    address.scope = ipv6->sin6_scope_id;
+    port = ntohs(ipv6->sin6_port);
+  } else {
+    return EAI_FAMILY;
+  }
+
+  char hostname[NETDB_NAME_SIZE], servicename[NI_MAXSERV];
+  int error = 0;
+  int state;
+  pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &state);
+  if (host && host_length) error = public_hostname(&address, flags, hostname);
+  if (!error && service && service_length) reverse_service(port, flags, servicename);
+  int saved = errno;
+  pthread_setcancelstate(state, NULL);
+  if (error) {
+    errno = saved;
+    return error;
+  }
+  if ((host && host_length && strlen(hostname) >= host_length) ||
+      (service && service_length && strlen(servicename) >= service_length)) return EAI_OVERFLOW;
+  if (host && host_length) strcpy(host, hostname);
+  if (service && service_length) strcpy(service, servicename);
+  return 0;
+}

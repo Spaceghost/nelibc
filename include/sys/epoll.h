@@ -80,6 +80,7 @@ struct epoll_event {
 #include <time.h>
 #endif
 
+int epoll_create(int size);
 int epoll_create1(int flags);
 int epoll_ctl(int epfd, int operation, int fd, struct epoll_event *event);
 int epoll_wait(int epfd, struct epoll_event *events, int maxevents,

@@ -14,6 +14,7 @@
 #include <sys/mman.h>
 #include <sys/epoll.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/un.h>
 #include <sys/uio.h>
 #include <sys/wait.h>
@@ -41,6 +42,9 @@ static int recv_fd;
 static int recv_started;
 static int recvfrom_started;
 static int recvmsg_started;
+#ifdef NELIBC_STANDALONE
+static int recvmmsg_started;
+#endif
 static int send_fd;
 static int send_started;
 static int sendmsg_started;
@@ -267,6 +271,17 @@ static void *blocked_recvmsg_worker(void *unused) {
   mark_started(&recvmsg_started);
   return (void *)(long)recvmsg(recv_fd, &message, 0);
 }
+
+#ifdef NELIBC_STANDALONE
+static void *blocked_recvmmsg_worker(void *unused) {
+  (void)unused;
+  char byte;
+  struct iovec vector = {&byte, 1};
+  struct mmsghdr message = {.msg_hdr = {.msg_iov = &vector, .msg_iovlen = 1}};
+  mark_started(&recvmmsg_started);
+  return (void *)(long)recvmmsg(recv_fd, &message, 1, 0, NULL);
+}
+#endif
 
 static void *blocked_sender(void *unused) {
   (void)unused;
@@ -785,6 +800,22 @@ int main(void) {
   alarm(0);
   close(sockets[0]);
   close(sockets[1]);
+
+#ifdef NELIBC_STANDALONE
+  if (socketpair(AF_UNIX, SOCK_DGRAM, 0, sockets) != 0) return 225;
+  recv_fd = sockets[0];
+  pthread_t recvmmsg_thread;
+  if (pthread_create(&recvmmsg_thread, NULL, blocked_recvmmsg_worker, NULL) != 0) return 226;
+  wait_started(&recvmmsg_started);
+  if (wait_for_blocked_syscall(&recvmmsg_started, SYS_recvmmsg, &delay) != 0) return 227;
+  alarm(5);
+  if (pthread_cancel(recvmmsg_thread) != 0) return 227;
+  result = NULL;
+  if (pthread_join(recvmmsg_thread, &result) != 0 || result != PTHREAD_CANCELED) return 228;
+  alarm(0);
+  close(sockets[0]);
+  close(sockets[1]);
+#endif
 
   if (socketpair(AF_UNIX, SOCK_STREAM, 0, sockets) != 0) return 77;
   send_fd = sockets[0];

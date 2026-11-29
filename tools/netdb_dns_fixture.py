@@ -51,6 +51,8 @@ def responses(query, tcp=False):
         records = [record(owner, 5, target)]
     elif name == b"target.fixture.test":
         records = [record(owner, 1, socket.inet_aton("192.0.2.11"))]
+    elif name == b"10.2.0.192.in-addr.arpa" and kind == 12:
+        records = [record(owner, 12, wire_name(b"short.fixture.test"))]
     elif name == b"bad.fixture.test":
         records = [record(owner, 1, socket.inet_aton("192.0.2.13"))[:-1]]
     elif name != b"empty.fixture.test":

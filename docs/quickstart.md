@@ -166,12 +166,13 @@ that differ between host libcs.
 
 ### Resolve a hostname with standalone Nelibc
 
-Use `getaddrinfo`, `freeaddrinfo`, and `gai_strerror` from `<netdb.h>`.
+Use `getaddrinfo`, `freeaddrinfo`, `getnameinfo`, and `gai_strerror` from `<netdb.h>`.
 Standalone builds handle numeric IPv4 and IPv6 addresses, consult
 `/etc/hosts` and `/etc/services`, and use the servers and search domains in
 `/etc/resolv.conf` for DNS A and AAAA queries. DNS aliases are followed and
-truncated UDP responses are retried over TCP. Reverse lookup and
-`AI_ADDRCONFIG` are outside the current standalone API coverage.
+truncated UDP responses are retried over TCP. Reverse lookups use hosts-file
+entries or DNS PTR records. `AI_ADDRCONFIG` is outside the current standalone
+API coverage.
 Hybrid builds use the host's resolver.
 
 Run the smoke tests with:
@@ -189,6 +190,18 @@ Standalone Linux also supports interface name and index lookup with
 with `getifaddrs` and `freeifaddrs`. IPv6 literals can use an interface name
 as the scope, such as `fe80::1%eth0`. The same smoke checks loopback interface
 names, flags, addresses, and netmasks.
+
+### Compare batched UDP on loopback
+
+Run `make shootout-socket-batch` for interleaved glibc and standalone Nelibc
+samples with 1, 8, and 32 datagrams per syscall batch. The benchmark checks
+message counts, lengths, and payloads and writes the raw samples under
+`build/`. Set `SOCKET_BENCH_CPU` to a CPU number to run every sample on the
+same logical CPU.
+
+Standalone builds expose `<dlfcn.h>` so libraries can probe optional loader
+features. Loader operations report a thread-local error in statically linked
+Nelibc executables. Hybrid builds use the host loader.
 
 ### Use POSIX message queues
 
