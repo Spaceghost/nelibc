@@ -4,6 +4,7 @@
 #ifdef NELIBC_STANDALONE
 
 #include <stddef.h>
+#include <stdint.h>
 
 #ifndef __socklen_t_defined
 typedef unsigned int socklen_t;
@@ -82,6 +83,9 @@ struct linger {
 #define MSG_EOR 0x80
 #define MSG_WAITALL 0x100
 #define MSG_NOSIGNAL 0x4000
+#define MSG_CMSG_CLOEXEC 0x40000000
+
+#define SCM_RIGHTS 1
 
 #define SOMAXCONN 4096
 
@@ -89,6 +93,29 @@ struct linger {
 #define CMSG_DATA(header) ((unsigned char *)(header) + CMSG_ALIGN(sizeof(struct cmsghdr)))
 #define CMSG_LEN(length) (CMSG_ALIGN(sizeof(struct cmsghdr)) + (length))
 #define CMSG_SPACE(length) (CMSG_ALIGN(sizeof(struct cmsghdr)) + CMSG_ALIGN(length))
+#define CMSG_FIRSTHDR(message) __nelibc_cmsg_firsthdr(message)
+#define CMSG_NXTHDR(message, header) __nelibc_cmsg_nxthdr((message), (header))
+
+static inline struct cmsghdr *__nelibc_cmsg_firsthdr(const struct msghdr *message)
+{
+  if (message->msg_controllen < sizeof(struct cmsghdr)) return NULL;
+  return (struct cmsghdr *)message->msg_control;
+}
+
+static inline struct cmsghdr *__nelibc_cmsg_nxthdr(const struct msghdr *message,
+                                                  const struct cmsghdr *header)
+{
+  uintptr_t start = (uintptr_t)message->msg_control;
+  uintptr_t current = (uintptr_t)header;
+  if (!start || current < start || current - start > message->msg_controllen) return NULL;
+  size_t remaining = message->msg_controllen - (current - start);
+  if ((current - start) % sizeof(size_t) || remaining < sizeof(struct cmsghdr) ||
+      header->cmsg_len < CMSG_LEN(0) ||
+      header->cmsg_len > SIZE_MAX - (sizeof(size_t) - 1)) return NULL;
+  size_t length = CMSG_ALIGN(header->cmsg_len);
+  if (length > remaining || remaining - length < sizeof(struct cmsghdr)) return NULL;
+  return (struct cmsghdr *)((unsigned char *)message->msg_control + (current - start) + length);
+}
 
 #include <asm/socket.h>
 #include <sys/uio.h>

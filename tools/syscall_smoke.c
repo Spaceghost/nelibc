@@ -1051,6 +1051,52 @@ static int shm_dn_smoke(void) {
   }
   return 0;
 }
+
+static int socket_rights_smoke(void) {
+  int sockets[2], data[2];
+  if (socketpair(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0, sockets) || pipe(data))
+    return 642;
+  char byte = 'x';
+  struct iovec payload = {.iov_base = &byte, .iov_len = sizeof byte};
+  union {
+    struct cmsghdr alignment;
+    unsigned char bytes[CMSG_SPACE(sizeof(int)) * 2];
+  } control = {0};
+  struct msghdr message = {
+    .msg_iov = &payload, .msg_iovlen = 1,
+    .msg_control = control.bytes, .msg_controllen = sizeof control.bytes
+  };
+  struct cmsghdr *header = CMSG_FIRSTHDR(&message);
+  if (!header) return 642;
+  header->cmsg_len = CMSG_LEN(sizeof data[0]);
+  struct cmsghdr *next = CMSG_NXTHDR(&message, header);
+  if ((unsigned char *)next != control.bytes + CMSG_SPACE(sizeof data[0])) return 642;
+  header->cmsg_len = SIZE_MAX;
+  if (CMSG_NXTHDR(&message, header)) return 642;
+
+  message.msg_controllen = CMSG_SPACE(sizeof data[0]);
+  header->cmsg_level = SOL_SOCKET;
+  header->cmsg_type = SCM_RIGHTS;
+  header->cmsg_len = CMSG_LEN(sizeof data[0]);
+  memcpy(CMSG_DATA(header), &data[0], sizeof data[0]);
+  if (sendmsg(sockets[0], &message, 0) != 1) return 642;
+
+  memset(control.bytes, 0, sizeof control.bytes);
+  message.msg_controllen = sizeof control.bytes;
+  byte = 0;
+  if (recvmsg(sockets[1], &message, MSG_CMSG_CLOEXEC) != 1 ||
+      byte != 'x' || (message.msg_flags & MSG_CTRUNC)) return 642;
+  header = CMSG_FIRSTHDR(&message);
+  if (!header || header->cmsg_level != SOL_SOCKET || header->cmsg_type != SCM_RIGHTS ||
+      header->cmsg_len != CMSG_LEN(sizeof data[0]) || CMSG_NXTHDR(&message, header)) return 642;
+  int received;
+  memcpy(&received, CMSG_DATA(header), sizeof received);
+  if (fcntl(received, F_GETFD) != FD_CLOEXEC || write(data[1], "y", 1) != 1 ||
+      read(received, &byte, 1) != 1 || byte != 'y') return 642;
+  if (close(received) || close(data[0]) || close(data[1]) ||
+      close(sockets[0]) || close(sockets[1])) return 642;
+  return 0;
+}
 #endif
 
 /* renameat2 (checks 640 to 642): RENAME_NOREPLACE refuses an existing
@@ -1192,6 +1238,8 @@ int main(int argc, char **argv) {
   if (getsockopt(tcp_socket, IPPROTO_TCP, TCP_NODELAY, &tcp_no_delay, &tcp_option_length) != 0 ||
       tcp_option_length != sizeof tcp_no_delay || tcp_no_delay != 1 ||
       close(tcp_socket) != 0) return 641;
+  int rights_result = socket_rights_smoke();
+  if (rights_result) return rights_result;
 #endif
 
   int server_socket = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
