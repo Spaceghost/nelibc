@@ -184,6 +184,12 @@ The tests use an unprivileged loopback DNS server and temporary configuration
 files. They cover numeric and file-based results, DNS search and aliases,
 TCP fallback, malformed and mismatched replies, and concurrent queries.
 
+Standalone Linux also supports interface name and index lookup with
+`if_nametoindex` and `if_indextoname`, and takes interface address snapshots
+with `getifaddrs` and `freeifaddrs`. IPv6 literals can use an interface name
+as the scope, such as `fe80::1%eth0`. The same smoke checks loopback interface
+names, flags, addresses, and netmasks.
+
 ### Use POSIX message queues
 
 The archive includes `mqueue.h` functions for opening, sending, receiving,

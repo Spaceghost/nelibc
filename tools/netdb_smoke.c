@@ -1,4 +1,7 @@
 #include <arpa/inet.h>
+#include <errno.h>
+#include <ifaddrs.h>
+#include <net/if.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <pthread.h>
@@ -76,6 +79,48 @@ static void *thread_lookup(void *unused)
                      "192.0.2.11", 443, "target.fixture.test") ? NULL : (void *)1;
 }
 
+static int expect_scope(void)
+{
+  unsigned int index = if_nametoindex("lo");
+  char name[IF_NAMESIZE];
+  if (!index || if_indextoname(index, name) != name || strcmp(name, "lo")) return 0;
+  if (if_indextoname(0, name) || errno != ENXIO ||
+      if_nametoindex("missing-interface") || errno != ENODEV ||
+      if_nametoindex("no-if-test-4242") || errno != ENODEV) return 0;
+
+  struct addrinfo hints = {.ai_family = AF_INET6, .ai_socktype = SOCK_STREAM};
+  struct addrinfo *result;
+  if (getaddrinfo("fe80::1%lo", NULL, &hints, &result)) return 0;
+  int match = address_matches(result, "fe80::1", 0) &&
+      ((const struct sockaddr_in6 *)result->ai_addr)->sin6_scope_id == index;
+  freeaddrinfo(result);
+  return match;
+}
+
+static int expect_interfaces(void)
+{
+  struct ifaddrs *addresses;
+  if (getifaddrs(&addresses)) {
+    perror("getifaddrs");
+    return 0;
+  }
+  int link = 0, loopback = 0;
+  for (const struct ifaddrs *entry = addresses; entry; entry = entry->ifa_next) {
+    if (strcmp(entry->ifa_name, "lo") || !(entry->ifa_flags & IFF_LOOPBACK) ||
+        !entry->ifa_addr) continue;
+    if (entry->ifa_addr->sa_family == AF_PACKET) link = 1;
+    if (entry->ifa_addr->sa_family == AF_INET && entry->ifa_netmask &&
+        entry->ifa_netmask->sa_family == AF_INET) {
+      const struct sockaddr_in *address = (const struct sockaddr_in *)entry->ifa_addr;
+      const struct sockaddr_in *mask = (const struct sockaddr_in *)entry->ifa_netmask;
+      if (address->sin_addr.s_addr == htonl(INADDR_LOOPBACK) &&
+          mask->sin_addr.s_addr == htonl(0xff000000)) loopback = 1;
+    }
+  }
+  freeifaddrs(addresses);
+  return link && loopback;
+}
+
 int main(void)
 {
   if (!expect_host("192.0.2.1", "443", AF_INET, AI_NUMERICHOST, "192.0.2.1", 443, NULL) ||
@@ -106,5 +151,7 @@ int main(void)
     void *result;
     if (pthread_join(threads[i], &result) || result) return 5;
   }
+  if (!expect_scope()) return 6;
+  if (!expect_interfaces()) return 7;
   return 0;
 }

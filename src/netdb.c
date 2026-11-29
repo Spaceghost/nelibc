@@ -1,6 +1,7 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <limits.h>
+#include <net/if.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <pthread.h>
@@ -37,16 +38,22 @@ int nelibc_address_parse(const char *text, struct nelibc_address *address)
   char unscoped[INET6_ADDRSTRLEN];
   const char *scope = strchr(text, '%');
   if (scope) {
-    unsigned long index;
     size_t length = scope - text;
-    if (length >= sizeof unscoped || !decimal(scope + 1, UINT_MAX, &index))
-      return 0;
+    if (length >= sizeof unscoped) return 0;
     memcpy(unscoped, text, length);
     unscoped[length] = 0;
     text = unscoped;
-    address->scope = index;
   }
   if (inet_pton(AF_INET6, text, address->bytes) != 1) return 0;
+  if (scope) {
+    unsigned long index;
+    if (decimal(scope + 1, UINT_MAX, &index)) {
+      address->scope = index;
+    } else {
+      address->scope = if_nametoindex(scope + 1);
+      if (!address->scope) return 0;
+    }
+  }
   address->family = AF_INET6;
   return 1;
 }
@@ -185,7 +192,7 @@ static int lookup_addresses(const char *node, int family, int flags,
   if (nelibc_address_parse(node, &address)) {
     if (lookup_family != AF_UNSPEC && lookup_family != address.family) return EAI_NONAME;
     result->addresses[result->count++] = address;
-  } else if (flags & AI_NUMERICHOST) {
+  } else if ((flags & AI_NUMERICHOST) || strchr(node, ':')) {
     return EAI_NONAME;
   } else if (!lookup_hosts(node, lookup_family, result)) {
     int error = nelibc_dns_lookup(node, lookup_family, result);
