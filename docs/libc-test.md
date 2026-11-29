@@ -995,5 +995,11 @@ SysV IPC, `iconv`, `getpwnam_r`).
 - libc-test's `api/` header tests and `musl/` internal tests in the standalone
   profile: the standalone driver runs only `functional`, `regression` and
   `math`.
-- The standalone shared-object tests as libc-test intends them: the four
-  `dlopen`/`tls_*_dlopen`/`tls_get_new-dtv` tests stop at `<dlfcn.h>`.
+## Standalone dynamic loading
+
+The standalone `dlfcn.h` and loader stubs let projects such as libuv link.
+The stubs report dynamic loading as unavailable through `dlerror()`. Four
+libc-test cases that require shared objects now compile and then fail at
+runtime. `tls_align_dlopen` exits with status 1. `dlopen`, `tls_init_dlopen`
+and `tls_get_new-dtv` continue after the failed lookups and crash. These
+are expected outcomes in both standalone conformance runs.
