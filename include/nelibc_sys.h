@@ -258,7 +258,10 @@ enum nelibc_sys_op {
   NELIBC_SYS_MSGCTL = 239,
   NELIBC_SYS_SEMTIMEDOP = 240,
   NELIBC_SYS_RENAMEAT2 = 241,
-  NELIBC_SYS_COUNT = 242
+  NELIBC_SYS_INOTIFY_INIT1 = 242,
+  NELIBC_SYS_INOTIFY_ADD_WATCH = 243,
+  NELIBC_SYS_INOTIFY_RM_WATCH = 244,
+  NELIBC_SYS_COUNT = 245
 };
 
 /* Perform an operation. Results follow the Linux convention the modules

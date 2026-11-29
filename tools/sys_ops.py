@@ -99,6 +99,7 @@ OPERATIONS = [
     ("semop", 65), ("semctl", 66), ("shmdt", 67), ("msgget", 68),
     ("msgsnd", 69), ("msgrcv", 70), ("msgctl", 71), ("semtimedop", 220),
     ("renameat2", 316),
+    ("inotify_init1", 294), ("inotify_add_watch", 254), ("inotify_rm_watch", 255),
 ]
 
 NELUA_MODULES = [

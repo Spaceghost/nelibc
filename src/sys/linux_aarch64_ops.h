@@ -668,4 +668,13 @@ static const unsigned short linux_aarch64_numbers[NELIBC_SYS_COUNT] = {
 #ifdef __NR_renameat2
   [NELIBC_SYS_RENAMEAT2] = __NR_renameat2 + 1,
 #endif
+#ifdef __NR_inotify_init1
+  [NELIBC_SYS_INOTIFY_INIT1] = __NR_inotify_init1 + 1,
+#endif
+#ifdef __NR_inotify_add_watch
+  [NELIBC_SYS_INOTIFY_ADD_WATCH] = __NR_inotify_add_watch + 1,
+#endif
+#ifdef __NR_inotify_rm_watch
+  [NELIBC_SYS_INOTIFY_RM_WATCH] = __NR_inotify_rm_watch + 1,
+#endif
 };

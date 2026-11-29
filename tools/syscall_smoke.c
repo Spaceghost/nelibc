@@ -73,6 +73,7 @@ _Static_assert(offsetof(struct epoll_event, data) == 4, "Linux x86_64 epoll_even
 #include <iconv.h>
 #include <netinet/tcp.h>
 #include <resolv.h>
+#include <sys/inotify.h>
 #endif
 #include <setjmp.h>
 #ifdef NELIBC_TESTING
@@ -1052,6 +1053,31 @@ static int shm_dn_smoke(void) {
   return 0;
 }
 
+static int inotify_smoke(void) {
+  int plain = inotify_init();
+  if (plain < 0 || close(plain)) return 643;
+  int fd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+  if (fd < 0 || fcntl(fd, F_GETFD) != FD_CLOEXEC ||
+      !(fcntl(fd, F_GETFL) & O_NONBLOCK)) return 643;
+  const char *temp = getenv("TMPDIR");
+  if (!temp) temp = "/tmp";
+  char path[512];
+  int length = snprintf(path, sizeof path, "%s/nelibc-inotify-XXXXXX", temp);
+  if (length < 0 || (size_t)length >= sizeof path) return 643;
+  int file = mkstemp(path);
+  if (file < 0) return 643;
+  int watch = inotify_add_watch(fd, path, IN_MODIFY);
+  int status = 643;
+  struct inotify_event event;
+  if (watch >= 0 && write(file, "a", 1) == 1 &&
+      read(fd, &event, sizeof event) == sizeof event && event.wd == watch &&
+      event.mask == IN_MODIFY && !event.len && !inotify_rm_watch(fd, watch) &&
+      read(fd, &event, sizeof event) == sizeof event && event.wd == watch &&
+      event.mask == IN_IGNORED && !event.len) status = 0;
+  if (unlink(path) || close(file) || close(fd)) status = 643;
+  return status;
+}
+
 static int socket_rights_smoke(void) {
   int sockets[2], data[2];
   if (socketpair(AF_UNIX, SOCK_DGRAM | SOCK_CLOEXEC, 0, sockets) || pipe(data))
@@ -1240,6 +1266,8 @@ int main(int argc, char **argv) {
       close(tcp_socket) != 0) return 641;
   int rights_result = socket_rights_smoke();
   if (rights_result) return rights_result;
+  int inotify_result = inotify_smoke();
+  if (inotify_result) return inotify_result;
 #endif
 
   int server_socket = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
