@@ -516,5 +516,9 @@ long fpathconf(int fd, int name);
 /* Nelibc's Linux syscall implementations and extensions, in both modes. */
 #include "nelibc_syscall.h"
 int lockf(int fd, int operation, off_t length);
+int posix_close(int fd, int flag);
+#ifndef POSIX_CLOSE_RESTART
+#define POSIX_CLOSE_RESTART 0
+#endif
 
 #endif

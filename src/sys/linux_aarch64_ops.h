@@ -713,4 +713,10 @@ static const unsigned short linux_aarch64_numbers[NELIBC_SYS_COUNT] = {
 #ifdef __NR_personality
   [NELIBC_SYS_PERSONALITY] = __NR_personality + 1,
 #endif
+#ifdef __NR_sync_file_range
+  [NELIBC_SYS_SYNC_FILE_RANGE] = __NR_sync_file_range + 1,
+#endif
+#ifdef __NR_membarrier
+  [NELIBC_SYS_MEMBARRIER] = __NR_membarrier + 1,
+#endif
 };

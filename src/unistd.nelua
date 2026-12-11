@@ -227,6 +227,8 @@ local SYS_MLOCK2: culong <comptime> = 253
 local SYS_SETFSUID: culong <comptime> = 254
 local SYS_SETFSGID: culong <comptime> = 255
 local SYS_PERSONALITY: culong <comptime> = 256
+local SYS_SYNC_FILE_RANGE: culong <comptime> = 257
+local SYS_MEMBARRIER: culong <comptime> = 258
 -- (end nelibc_sys operations)
 
 -- POSIX adaptation of the raw Linux x86_64 syscall. errno comes from the host
@@ -4011,6 +4013,18 @@ local function close(fd: cint): cint <cexport, codename 'close'>
   return (@cint)(syscall_result(raw_result))
 end
 
+-- Linux releases the descriptor even when close reports EINTR. POSIX_CLOSE_RESTART
+-- is zero on this platform, so flag 0 guarantees no EINTR result.
+local function posix_close(fd: cint, flag: cint): cint <cexport, codename 'posix_close'>
+  local result = close(fd)
+  if result ~= 0_cint and nelibc_errno_location()[0] == 4_cint then result = 0_cint end
+  if result == 0_cint and flag ~= 0_cint then
+    nelibc_errno_location()[0] = 22_cint
+    return -1_cint
+  end
+  return result
+end
+
 -- Linux close_range applies descriptor operations to an inclusive range.
 local function close_range(first: cuint, last: cuint, flags: cint): cint <cexport, codename 'close_range'>
   return (@cint)(syscall_result(nelibc_sys3(
@@ -4724,6 +4738,20 @@ local function fdatasync(fd: cint): cint <cexport, codename 'fdatasync'>
     SYS_FDATASYNC, (@culong)(fd), 0_culong, 0_culong
   )
   return (@cint)(syscall_result(raw_result))
+end
+
+-- Linux x86-64 and aarch64 pass the 64-bit offsets as ordinary word args.
+local function sync_file_range(fd: cint, offset: clong, count: clong, flags: cuint): cint <cexport, codename 'sync_file_range'>
+  return (@cint)(syscall_result(nelibc_sys6(
+    SYS_SYNC_FILE_RANGE, (@culong)(fd), (@culong)(offset), (@culong)(count),
+    (@culong)(flags), 0_culong, 0_culong
+  )))
+end
+
+local function membarrier(command: cint, flags: cint): cint <cexport, codename 'membarrier'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_MEMBARRIER, (@culong)(command), (@culong)(flags), 0_culong
+  )))
 end
 
 -- BSD advisory lock, backed by Linux flock(2).

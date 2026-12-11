@@ -32,6 +32,12 @@ ssize_t readahead(int fd, off_t offset, size_t count);
 #endif
 
 int lockf(int fd, int operation, off_t length);
+int sync_file_range(int fd, off_t offset, off_t nbytes, unsigned int flags);
+#ifndef SYNC_FILE_RANGE_WAIT_BEFORE
+#define SYNC_FILE_RANGE_WAIT_BEFORE 1
+#define SYNC_FILE_RANGE_WRITE 2
+#define SYNC_FILE_RANGE_WAIT_AFTER 4
+#endif
 
 /* Large-file aliases have the same ABI as open/openat on Linux x86-64. */
 #if defined(_LARGEFILE64_SOURCE) || defined(_GNU_SOURCE)

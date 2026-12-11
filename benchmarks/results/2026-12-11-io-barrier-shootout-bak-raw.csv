@@ -1,0 +1,55 @@
+run,compiler,libc,implementation,function,observed,iterations,median_ns_per_call
+1,GCC,glibc,host-libc,sync_file_range_empty,0,20000,132.95
+1,GCC,glibc,host-libc,membarrier_query,1023,20000,105.31
+1,GCC,glibc,host-libc,dup_close,0,20000,261.10
+1,GCC,glibc,nelibc,sync_file_range_empty,0,20000,126.43
+1,GCC,glibc,nelibc,membarrier_query,1023,20000,119.56
+1,GCC,glibc,nelibc,dup_close,0,20000,283.60
+1,Zig cc,musl,host-libc,sync_file_range_empty,0,20000,115.52
+1,Zig cc,musl,host-libc,membarrier_query,1023,20000,111.97
+1,Zig cc,musl,host-libc,dup_close,0,20000,255.59
+1,Zig cc,musl,nelibc,sync_file_range_empty,0,20000,118.67
+1,Zig cc,musl,nelibc,membarrier_query,1023,20000,107.72
+1,Zig cc,musl,nelibc,dup_close,0,20000,270.71
+1,GCC,standalone,nelibc,sync_file_range_empty,0,20000,118.34
+1,GCC,standalone,nelibc,membarrier_query,1023,20000,108.37
+1,GCC,standalone,nelibc,dup_close,0,20000,288.01
+1,Zig cc,standalone,nelibc,sync_file_range_empty,0,20000,121.76
+1,Zig cc,standalone,nelibc,membarrier_query,1023,20000,107.96
+1,Zig cc,standalone,nelibc,dup_close,0,20000,281.00
+2,GCC,glibc,host-libc,sync_file_range_empty,0,20000,111.66
+2,GCC,glibc,host-libc,membarrier_query,1023,20000,105.06
+2,GCC,glibc,host-libc,dup_close,0,20000,255.41
+2,GCC,glibc,nelibc,sync_file_range_empty,0,20000,118.70
+2,GCC,glibc,nelibc,membarrier_query,1023,20000,108.61
+2,GCC,glibc,nelibc,dup_close,0,20000,274.08
+2,Zig cc,musl,host-libc,sync_file_range_empty,0,20000,113.76
+2,Zig cc,musl,host-libc,membarrier_query,1023,20000,108.01
+2,Zig cc,musl,host-libc,dup_close,0,20000,255.62
+2,Zig cc,musl,nelibc,sync_file_range_empty,0,20000,118.36
+2,Zig cc,musl,nelibc,membarrier_query,1023,20000,108.04
+2,Zig cc,musl,nelibc,dup_close,0,20000,272.02
+2,GCC,standalone,nelibc,sync_file_range_empty,0,20000,119.06
+2,GCC,standalone,nelibc,membarrier_query,1023,20000,108.79
+2,GCC,standalone,nelibc,dup_close,0,20000,284.23
+2,Zig cc,standalone,nelibc,sync_file_range_empty,0,20000,121.51
+2,Zig cc,standalone,nelibc,membarrier_query,1023,20000,113.05
+2,Zig cc,standalone,nelibc,dup_close,0,20000,289.10
+3,GCC,glibc,host-libc,sync_file_range_empty,0,20000,113.37
+3,GCC,glibc,host-libc,membarrier_query,1023,20000,101.97
+3,GCC,glibc,host-libc,dup_close,0,20000,255.79
+3,GCC,glibc,nelibc,sync_file_range_empty,0,20000,120.21
+3,GCC,glibc,nelibc,membarrier_query,1023,20000,108.83
+3,GCC,glibc,nelibc,dup_close,0,20000,273.81
+3,Zig cc,musl,host-libc,sync_file_range_empty,0,20000,116.67
+3,Zig cc,musl,host-libc,membarrier_query,1023,20000,109.58
+3,Zig cc,musl,host-libc,dup_close,0,20000,255.10
+3,Zig cc,musl,nelibc,sync_file_range_empty,0,20000,118.58
+3,Zig cc,musl,nelibc,membarrier_query,1023,20000,107.44
+3,Zig cc,musl,nelibc,dup_close,0,20000,272.49
+3,GCC,standalone,nelibc,sync_file_range_empty,0,20000,118.61
+3,GCC,standalone,nelibc,membarrier_query,1023,20000,106.02
+3,GCC,standalone,nelibc,dup_close,0,20000,284.71
+3,Zig cc,standalone,nelibc,sync_file_range_empty,0,20000,118.32
+3,Zig cc,standalone,nelibc,membarrier_query,1023,20000,108.11
+3,Zig cc,standalone,nelibc,dup_close,0,20000,282.45

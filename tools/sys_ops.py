@@ -104,6 +104,7 @@ OPERATIONS = [
     ("mincore", 27), ("mlock", 149), ("munlock", 150),
     ("mlockall", 151), ("munlockall", 152), ("mlock2", 325),
     ("setfsuid", 122), ("setfsgid", 123), ("personality", 135),
+    ("sync_file_range", 277), ("membarrier", 324),
 ]
 
 NELUA_MODULES = [

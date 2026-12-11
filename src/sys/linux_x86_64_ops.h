@@ -260,4 +260,6 @@ static const unsigned short nelibc_sys_linux_x86_64_numbers[NELIBC_SYS_COUNT] = 
   122, /* setfsuid */
   123, /* setfsgid */
   135, /* personality */
+  277, /* sync_file_range */
+  324, /* membarrier */
 };

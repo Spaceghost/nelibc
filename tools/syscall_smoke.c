@@ -20,6 +20,7 @@
 #include <sys/file.h>
 #include <sys/fsuid.h>
 #include <sys/personality.h>
+#include <sys/membarrier.h>
 #include <sys/utsname.h>
 #include <sys/un.h>
 #include <stdint.h>
@@ -520,6 +521,17 @@ static int positioned_io_smoke(void) {
   if (fd < 0) return 57;
 
   int result = 0;
+  if (sync_file_range(fd, 0, 0, 0) != 0) result = 660;
+  errno = 0;
+  if (result == 0 && (sync_file_range(fd, 0, 0, 8) != -1 || errno != EINVAL)) result = 660;
+  int close_copy = dup(fd);
+  if (result == 0 && (close_copy < 0 || posix_close(close_copy, 0) != 0)) result = 661;
+  errno = 0;
+  if (result == 0 && (posix_close(close_copy, 0) != -1 || errno != EBADF)) result = 661;
+  close_copy = dup(fd);
+  errno = 0;
+  if (result == 0 && (close_copy < 0 || posix_close(close_copy, 1) != -1 || errno != EINVAL ||
+                      fcntl(close_copy, F_GETFD) != -1 || errno != EBADF)) result = 661;
   if (faccessat(AT_FDCWD, path, R_OK, 0) != 0) result = 144;
   if (result == 0 && faccessat2(AT_FDCWD, path, R_OK, 0) != 0) result = 420;
   if (result == 0 && access(path, R_OK) != 0) result = 270;
@@ -1631,6 +1643,9 @@ int main(int argc, char **argv) {
   int current_personality = personality(~0UL);
   if (current_personality < 0 || personality((unsigned long)current_personality) !=
       current_personality) return 658;
+  if (membarrier(MEMBARRIER_CMD_QUERY, 0) < 0) return 662;
+  errno = 0;
+  if (membarrier(MEMBARRIER_CMD_QUERY, 1) != -1 || errno != EINVAL) return 662;
   uid_t real_uid, effective_uid, saved_uid;
   gid_t real_gid, effective_gid, saved_gid;
   if (getresuid(&real_uid, &effective_uid, &saved_uid) != 0 ||

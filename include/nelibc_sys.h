@@ -273,7 +273,9 @@ enum nelibc_sys_op {
   NELIBC_SYS_SETFSUID = 254,
   NELIBC_SYS_SETFSGID = 255,
   NELIBC_SYS_PERSONALITY = 256,
-  NELIBC_SYS_COUNT = 257
+  NELIBC_SYS_SYNC_FILE_RANGE = 257,
+  NELIBC_SYS_MEMBARRIER = 258,
+  NELIBC_SYS_COUNT = 259
 };
 
 /* Perform an operation. Results follow the Linux convention the modules

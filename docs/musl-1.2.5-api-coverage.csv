@@ -734,7 +734,7 @@ mbsrtowcs,wchar.h,wchar.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 mbstowcs,stdlib.h,nelibc_stdlib.h;wchar.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 mbtowc,stdlib.h,nelibc_stdlib.h;wchar.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 memalign,malloc.h;stdlib.h,malloc.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-membarrier,sys/membarrier.h,,,not-declared
+membarrier,sys/membarrier.h,sys/membarrier.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 memccpy,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 memchr,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 memcmp,sched.h;string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -836,7 +836,7 @@ pipe,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemente
 pipe2,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 poll,poll.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 popen,stdio.h,,,not-declared
-posix_close,unistd.h,,,not-declared
+posix_close,unistd.h,unistd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 posix_fadvise,fcntl.h,fcntl.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 posix_fallocate,fcntl.h,fcntl.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 posix_madvise,sys/mman.h,sys/mman.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -1280,7 +1280,7 @@ swscanf,wchar.h,wchar.h,,host-delegated
 symlink,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 symlinkat,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 sync,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-sync_file_range,fcntl.h,,,not-declared
+sync_file_range,fcntl.h,fcntl.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 syncfs,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 syscall,unistd.h,,,not-declared
 sysconf,unistd.h,unistd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
