@@ -1,4 +1,5 @@
 .DEFAULT_GOAL := all
+
 NELUA ?= $(shell command -v nelua 2>/dev/null || printf '%s\n' "$$HOME/.local/nelua/bin/nelua")
 ZIG ?= zig
 ZIGFLAGS ?= -mcpu=x86_64
@@ -3012,7 +3013,7 @@ page-advice-shootout-matrix: page-advice-shootout-gcc page-advice-shootout-zig-m
 
 .PHONY: page-advice-shootout-gcc page-advice-shootout-zig-musl page-advice-shootout-standalone-gcc page-advice-shootout-standalone-zig page-advice-shootout-matrix
 
-shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix priority-limit-shootout-matrix process-lock-shootout-matrix io-barrier-shootout-matrix path-stat-shootout-matrix termios-helper-shootout-matrix tty-window-shootout-matrix
+shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix priority-limit-shootout-matrix process-lock-shootout-matrix io-barrier-shootout-matrix path-stat-shootout-matrix termios-helper-shootout-matrix tty-window-shootout-matrix termios-attr-shootout
 	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/mem-shootout-zig.csv $(OUT)/mem-shootout-gcc.csv $(OUT)/mem-shootout-zig-musl.csv $(OUT)/mem-shootout-tcc.csv > $(OUT)/mem-shootout-matrix.csv
 	@cat $(OUT)/mem-shootout-matrix.csv
 
@@ -3150,7 +3151,7 @@ smoke-syscall-tls-gcc: syscall-tls-gcc
 	NELIBC_GETENV_PROBE=visible $(OUT)/syscall-smoke-tls-gcc
 	$(OUT)/errno-tls-smoke-gcc
 
-smoke-matrix: unistd-header-smoke smoke-netdb-standalone-gcc smoke-netdb-standalone-zig assert-header-smoke-zig smoke-zig smoke-gcc smoke-zig-musl smoke-tcc float-diff-matrix int-diff-matrix collation-diff-matrix smoke-syscall-zig smoke-syscall-gcc smoke-syscall-zig-musl smoke-syscall-tcc smoke-syscall-tls-gcc smoke-freestanding-zig smoke-freestanding-gcc smoke-standalone-zig smoke-standalone-gcc smoke-standalone-tcc spawn-smoke-standalone-matrix exit-smoke-standalone-matrix abort-smoke-matrix lib-smoke-matrix smoke-lib-standalone-matrix lib-consumer-matrix lib-stdio-smoke-matrix atexit-hybrid-smoke-matrix stdio-format-diff-matrix unistd-cancel-matrix unistd-cancel-standalone-matrix lib-consumer-standalone-matrix math-core-diff-matrix math-core-standalone-matrix complex-math-smoke-matrix
+smoke-matrix: unistd-header-smoke smoke-netdb-standalone-gcc smoke-netdb-standalone-zig assert-header-smoke-zig smoke-zig smoke-gcc smoke-zig-musl smoke-tcc float-diff-matrix int-diff-matrix collation-diff-matrix smoke-syscall-zig smoke-syscall-gcc smoke-syscall-zig-musl smoke-syscall-tcc smoke-syscall-tls-gcc smoke-freestanding-zig smoke-freestanding-gcc smoke-standalone-zig smoke-standalone-gcc smoke-standalone-tcc spawn-smoke-standalone-matrix exit-smoke-standalone-matrix abort-smoke-matrix lib-smoke-matrix smoke-lib-standalone-matrix lib-consumer-matrix lib-stdio-smoke-matrix atexit-hybrid-smoke-matrix stdio-format-diff-matrix unistd-cancel-matrix unistd-cancel-standalone-matrix lib-consumer-standalone-matrix math-core-diff-matrix math-core-standalone-matrix complex-math-smoke-matrix termios-attr-diff
 
 errno-tls-zig-musl: $(OUT)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin -ftls-model=initial-exec' -o $(OUT)/errno-tls-zig-musl.o src/errno/standalone.nelua
@@ -3205,8 +3206,8 @@ standalone-zig: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/setjmp-x86_64.o
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/alloc-standalone-zig.o src/alloc.nelua
 	$(ZIG) cc $(ZIGFLAGS) -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c src/alloc/standalone_exports.c -o $(OUT)/alloc-exports-standalone-zig.o
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/spawn-standalone-zig.o src/spawn_standalone.nelua
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/unistd-standalone-zig.o src/unistd.nelua
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -D NELIBC_TESTING=true -o $(OUT)/unistd-standalone-smoke-zig.o src/unistd.nelua
+	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -D NELIBC_STANDALONE=true -o $(OUT)/unistd-standalone-zig.o src/unistd.nelua
+	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -D NELIBC_STANDALONE=true -D NELIBC_TESTING=true -o $(OUT)/unistd-standalone-smoke-zig.o src/unistd.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/stdio-standalone-zig.o src/stdio.nelua
 	$(ZIG) cc $(ZIGFLAGS) -c -std=c11 -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all src/stdio_varargs.c -o $(OUT)/stdio-varargs-standalone-zig.o
 	$(ZIG) cc $(ZIGFLAGS) -c src/sys/linux_x86_64.S -o $(OUT)/sys-linux-x86_64-standalone-zig-asm.o
@@ -3244,8 +3245,8 @@ standalone-gcc: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/setjmp-x86_64.o
 	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns' -o $(OUT)/alloc-standalone-gcc.o src/alloc.nelua
 	gcc -U_FORTIFY_SOURCE -ffreestanding -fno-builtin -fno-stack-protector -fno-tree-loop-distribute-patterns -c src/alloc/standalone_exports.c -o $(OUT)/alloc-exports-standalone-gcc.o
 	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns' -o $(OUT)/spawn-standalone-gcc.o src/spawn_standalone.nelua
-	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns' -o $(OUT)/unistd-standalone-gcc.o src/unistd.nelua
-	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns' -D NELIBC_TESTING=true -o $(OUT)/unistd-standalone-smoke-gcc.o src/unistd.nelua
+	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns' -D NELIBC_STANDALONE=true -o $(OUT)/unistd-standalone-gcc.o src/unistd.nelua
+	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns' -D NELIBC_STANDALONE=true -D NELIBC_TESTING=true -o $(OUT)/unistd-standalone-smoke-gcc.o src/unistd.nelua
 	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns' -o $(OUT)/stdio-standalone-gcc.o src/stdio.nelua
 	gcc -c -std=c11 -ffreestanding -fno-builtin -fno-sanitize=all src/stdio_varargs.c -o $(OUT)/stdio-varargs-standalone-gcc.o
 	gcc -c src/sys/linux_x86_64.S -o $(OUT)/sys-linux-x86_64-standalone-gcc-asm.o
@@ -3288,7 +3289,7 @@ standalone-tcc: $(OUT) $(OUT)/memory-tcc-simd.o $(OUT)/setjmp-x86_64.o
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/alloc-standalone-tcc.o src/alloc.nelua
 	$(TCC) -ffreestanding -fno-builtin -fno-stack-protector -c src/alloc/standalone_exports.c -o $(OUT)/alloc-exports-standalone-tcc.o
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/spawn-standalone-tcc.o src/spawn_standalone.nelua
-	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/unistd-standalone-tcc.o src/unistd.nelua
+	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -D NELIBC_STANDALONE=true -o $(OUT)/unistd-standalone-tcc.o src/unistd.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/stdio-standalone-tcc.o src/stdio.nelua
 	$(TCC) -c -std=c11 -ffreestanding -fno-builtin -fno-sanitize=all src/stdio_varargs.c -o $(OUT)/stdio-varargs-standalone-tcc.o
 	$(ZIG) cc $(ZIGFLAGS) -c src/sys/linux_x86_64.S -o $(OUT)/sys-linux-x86_64-standalone-tcc-asm.o
@@ -3692,3 +3693,41 @@ clean:
 	rm -rf $(OUT)
 
 .PHONY: memory-size-shootout-matrix memcmp-size-shootout-matrix
+
+# Compare shared termios attributes with each host ABI and standalone's musl ABI.
+.PHONY: termios-attr-diff
+termios-attr-diff: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT)/libnelibc-standalone-gcc.a $(OUT)/libnelibc-standalone-zig.a tools/termios_attr_probe.c
+	gcc -O2 -fno-builtin tools/termios_attr_probe.c -o $(OUT)/termios-attr-host-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin tools/termios_attr_probe.c -o $(OUT)/termios-attr-host-musl
+	gcc -O2 -fno-builtin -Iinclude tools/termios_attr_probe.c $(OUT)/libnelibc-gcc.a -o $(OUT)/termios-attr-nelibc-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) tools/termios_attr_probe.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/termios-attr-nelibc-musl
+	gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/termios_attr_probe.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -o $(OUT)/termios-attr-standalone-gcc
+	$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/termios_attr_probe.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -o $(OUT)/termios-attr-standalone-zig
+	$(OUT)/termios-attr-host-gcc > $(OUT)/termios-attr-host-gcc.csv
+	$(OUT)/termios-attr-host-musl > $(OUT)/termios-attr-host-musl.csv
+	$(OUT)/termios-attr-nelibc-gcc > $(OUT)/termios-attr-nelibc-gcc.csv
+	$(OUT)/termios-attr-nelibc-musl > $(OUT)/termios-attr-nelibc-musl.csv
+	$(OUT)/termios-attr-standalone-gcc > $(OUT)/termios-attr-standalone-gcc.csv
+	$(OUT)/termios-attr-standalone-zig > $(OUT)/termios-attr-standalone-zig.csv
+	diff -u $(OUT)/termios-attr-host-gcc.csv $(OUT)/termios-attr-nelibc-gcc.csv
+	diff -u $(OUT)/termios-attr-host-musl.csv $(OUT)/termios-attr-nelibc-musl.csv
+	diff -u $(OUT)/termios-attr-host-musl.csv $(OUT)/termios-attr-standalone-gcc.csv
+	diff -u $(OUT)/termios-attr-host-musl.csv $(OUT)/termios-attr-standalone-zig.csv
+
+.PHONY: termios-attr-shootout
+TERM_BENCH_CPU ?= 0
+termios-attr-shootout: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT)/libnelibc-standalone-gcc.a $(OUT)/libnelibc-standalone-zig.a tools/termios_attr_bench.c tools/termios_attr_summary.py
+	gcc -O2 -fno-builtin tools/termios_attr_bench.c -o $(OUT)/termios-bench-host-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin tools/termios_attr_bench.c -o $(OUT)/termios-bench-host-musl
+	gcc -O2 -fno-builtin -Iinclude tools/termios_attr_bench.c $(OUT)/libnelibc-gcc.a -o $(OUT)/termios-bench-nelibc-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) tools/termios_attr_bench.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/termios-bench-nelibc-musl
+	gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/termios_attr_bench.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -o $(OUT)/termios-bench-standalone-gcc
+	$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/termios_attr_bench.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -o $(OUT)/termios-bench-standalone-zig
+	printf 'implementation,case,sample,ns_per_op\n' > $(OUT)/termios-attr-shootout.csv
+	taskset -c $(TERM_BENCH_CPU) $(OUT)/termios-bench-host-gcc host-gcc >> $(OUT)/termios-attr-shootout.csv
+	taskset -c $(TERM_BENCH_CPU) $(OUT)/termios-bench-host-musl host-musl >> $(OUT)/termios-attr-shootout.csv
+	taskset -c $(TERM_BENCH_CPU) $(OUT)/termios-bench-nelibc-gcc nelibc-gcc >> $(OUT)/termios-attr-shootout.csv
+	taskset -c $(TERM_BENCH_CPU) $(OUT)/termios-bench-nelibc-musl nelibc-musl >> $(OUT)/termios-attr-shootout.csv
+	taskset -c $(TERM_BENCH_CPU) $(OUT)/termios-bench-standalone-gcc standalone-gcc >> $(OUT)/termios-attr-shootout.csv
+	taskset -c $(TERM_BENCH_CPU) $(OUT)/termios-bench-standalone-zig standalone-zig >> $(OUT)/termios-attr-shootout.csv
+	python3 tools/termios_attr_summary.py $(OUT)/termios-attr-shootout.csv > $(OUT)/termios-attr-shootout.md

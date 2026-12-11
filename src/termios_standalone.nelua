@@ -1,11 +1,6 @@
--- Standalone-only <termios.h> attributes and speed functions (after musl
--- 1.2.5 src/termios), plus the pseudo-terminal functions of <stdlib.h>
--- (posix_openpt, grantpt, unlockpt, ptsname, ptsname_r). Shared terminal
--- helpers and process-group calls live in src/unistd.nelua. Ioctl-backed
--- functions use the exported `ioctl` for errno. struct termios has x86-64
--- layout; the first 36 bytes are the kernel's struct termios, which TCGETS
--- and TCSETS* read and write in place. Baud rates are the B* codes kept in
--- c_cflag (CBAUD), as in musl; __c_ispeed/__c_ospeed are left alone.
+-- Standalone pseudo-terminal functions of <stdlib.h> (posix_openpt, grantpt,
+-- unlockpt, ptsname, ptsname_r). Shared <termios.h> functions, terminal
+-- helpers, and process-group calls live in src/unistd.nelua.
 ## pragmas.nogc = true
 ## pragmas.noentrypoint = true
 
@@ -13,67 +8,13 @@ local function ioctl(fd: cint, request: culong, argument: pointer): cint <cimpor
 local function open(path: *const [0]cchar, flags: cint, mode: cuint): cint <cimport> end
 local function nelibc_errno_location(): *[0]cint <cimport> end
 
-local EINVAL: cint <comptime> = 22
 local ERANGE: cint <comptime> = 34
 
-local TCGETS: culong <comptime> = 0x5401
-local TCSETS: culong <comptime> = 0x5402
 local TIOCGPTN: culong <comptime> = 0x80045430
 local TIOCSPTLCK: culong <comptime> = 0x40045431
 
-local CBAUD: cuint <comptime> = 0x100F   -- 0010017
-
-local Termios: type = @record{
-  c_iflag: cuint, c_oflag: cuint, c_cflag: cuint, c_lflag: cuint,
-  c_line: cuchar, c_cc: [32]cuchar,
-  c_ispeed: cuint, c_ospeed: cuint,
-}
-## static_assert(Termios.value.size == 60, 'struct termios must be 60 bytes')
-
 local function errno_set(value: cint): void <inline>
   nelibc_errno_location()[0] = value
-end
-
-local function tcgetattr(fd: cint, t: *Termios): cint <cexport, codename 'tcgetattr'>
-  if ioctl(fd, TCGETS, t) ~= 0 then return -1 end
-  return 0
-end
-
-local function tcsetattr(fd: cint, action: cint, t: *const Termios): cint <cexport, codename 'tcsetattr'>
-  -- TCSANOW 0, TCSADRAIN 1, TCSAFLUSH 2 map onto TCSETS, TCSETSW, TCSETSF
-  if action < 0 or action > 2 then
-    errno_set(EINVAL)
-    return -1
-  end
-  return ioctl(fd, TCSETS + (@culong)(action), (@pointer)(t))
-end
-
-local function cfgetospeed(t: *const Termios): cuint <cexport, codename 'cfgetospeed'>
-  return t.c_cflag & CBAUD
-end
-
-local function cfgetispeed(t: *const Termios): cuint <cexport, codename 'cfgetispeed'>
-  return t.c_cflag & CBAUD
-end
-
-local function cfsetospeed(t: *Termios, speed: cuint): cint <cexport, codename 'cfsetospeed'>
-  if speed & ~CBAUD ~= 0 then
-    errno_set(EINVAL)
-    return -1
-  end
-  t.c_cflag = (t.c_cflag & ~CBAUD) | speed
-  return 0
-end
-
--- Linux has one speed for both directions; an input speed of 0 means "same
--- as output" (POSIX), so it changes nothing.
-local function cfsetispeed(t: *Termios, speed: cuint): cint <cexport, codename 'cfsetispeed'>
-  if speed == 0 then return 0 end
-  return cfsetospeed(t, speed)
-end
-
-local function cfsetspeed(t: *Termios, speed: cuint): cint <cexport, codename 'cfsetspeed'>
-  return cfsetospeed(t, speed)
 end
 
 ----------------------------------------------------------------------

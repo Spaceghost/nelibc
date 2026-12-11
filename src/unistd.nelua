@@ -5638,6 +5638,103 @@ local TermiosHelper: type = @record{
 }
 ## static_assert(TermiosHelper.value.size == 60, 'struct termios must be 60 bytes')
 
+-- glibc's user struct termios translates the 36-byte kernel layout; musl and
+-- Nelibc standalone let TCGETS and TCSETS access the leading fields directly.
+## local termios_defines = require('nelua.ccompiler').get_cc_defines('<features.h>')
+## local glibc_termios = termios_defines.__GLIBC__ ~= nil and not NELIBC_STANDALONE
+local TERM_CBAUD: cuint <comptime> = 0x100F
+local TERM_IBAUD0: cuint <comptime> = 0x80000000
+local KernelTermios: type = @record{
+  c_iflag: cuint, c_oflag: cuint, c_cflag: cuint, c_lflag: cuint,
+  c_line: cuchar, c_cc: [19]cuchar,
+}
+## static_assert(KernelTermios.value.size == 36, 'Linux termios ioctl layout must be 36 bytes')
+
+local function cfgetospeed(t: *const TermiosHelper): cuint <cexport, codename 'cfgetospeed'>
+  return t.c_cflag & TERM_CBAUD
+end
+
+local function cfgetispeed(t: *const TermiosHelper): cuint <cexport, codename 'cfgetispeed'>
+  ## if glibc_termios then
+  if t.c_iflag & TERM_IBAUD0 ~= 0 then return 0 end
+  ## end
+  return t.c_cflag & TERM_CBAUD
+end
+
+local function cfsetospeed(t: *TermiosHelper, speed: cuint): cint <cexport, codename 'cfsetospeed'>
+  if speed & ~TERM_CBAUD ~= 0 then
+    nelibc_errno_location()[0] = 22_cint
+    return -1
+  end
+  ## if glibc_termios then
+  t.c_ospeed = speed
+  ## end
+  t.c_cflag = (t.c_cflag & ~TERM_CBAUD) | speed
+  return 0
+end
+
+local function cfsetispeed(t: *TermiosHelper, speed: cuint): cint <cexport, codename 'cfsetispeed'>
+  if speed & ~TERM_CBAUD ~= 0 then
+    nelibc_errno_location()[0] = 22_cint
+    return -1
+  end
+  ## if glibc_termios then
+  t.c_ispeed = speed
+  if speed == 0 then
+    t.c_iflag = t.c_iflag | TERM_IBAUD0
+    return 0
+  end
+  t.c_iflag = t.c_iflag & ~TERM_IBAUD0
+  ## else
+  if speed == 0 then return 0 end
+  ## end
+  t.c_cflag = (t.c_cflag & ~TERM_CBAUD) | speed
+  return 0
+end
+
+local function cfsetspeed(t: *TermiosHelper, speed: cuint): cint <cexport, codename 'cfsetspeed'>
+  if cfsetospeed(t, speed) ~= 0 then return -1 end
+  ## if glibc_termios then
+  return cfsetispeed(t, speed)
+  ## else
+  return 0
+  ## end
+end
+
+local function tcgetattr(fd: cint, t: *TermiosHelper): cint <cexport, codename 'tcgetattr'>
+  ## if glibc_termios then
+  local kernel: KernelTermios
+  if ioctl(fd, 0x5401_culong, &kernel) ~= 0 then return -1 end
+  t.c_iflag = kernel.c_iflag; t.c_oflag = kernel.c_oflag
+  t.c_cflag = kernel.c_cflag; t.c_lflag = kernel.c_lflag
+  t.c_line = kernel.c_line
+  for i = 0, < 19 do t.c_cc[i] = kernel.c_cc[i] end
+  for i = 19, < 32 do t.c_cc[i] = 0 end
+  t.c_ispeed = kernel.c_cflag & TERM_CBAUD
+  t.c_ospeed = kernel.c_cflag & TERM_CBAUD
+  return 0
+  ## else
+  return ioctl(fd, 0x5401_culong, t)
+  ## end
+end
+
+local function tcsetattr(fd: cint, action: cint, t: *const TermiosHelper): cint <cexport, codename 'tcsetattr'>
+  if action < 0 or action > 2 then
+    nelibc_errno_location()[0] = 22_cint
+    return -1
+  end
+  ## if glibc_termios then
+  local kernel: KernelTermios
+  kernel.c_iflag = t.c_iflag & ~TERM_IBAUD0
+  kernel.c_oflag = t.c_oflag; kernel.c_cflag = t.c_cflag
+  kernel.c_lflag = t.c_lflag; kernel.c_line = t.c_line
+  for i = 0, < 19 do kernel.c_cc[i] = t.c_cc[i] end
+  return ioctl(fd, 0x5402_culong + (@culong)(action), &kernel)
+  ## else
+  return ioctl(fd, 0x5402_culong + (@culong)(action), (@pointer)(t))
+  ## end
+end
+
 local function cfmakeraw(t: *TermiosHelper): void <cexport, codename 'cfmakeraw'>
   t.c_iflag = t.c_iflag & ~(0x1_cuint | 0x2 | 0x8 | 0x20 | 0x40 | 0x80 | 0x100 | 0x400)
   t.c_oflag = t.c_oflag & ~0x1_cuint

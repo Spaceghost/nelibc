@@ -64,15 +64,15 @@ python3 tools/musl_api_audit.py \
   --output docs/musl-1.2.5-api-coverage.csv
 ```
 
-The current snapshot contains 1,471 APIs: 855 marked implemented by Nelibc,
-225 intentionally delegated to the host in hybrid profiles, and 391 not
+The current snapshot contains 1,471 APIs: 862 marked implemented by Nelibc,
+225 intentionally delegated to the host in hybrid profiles, and 384 not
 declared by Nelibc. Every declared API in this pinned
 baseline is either exported by at least one hybrid archive or intentionally
 delegated to its host. The separate seven-profile inventory tracks per-profile
 gaps. The audit removes preprocessor
 directives and C++ linkage wrappers before parsing prototypes, while retaining
 inline-function closing braces. No baseline API is currently marked as an
-intentional omission; the 391 undeclared entries remain visible as unimplemented
+intentional omission; the 384 undeclared entries remain visible as unimplemented
 scope candidates until an explicit policy records why an API is excluded.
 The nine symbols added in the December signal, access, lock, and wait releases
 have only the three verified hybrid profiles listed; packaged TinyCC could not
@@ -88,13 +88,16 @@ and `pthread_atfork` are intentionally host-delegated so host fork handlers
 still run; standalone archives export Nelibc's implementations. This is a
 breadth comparison, not a behavioral conformance score.
 
-`cfmakeraw`, `tcflow`, `tcflush`, `tcsendbreak`, `tcgetsid`, `tcgetpgrp`,
-`tcsetpgrp`, `tcgetwinsize`, and `tcsetwinsize` are shared terminal helpers
-in `src/unistd.nelua`. Their hybrid GCC/glibc and Zig/musl comparison probes
-cover raw-mode fields, invalid descriptors, and a pseudo-terminal. The
-remaining terminal functions in
-`src/termios_standalone.nelua` are still standalone-only.
-The nine shared terminal rows list the three verified hybrid profiles; Bak's
+`cfmakeraw`, `cfgetispeed`, `cfgetospeed`, `cfsetispeed`, `cfsetospeed`,
+`cfsetspeed`, `tcgetattr`, `tcsetattr`, `tcflow`, `tcflush`, `tcsendbreak`,
+`tcgetsid`, `tcgetpgrp`, `tcsetpgrp`, `tcgetwinsize`, and `tcsetwinsize` are
+shared terminal functions in `src/unistd.nelua`. Their GCC/glibc and Zig/musl
+comparison probes cover baud-rate edge cases, user/kernel layout differences,
+raw-mode fields, invalid descriptors, and a pseudo-terminal. The standalone
+GCC and Zig profiles match musl in the termios attribute probe.
+The pinned CPU measurements and raw samples for the seven new functions are
+in `docs/termios-attr-shootout-20261211.md` and its companion CSV.
+These shared terminal rows list the three verified hybrid profiles; Bak's
 packaged TinyCC could not verify their TinyCC/glibc exports.
 
 Standalone also exports `get_nprocs`, `get_nprocs_conf`, `get_phys_pages`,
