@@ -16,9 +16,10 @@ includes a `dup` for every call, comparing host `close` with Nelibc
 | `membarrier` query | 105.06 | 108.83 | 109.58 | 107.72 | 108.37 | 108.11 |
 | `dup` + close | 255.79 | 274.08 | 255.59 | 272.02 | 284.71 | 282.45 |
 
-These are syscall dominated, uncontended cases on one machine. The host
-`membarrier` row calls the raw syscall because libc does not provide a
-portable wrapper on these profiles. The close row includes Nelibc's `dup`
+These are syscall dominated, uncontended cases on one machine. Both host
+`membarrier` rows call the raw syscall as the common comparator: glibc has no
+wrapper, while musl's two-argument wrapper was not measured here. The close
+row includes Nelibc's `dup`
 as well as its `posix_close`; it does not isolate the new wrapper's overhead.
 The GCC/glibc empty-range row varied from 111.66 to 132.95 ns across the
 three runs, so differences of only a few nanoseconds should not be treated as
