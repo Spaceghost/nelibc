@@ -1,0 +1,25 @@
+compiler,libc,implementation,function,observed,expected,matches_expected,iterations,median_ns_per_call
+GCC,glibc,host-libc,inet_network,3221225991,3221225991,1,1000000,17.80
+GCC,glibc,host-libc,inet_makeaddr,3221225991,3221225991,1,1000000,2.02
+GCC,glibc,host-libc,inet_netof,12582914,12582914,1,1000000,1.26
+GCC,glibc,host-libc,inet_lnaof,7,7,1,1000000,1.27
+GCC,glibc,nelibc,inet_network,3221225991,3221225991,1,1000000,15.94
+GCC,glibc,nelibc,inet_makeaddr,3221225991,3221225991,1,1000000,1.76
+GCC,glibc,nelibc,inet_netof,12582914,12582914,1,1000000,1.26
+GCC,glibc,nelibc,inet_lnaof,7,7,1,1000000,1.51
+Zig cc,musl,host-libc,inet_network,3221225991,3221225991,1,1000000,30.61
+Zig cc,musl,host-libc,inet_makeaddr,117571776,3221225991,0,1000000,2.25
+Zig cc,musl,host-libc,inet_netof,7,12582914,0,1000000,1.48
+Zig cc,musl,host-libc,inet_lnaof,131264,7,0,1000000,1.23
+Zig cc,musl,nelibc,inet_network,3221225991,3221225991,1,1000000,18.18
+Zig cc,musl,nelibc,inet_makeaddr,3221225991,3221225991,1,1000000,2.34
+Zig cc,musl,nelibc,inet_netof,12582914,12582914,1,1000000,1.56
+Zig cc,musl,nelibc,inet_lnaof,7,7,1,1000000,1.31
+GCC,standalone,nelibc,inet_network,3221225991,3221225991,1,1000000,14.64
+GCC,standalone,nelibc,inet_makeaddr,3221225991,3221225991,1,1000000,2.71
+GCC,standalone,nelibc,inet_netof,12582914,12582914,1,1000000,1.48
+GCC,standalone,nelibc,inet_lnaof,7,7,1,1000000,1.23
+Zig cc,standalone,nelibc,inet_network,3221225991,3221225991,1,1000000,17.05
+Zig cc,standalone,nelibc,inet_makeaddr,3221225991,3221225991,1,1000000,2.34
+Zig cc,standalone,nelibc,inet_netof,12582914,12582914,1,1000000,1.76
+Zig cc,standalone,nelibc,inet_lnaof,7,7,1,1000000,1.72

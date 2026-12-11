@@ -1826,6 +1826,18 @@ static int inet_conversion_probe(void) {
       legacy_address.s_addr != unchanged.s_addr ||
       inet_addr("203.0.113.999") != INADDR_NONE) return 9;
   if (inet_addr("255.255.255.255") != INADDR_BROADCAST) return 10;
+  static const struct { uint32_t net, host; const char *text; } classful[] = {
+    {10, 0x010203, "10.1.2.3"},
+    {0xac10, 0x0102, "172.16.1.2"},
+    {0xc00002, 7, "192.0.2.7"},
+  };
+  for (size_t i = 0; i < sizeof classful / sizeof classful[0]; ++i) {
+    struct in_addr made = inet_makeaddr(classful[i].net, classful[i].host);
+    if (made.s_addr != inet_addr(classful[i].text) ||
+        inet_netof(made) != classful[i].net ||
+        inet_lnaof(made) != classful[i].host ||
+        inet_network(classful[i].text) != ntohl(made.s_addr)) return 15;
+  }
   /* inet_aton(3) grammar: one to four parts, each decimal, 0x hex or 0 octal. */
   static const struct { const char *text; uint32_t host_order; } classic[] = {
     {"1.2.0x33.4", 0x01023304u}, {"1.2.0XAB.4", 0x0102ab04u},

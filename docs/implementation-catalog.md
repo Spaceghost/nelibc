@@ -24,6 +24,19 @@ The byte-order checks exhaust all 65,536 16-bit values and 10,000 deterministic
 GCC/glibc, Zig/musl, and standalone Zig and GCC. The standalone consumer links
 without unresolved symbols. TinyCC was unavailable for this run.
 
+The four classful IPv4 APIs `inet_network`, `inet_makeaddr`, `inet_netof`, and
+`inet_lnaof` are now Nelua exports in hybrid and standalone archives. Class A,
+B, and C consumer cases check that network-order `s_addr` values round-trip
+through the host-order net and host parts. `make inet-legacy-shootout-matrix`
+compares the new symbols against glibc and musl and records the standalone
+GCC and Zig profiles. The [2026-12-11 Bak run](../benchmarks/results/2026-12-11-inet-legacy-shootout-bak.csv)
+used an Intel Core i5-10400. In its GCC/glibc rows, Nelibc's `inet_network`
+was 15.94 ns versus glibc's 17.80 ns per call; in Zig/musl, 18.18 ns versus
+30.61 ns. The three classful arithmetic calls were roughly 1–3 ns per call.
+The Zig/musl host rows returned different `inet_makeaddr`, `inet_netof`, and
+`inet_lnaof` values for the class C case; the CSV records those values and a
+`matches_expected` flag instead of treating the profiles as semantically equal.
+
 The initial C complex-math slice replaces `cabs*`, `creal*`, `cimag*`,
 `conj*`, `cproj*`, `carg*`, `csqrt*`, `cexp*`, `clog*`, `csin*`, `ccos*`,
 `csinh*`, `ccosh*`, `ctan*`, `ctanh*`, `catan*`, `catanh*`, `casin*`,

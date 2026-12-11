@@ -36,10 +36,9 @@ typedef struct {
 
 #endif
 
-/* Add Nelibc's Linux syscall declarations to the standard select API. */
-#include "nelibc_syscall.h"
-
 #ifdef NELIBC_STANDALONE
+/* Standalone needs the declarations supplied by Nelibc's syscall layer. */
+#include "nelibc_syscall.h"
 int pselect(int nfds, fd_set *readfds, fd_set *writefds, fd_set *exceptfds,
             const struct timespec *timeout, const sigset_t *sigmask);
 #endif

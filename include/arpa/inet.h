@@ -24,6 +24,10 @@ const char *inet_ntop(int af, const void *__restrict src, char *__restrict dst,
 in_addr_t inet_addr(const char *cp);
 int inet_aton(const char *cp, struct in_addr *inp);
 char *inet_ntoa(struct in_addr in);
+in_addr_t inet_network(const char *cp);
+struct in_addr inet_makeaddr(in_addr_t net, in_addr_t host);
+in_addr_t inet_lnaof(struct in_addr in);
+in_addr_t inet_netof(struct in_addr in);
 
 #define INET_ADDRSTRLEN 16
 #define INET6_ADDRSTRLEN 46

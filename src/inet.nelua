@@ -342,3 +342,42 @@ local function inet_ntoa(address: cuint): *cchar <cexport, codename 'inet_ntoa'>
   return inet_ntop(2, (@pointer)(&address), &inet_ntoa_buffer[0],
       16_cuint)
 end
+
+-- The legacy classful helpers use host-order arithmetic, but the struct's
+-- s_addr field remains in network byte order at the C ABI boundary.
+local InAddr: type = @record{s_addr: cuint}
+
+local function inet_network(source: *const [0]cchar): cuint
+    <cexport, codename 'inet_network'>
+  return ntohl(inet_addr(source))
+end
+
+local function inet_makeaddr(net: cuint, host: cuint): InAddr
+    <cexport, codename 'inet_makeaddr'>
+  local bits: cuint
+  if net < 256_cuint then
+    bits = host | (net << 24)
+  elseif net < 65536_cuint then
+    bits = host | (net << 16)
+  else
+    bits = host | (net << 8)
+  end
+  local address: InAddr = {s_addr = htonl(bits)}
+  return address
+end
+
+local function inet_lnaof(address: InAddr): cuint
+    <cexport, codename 'inet_lnaof'>
+  local bits = ntohl(address.s_addr)
+  if bits >> 24 < 128_cuint then return bits & 0xffffff_cuint end
+  if bits >> 24 < 192_cuint then return bits & 0xffff_cuint end
+  return bits & 0xff_cuint
+end
+
+local function inet_netof(address: InAddr): cuint
+    <cexport, codename 'inet_netof'>
+  local bits = ntohl(address.s_addr)
+  if bits >> 24 < 128_cuint then return bits >> 24 end
+  if bits >> 24 < 192_cuint then return bits >> 16 end
+  return bits >> 8
+end

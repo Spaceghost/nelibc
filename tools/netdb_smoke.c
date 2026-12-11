@@ -140,6 +140,10 @@ static int expect_reverse(void)
 
 int main(void)
 {
+  struct in_addr classful = inet_makeaddr(0xc00002, 7);
+  if (classful.s_addr != inet_addr("192.0.2.7") ||
+      inet_netof(classful) != 0xc00002 || inet_lnaof(classful) != 7 ||
+      inet_network("192.0.2.7") != 0xc0000207) return 9;
   if (!expect_host("192.0.2.1", "443", AF_INET, AI_NUMERICHOST, "192.0.2.1", 443, NULL) ||
       !expect_host("2001:db8::1", "443", AF_INET6, AI_NUMERICHOST, "2001:db8::1", 443, NULL) ||
       !expect_host("192.0.2.1", "443", AF_INET6, AI_V4MAPPED, "::ffff:192.0.2.1", 443, NULL) ||

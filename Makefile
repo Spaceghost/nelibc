@@ -2677,7 +2677,35 @@ pathconf-shootout-matrix: pathconf-shootout-zig pathconf-shootout-gcc pathconf-s
 
 .PHONY: strcasecmp-shootout-zig strcasecmp-shootout-gcc strcasecmp-shootout-zig-musl strcasecmp-shootout-tcc strcasecmp-shootout-matrix strcasecmp-sse2-fallback strcasecmp-perf-matrix strverscmp-shootout-zig strverscmp-shootout-gcc strverscmp-shootout-zig-musl strverscmp-shootout-tcc strverscmp-shootout-matrix sysconf-shootout-zig sysconf-shootout-gcc sysconf-shootout-zig-musl sysconf-shootout-tcc sysconf-shootout-matrix confstr-shootout-zig confstr-shootout-gcc confstr-shootout-zig-musl confstr-shootout-tcc confstr-shootout-matrix pathconf-shootout-zig pathconf-shootout-gcc pathconf-shootout-zig-musl pathconf-shootout-tcc pathconf-shootout-matrix
 
-shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix
+inet-legacy-shootout-gcc: $(OUT)/libnelibc-gcc.a tools/inet_legacy_bench.c
+	@gcc -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/inet_legacy_bench.c -o $(OUT)/inet-legacy-host-gcc
+	@gcc -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/inet_legacy_bench.c $(OUT)/libnelibc-gcc.a -o $(OUT)/inet-legacy-nelibc-gcc
+	@$(OUT)/inet-legacy-host-gcc > $(OUT)/inet-legacy-shootout-gcc-host.csv
+	@$(OUT)/inet-legacy-nelibc-gcc > $(OUT)/inet-legacy-shootout-gcc-nelibc.csv
+	@{ cat $(OUT)/inet-legacy-shootout-gcc-host.csv; tail -n +2 $(OUT)/inet-legacy-shootout-gcc-nelibc.csv; } > $(OUT)/inet-legacy-shootout-gcc.csv
+
+inet-legacy-shootout-zig-musl: $(OUT)/libnelibc-zig-musl.a tools/inet_legacy_bench.c
+	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/inet_legacy_bench.c -o $(OUT)/inet-legacy-host-zig-musl
+	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/inet_legacy_bench.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/inet-legacy-nelibc-zig-musl
+	@$(OUT)/inet-legacy-host-zig-musl > $(OUT)/inet-legacy-shootout-zig-musl-host.csv
+	@$(OUT)/inet-legacy-nelibc-zig-musl > $(OUT)/inet-legacy-shootout-zig-musl-nelibc.csv
+	@{ cat $(OUT)/inet-legacy-shootout-zig-musl-host.csv; tail -n +2 $(OUT)/inet-legacy-shootout-zig-musl-nelibc.csv; } > $(OUT)/inet-legacy-shootout-zig-musl.csv
+
+inet-legacy-shootout-standalone-gcc: $(OUT)/libnelibc-standalone-gcc.a tools/inet_legacy_bench.c
+	@gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"standalone"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/inet_legacy_bench.c -o $(OUT)/inet-legacy-standalone-gcc
+	@$(OUT)/inet-legacy-standalone-gcc > $(OUT)/inet-legacy-shootout-standalone-gcc.csv
+
+inet-legacy-shootout-standalone-zig: $(OUT)/libnelibc-standalone-zig.a tools/inet_legacy_bench.c
+	@$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -Iinclude -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"standalone"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/inet_legacy_bench.c -o $(OUT)/inet-legacy-standalone-zig
+	@$(OUT)/inet-legacy-standalone-zig > $(OUT)/inet-legacy-shootout-standalone-zig.csv
+
+inet-legacy-shootout-matrix: inet-legacy-shootout-gcc inet-legacy-shootout-zig-musl inet-legacy-shootout-standalone-gcc inet-legacy-shootout-standalone-zig
+	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/inet-legacy-shootout-gcc.csv $(OUT)/inet-legacy-shootout-zig-musl.csv $(OUT)/inet-legacy-shootout-standalone-gcc.csv $(OUT)/inet-legacy-shootout-standalone-zig.csv > $(OUT)/inet-legacy-shootout-matrix.csv
+	@cat $(OUT)/inet-legacy-shootout-matrix.csv
+
+.PHONY: inet-legacy-shootout-gcc inet-legacy-shootout-zig-musl inet-legacy-shootout-standalone-gcc inet-legacy-shootout-standalone-zig inet-legacy-shootout-matrix
+
+shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix
 	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/mem-shootout-zig.csv $(OUT)/mem-shootout-gcc.csv $(OUT)/mem-shootout-zig-musl.csv $(OUT)/mem-shootout-tcc.csv > $(OUT)/mem-shootout-matrix.csv
 	@cat $(OUT)/mem-shootout-matrix.csv
 
