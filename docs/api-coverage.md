@@ -64,15 +64,15 @@ python3 tools/musl_api_audit.py \
   --output docs/musl-1.2.5-api-coverage.csv
 ```
 
-The current snapshot contains 1,471 APIs: 885 marked implemented by Nelibc,
-225 intentionally delegated to the host in hybrid profiles, and 361 not
+The current snapshot contains 1,471 APIs: 887 marked implemented by Nelibc,
+225 intentionally delegated to the host in hybrid profiles, and 359 not
 declared by Nelibc. Every declared API in this pinned
 baseline is either exported by at least one hybrid archive or intentionally
 delegated to its host. The separate seven-profile inventory tracks per-profile
 gaps. The audit removes preprocessor
 directives and C++ linkage wrappers before parsing prototypes, while retaining
 inline-function closing braces. No baseline API is currently marked as an
-intentional omission; the 361 undeclared entries remain visible as unimplemented
+intentional omission; the 359 undeclared entries remain visible as unimplemented
 scope candidates until an explicit policy records why an API is excluded.
 The nine symbols added in the December signal, access, lock, and wait releases
 have only the three verified hybrid profiles listed; packaged TinyCC could not
@@ -131,6 +131,16 @@ exports in the current three-profile coverage scan but were still marked
 undeclared here: four `inet_*` helpers, `malloc_usable_size`, `sigaltstack`,
 `strcasecmp_l`, `strerror_l`, `strncasecmp_l`, and `strsignal`. Their rows now
 reflect the observed archives.
+
+`process_vm_readv` and `process_vm_writev` are shared six-argument Linux
+syscall wrappers declared by `<sys/uio.h>`. The six-profile probe compares
+self-process scatter/gather, real parent-to-child transfers, invalid flags
+and PIDs, empty vectors, and partial transfers against glibc and musl. The
+pinned 64 B, 4 KiB, and 64 KiB timings and raw samples are in
+`docs/process-vm-shootout-20261211.md` and its CSV. These rows list the three
+verified hybrid profiles; TinyCC/glibc remains unverified.
+The host callback profile does not implement these two Linux operations and
+returns `ENOSYS` for them.
 
 Standalone `fnmatch` matches literals, `?`, `*` backtracking, bracket ranges,
 and all twelve POSIX named character classes by decoded character in the C and

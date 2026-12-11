@@ -232,6 +232,8 @@ local SYS_SETFSGID: culong <comptime> = 255
 local SYS_PERSONALITY: culong <comptime> = 256
 local SYS_SYNC_FILE_RANGE: culong <comptime> = 257
 local SYS_MEMBARRIER: culong <comptime> = 258
+local SYS_PROCESS_VM_READV: culong <comptime> = 259
+local SYS_PROCESS_VM_WRITEV: culong <comptime> = 260
 -- (end nelibc_sys operations)
 
 -- POSIX adaptation of the raw Linux x86_64 syscall. errno comes from the host
@@ -700,6 +702,22 @@ end
 local function readv(fd: cint, iov: *const void, iovcnt: cint): clong <cexport, codename 'readv'>
   local raw_result = nelibc_cancellable_sys3(SYS_READV, (@culong)(fd), (@culong)((@usize)(iov)), (@culong)(iovcnt))
   return syscall_result(raw_result)
+end
+
+local function process_vm_readv(pid: cint, local_iov: *const void, local_count: culong,
+    remote_iov: *const void, remote_count: culong, flags: culong): clong <cexport, codename 'process_vm_readv'>
+  return syscall_result(nelibc_sys6(
+    SYS_PROCESS_VM_READV, (@culong)(pid), (@culong)((@usize)(local_iov)),
+    local_count, (@culong)((@usize)(remote_iov)), remote_count, flags
+  ))
+end
+
+local function process_vm_writev(pid: cint, local_iov: *const void, local_count: culong,
+    remote_iov: *const void, remote_count: culong, flags: culong): clong <cexport, codename 'process_vm_writev'>
+  return syscall_result(nelibc_sys6(
+    SYS_PROCESS_VM_WRITEV, (@culong)(pid), (@culong)((@usize)(local_iov)),
+    local_count, (@culong)((@usize)(remote_iov)), remote_count, flags
+  ))
 end
 
 local function pread(fd: cint, buf: pointer, count: csize, offset: clong): clong <cexport, codename 'pread'>

@@ -878,8 +878,8 @@ preadv,sys/uio.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,impleme
 preadv2,sys/uio.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 printf,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 prlimit,sys/resource.h,sys/resource.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-process_vm_readv,sys/uio.h,,,not-declared
-process_vm_writev,sys/uio.h,,,not-declared
+process_vm_readv,sys/uio.h,sys/uio.h,zig_glibc;gcc_glibc;zig_musl,implemented
+process_vm_writev,sys/uio.h,sys/uio.h,zig_glibc;gcc_glibc;zig_musl,implemented
 pselect,sys/select.h,sys/select.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 psiginfo,signal.h,,,not-declared
 psignal,signal.h,,,not-declared

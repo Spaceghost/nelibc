@@ -262,4 +262,6 @@ static const unsigned short nelibc_sys_linux_x86_64_numbers[NELIBC_SYS_COUNT] = 
   135, /* personality */
   277, /* sync_file_range */
   324, /* membarrier */
+  310, /* process_vm_readv */
+  311, /* process_vm_writev */
 };

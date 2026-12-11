@@ -719,4 +719,10 @@ static const unsigned short linux_aarch64_numbers[NELIBC_SYS_COUNT] = {
 #ifdef __NR_membarrier
   [NELIBC_SYS_MEMBARRIER] = __NR_membarrier + 1,
 #endif
+#ifdef __NR_process_vm_readv
+  [NELIBC_SYS_PROCESS_VM_READV] = __NR_process_vm_readv + 1,
+#endif
+#ifdef __NR_process_vm_writev
+  [NELIBC_SYS_PROCESS_VM_WRITEV] = __NR_process_vm_writev + 1,
+#endif
 };

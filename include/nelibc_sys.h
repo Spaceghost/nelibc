@@ -275,7 +275,9 @@ enum nelibc_sys_op {
   NELIBC_SYS_PERSONALITY = 256,
   NELIBC_SYS_SYNC_FILE_RANGE = 257,
   NELIBC_SYS_MEMBARRIER = 258,
-  NELIBC_SYS_COUNT = 259
+  NELIBC_SYS_PROCESS_VM_READV = 259,
+  NELIBC_SYS_PROCESS_VM_WRITEV = 260,
+  NELIBC_SYS_COUNT = 261
 };
 
 /* Perform an operation. Results follow the Linux convention the modules
