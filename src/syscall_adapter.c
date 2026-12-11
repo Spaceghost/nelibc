@@ -5,8 +5,6 @@
 #include <stdarg.h>
 #include <stdint.h>
 #include <errno.h>
-#include <sys/epoll.h>
-#include <sys/inotify.h>
 #include <sys/socket.h>
 #include <sys/statfs.h>
 #include <sys/sysinfo.h>
@@ -44,29 +42,6 @@ long syscall(long n, ...)
 	f = va_arg(ap, unsigned long);
 	va_end(ap);
 	return syscall_result(nelibc_raw_syscall6((unsigned long)n, a, b, c, d, e, f));
-}
-
-int inotify_init1(int flags)
-{
-	return (int)syscall_result(nelibc_sys3(NELIBC_SYS_INOTIFY_INIT1,
-	                                      (unsigned long)flags, 0, 0));
-}
-
-int inotify_init(void)
-{
-	return inotify_init1(0);
-}
-
-int inotify_add_watch(int fd, const char *path, uint32_t mask)
-{
-	return (int)syscall_result(nelibc_sys3(NELIBC_SYS_INOTIFY_ADD_WATCH,
-	                                      (unsigned long)fd, (uintptr_t)path, mask));
-}
-
-int inotify_rm_watch(int fd, int watch)
-{
-	return (int)syscall_result(nelibc_sys3(NELIBC_SYS_INOTIFY_RM_WATCH,
-	                                      (unsigned long)fd, (unsigned long)watch, 0));
 }
 
 /* Linux's variadic prctl ABI passes all option words in registers on both
@@ -142,12 +117,6 @@ int fstatfs(int fd, struct statfs *info)
 {
 	return (int)syscall_result(nelibc_sys3(NELIBC_SYS_FSTATFS,
 	                                      (unsigned long)fd, (uintptr_t)info, 0));
-}
-
-int epoll_create(int size)
-{
-	if (size <= 0) return (int)syscall_result(-EINVAL);
-	return epoll_create1(0);
 }
 
 int sched_getcpu(void)

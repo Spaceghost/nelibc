@@ -218,6 +218,9 @@ local SYS_OPEN_TREE_ATTR: culong <comptime> = 226
 local SYS_FILE_GETATTR: culong <comptime> = 227
 local SYS_FILE_SETATTR: culong <comptime> = 228
 local SYS_RENAMEAT2: culong <comptime> = 241
+local SYS_INOTIFY_INIT1: culong <comptime> = 242
+local SYS_INOTIFY_ADD_WATCH: culong <comptime> = 243
+local SYS_INOTIFY_RM_WATCH: culong <comptime> = 244
 local SYS_MINCORE: culong <comptime> = 248
 local SYS_MLOCK: culong <comptime> = 249
 local SYS_MUNLOCK: culong <comptime> = 250
@@ -4141,6 +4144,39 @@ local function epoll_create1(flags: cint): cint
     <cexport, codename 'epoll_create1'>
   return (@cint)(syscall_result(nelibc_sys3(
     SYS_EPOLL_CREATE1, (@culong)(flags), 0_culong, 0_culong
+  )))
+end
+
+local function epoll_create(size: cint): cint <cexport, codename 'epoll_create'>
+  if size <= 0 then
+    nelibc_errno_location()[0] = 22_cint -- EINVAL
+    return -1
+  end
+  return epoll_create1(0)
+end
+
+local function inotify_init1(flags: cint): cint <cexport, codename 'inotify_init1'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_INOTIFY_INIT1, (@culong)(flags), 0_culong, 0_culong
+  )))
+end
+
+local function inotify_init(): cint <cexport, codename 'inotify_init'>
+  return inotify_init1(0)
+end
+
+local function inotify_add_watch(fd: cint, path: *const void, mask: cuint): cint
+    <cexport, codename 'inotify_add_watch'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_INOTIFY_ADD_WATCH, (@culong)(fd), (@culong)((@usize)(path)),
+    (@culong)(mask)
+  )))
+end
+
+local function inotify_rm_watch(fd: cint, watch: cint): cint
+    <cexport, codename 'inotify_rm_watch'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_INOTIFY_RM_WATCH, (@culong)(fd), (@culong)(watch), 0_culong
   )))
 end
 

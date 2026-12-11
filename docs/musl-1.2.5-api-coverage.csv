@@ -255,7 +255,7 @@ endspent,shadow.h,,,not-declared
 endusershell,unistd.h,,,not-declared
 endutent,utmp.h,,,not-declared
 endutxent,utmpx.h,,,not-declared
-epoll_create,sys/epoll.h,,,not-declared
+epoll_create,sys/epoll.h,sys/epoll.h,zig_glibc;gcc_glibc;zig_musl,implemented
 epoll_create1,sys/epoll.h,sys/epoll.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 epoll_ctl,sys/epoll.h,sys/epoll.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 epoll_pwait,sys/epoll.h,sys/epoll.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -582,10 +582,10 @@ inet_ntop,arpa/inet.h,arpa/inet.h,zig_glibc;gcc_glibc;zig_musl,implemented
 inet_pton,arpa/inet.h,arpa/inet.h,zig_glibc;gcc_glibc;zig_musl,implemented
 initgroups,grp.h,,,not-declared
 initstate,stdlib.h,,,not-declared
-inotify_add_watch,sys/inotify.h,,,not-declared
-inotify_init,sys/inotify.h,,,not-declared
-inotify_init1,sys/inotify.h,,,not-declared
-inotify_rm_watch,sys/inotify.h,,,not-declared
+inotify_add_watch,sys/inotify.h,sys/inotify.h,zig_glibc;gcc_glibc;zig_musl,implemented
+inotify_init,sys/inotify.h,sys/inotify.h,zig_glibc;gcc_glibc;zig_musl,implemented
+inotify_init1,sys/inotify.h,sys/inotify.h,zig_glibc;gcc_glibc;zig_musl,implemented
+inotify_rm_watch,sys/inotify.h,sys/inotify.h,zig_glibc;gcc_glibc;zig_musl,implemented
 insque,search.h,,,not-declared
 ioctl,stropts.h;sys/ioctl.h,nelibc_syscall.h;sys/ioctl.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 ioperm,sys/io.h,,,not-declared

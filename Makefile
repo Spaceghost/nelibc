@@ -3013,7 +3013,7 @@ page-advice-shootout-matrix: page-advice-shootout-gcc page-advice-shootout-zig-m
 
 .PHONY: page-advice-shootout-gcc page-advice-shootout-zig-musl page-advice-shootout-standalone-gcc page-advice-shootout-standalone-zig page-advice-shootout-matrix
 
-shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix priority-limit-shootout-matrix process-lock-shootout-matrix io-barrier-shootout-matrix path-stat-shootout-matrix termios-helper-shootout-matrix tty-window-shootout-matrix termios-attr-shootout
+shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix priority-limit-shootout-matrix process-lock-shootout-matrix io-barrier-shootout-matrix path-stat-shootout-matrix termios-helper-shootout-matrix tty-window-shootout-matrix termios-attr-shootout inotify-epoll-shootout
 	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/mem-shootout-zig.csv $(OUT)/mem-shootout-gcc.csv $(OUT)/mem-shootout-zig-musl.csv $(OUT)/mem-shootout-tcc.csv > $(OUT)/mem-shootout-matrix.csv
 	@cat $(OUT)/mem-shootout-matrix.csv
 
@@ -3151,7 +3151,7 @@ smoke-syscall-tls-gcc: syscall-tls-gcc
 	NELIBC_GETENV_PROBE=visible $(OUT)/syscall-smoke-tls-gcc
 	$(OUT)/errno-tls-smoke-gcc
 
-smoke-matrix: unistd-header-smoke smoke-netdb-standalone-gcc smoke-netdb-standalone-zig assert-header-smoke-zig smoke-zig smoke-gcc smoke-zig-musl smoke-tcc float-diff-matrix int-diff-matrix collation-diff-matrix smoke-syscall-zig smoke-syscall-gcc smoke-syscall-zig-musl smoke-syscall-tcc smoke-syscall-tls-gcc smoke-freestanding-zig smoke-freestanding-gcc smoke-standalone-zig smoke-standalone-gcc smoke-standalone-tcc spawn-smoke-standalone-matrix exit-smoke-standalone-matrix abort-smoke-matrix lib-smoke-matrix smoke-lib-standalone-matrix lib-consumer-matrix lib-stdio-smoke-matrix atexit-hybrid-smoke-matrix stdio-format-diff-matrix unistd-cancel-matrix unistd-cancel-standalone-matrix lib-consumer-standalone-matrix math-core-diff-matrix math-core-standalone-matrix complex-math-smoke-matrix termios-attr-diff
+smoke-matrix: unistd-header-smoke smoke-netdb-standalone-gcc smoke-netdb-standalone-zig assert-header-smoke-zig smoke-zig smoke-gcc smoke-zig-musl smoke-tcc float-diff-matrix int-diff-matrix collation-diff-matrix smoke-syscall-zig smoke-syscall-gcc smoke-syscall-zig-musl smoke-syscall-tcc smoke-syscall-tls-gcc smoke-freestanding-zig smoke-freestanding-gcc smoke-standalone-zig smoke-standalone-gcc smoke-standalone-tcc spawn-smoke-standalone-matrix exit-smoke-standalone-matrix abort-smoke-matrix lib-smoke-matrix smoke-lib-standalone-matrix lib-consumer-matrix lib-stdio-smoke-matrix atexit-hybrid-smoke-matrix stdio-format-diff-matrix unistd-cancel-matrix unistd-cancel-standalone-matrix lib-consumer-standalone-matrix math-core-diff-matrix math-core-standalone-matrix complex-math-smoke-matrix termios-attr-diff inotify-epoll-diff
 
 errno-tls-zig-musl: $(OUT)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin -ftls-model=initial-exec' -o $(OUT)/errno-tls-zig-musl.o src/errno/standalone.nelua
@@ -3731,3 +3731,40 @@ termios-attr-shootout: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT)
 	taskset -c $(TERM_BENCH_CPU) $(OUT)/termios-bench-standalone-gcc standalone-gcc >> $(OUT)/termios-attr-shootout.csv
 	taskset -c $(TERM_BENCH_CPU) $(OUT)/termios-bench-standalone-zig standalone-zig >> $(OUT)/termios-attr-shootout.csv
 	python3 tools/termios_attr_summary.py $(OUT)/termios-attr-shootout.csv > $(OUT)/termios-attr-shootout.md
+
+.PHONY: inotify-epoll-diff
+inotify-epoll-diff: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT)/libnelibc-standalone-gcc.a $(OUT)/libnelibc-standalone-zig.a tools/inotify_epoll_probe.c
+	gcc -O2 -fno-builtin tools/inotify_epoll_probe.c -o $(OUT)/inotify-epoll-host-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin tools/inotify_epoll_probe.c -o $(OUT)/inotify-epoll-host-musl
+	gcc -O2 -fno-builtin -Iinclude tools/inotify_epoll_probe.c $(OUT)/libnelibc-gcc.a -o $(OUT)/inotify-epoll-nelibc-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) tools/inotify_epoll_probe.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/inotify-epoll-nelibc-musl
+	gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/inotify_epoll_probe.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -o $(OUT)/inotify-epoll-standalone-gcc
+	$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/inotify_epoll_probe.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -o $(OUT)/inotify-epoll-standalone-zig
+	$(OUT)/inotify-epoll-host-gcc > $(OUT)/inotify-epoll-host-gcc.csv
+	$(OUT)/inotify-epoll-host-musl > $(OUT)/inotify-epoll-host-musl.csv
+	$(OUT)/inotify-epoll-nelibc-gcc > $(OUT)/inotify-epoll-nelibc-gcc.csv
+	$(OUT)/inotify-epoll-nelibc-musl > $(OUT)/inotify-epoll-nelibc-musl.csv
+	$(OUT)/inotify-epoll-standalone-gcc > $(OUT)/inotify-epoll-standalone-gcc.csv
+	$(OUT)/inotify-epoll-standalone-zig > $(OUT)/inotify-epoll-standalone-zig.csv
+	diff -u $(OUT)/inotify-epoll-host-gcc.csv $(OUT)/inotify-epoll-nelibc-gcc.csv
+	diff -u $(OUT)/inotify-epoll-host-musl.csv $(OUT)/inotify-epoll-nelibc-musl.csv
+	diff -u $(OUT)/inotify-epoll-host-musl.csv $(OUT)/inotify-epoll-standalone-gcc.csv
+	diff -u $(OUT)/inotify-epoll-host-musl.csv $(OUT)/inotify-epoll-standalone-zig.csv
+
+.PHONY: inotify-epoll-shootout
+INOTIFY_BENCH_CPU ?= 0
+inotify-epoll-shootout: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT)/libnelibc-standalone-gcc.a $(OUT)/libnelibc-standalone-zig.a tools/inotify_epoll_bench.c tools/inotify_epoll_summary.py
+	gcc -O2 -fno-builtin tools/inotify_epoll_bench.c -o $(OUT)/inotify-bench-host-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin tools/inotify_epoll_bench.c -o $(OUT)/inotify-bench-host-musl
+	gcc -O2 -fno-builtin -Iinclude tools/inotify_epoll_bench.c $(OUT)/libnelibc-gcc.a -o $(OUT)/inotify-bench-nelibc-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) tools/inotify_epoll_bench.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/inotify-bench-nelibc-musl
+	gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/inotify_epoll_bench.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -o $(OUT)/inotify-bench-standalone-gcc
+	$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/inotify_epoll_bench.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -o $(OUT)/inotify-bench-standalone-zig
+	printf 'implementation,case,sample,ns_per_op\n' > $(OUT)/inotify-epoll-shootout.csv
+	taskset -c $(INOTIFY_BENCH_CPU) $(OUT)/inotify-bench-host-gcc host-gcc >> $(OUT)/inotify-epoll-shootout.csv
+	taskset -c $(INOTIFY_BENCH_CPU) $(OUT)/inotify-bench-host-musl host-musl >> $(OUT)/inotify-epoll-shootout.csv
+	taskset -c $(INOTIFY_BENCH_CPU) $(OUT)/inotify-bench-nelibc-gcc nelibc-gcc >> $(OUT)/inotify-epoll-shootout.csv
+	taskset -c $(INOTIFY_BENCH_CPU) $(OUT)/inotify-bench-nelibc-musl nelibc-musl >> $(OUT)/inotify-epoll-shootout.csv
+	taskset -c $(INOTIFY_BENCH_CPU) $(OUT)/inotify-bench-standalone-gcc standalone-gcc >> $(OUT)/inotify-epoll-shootout.csv
+	taskset -c $(INOTIFY_BENCH_CPU) $(OUT)/inotify-bench-standalone-zig standalone-zig >> $(OUT)/inotify-epoll-shootout.csv
+	python3 tools/inotify_epoll_summary.py $(OUT)/inotify-epoll-shootout.csv > $(OUT)/inotify-epoll-shootout.md
