@@ -1,0 +1,58 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- The small, allocation-free <search.h> operations, matching the standalone
+-- implementations in search_standalone.nelua. Hybrid archives export these.
+local function memcpy(destination: pointer, source: pointer, size: csize): pointer <cimport> end
+local Compare: type = @function(pointer, pointer): cint
+
+local function lfind(key: pointer, base: pointer, count: *csize, width: csize,
+    compare: Compare): pointer <cexport, codename 'lfind'>
+  local bytes = (@*[0]byte)(base)
+  local total = $count
+  local index: csize = 0
+  local offset: csize = 0
+  while index < total do
+    local element: pointer = &bytes[offset]
+    if compare(key, element) == 0 then return element end
+    offset = offset + width
+    index = index + 1
+  end
+  return nilptr
+end
+
+local function lsearch(key: pointer, base: pointer, count: *csize, width: csize,
+    compare: Compare): pointer <cexport, codename 'lsearch'>
+  local bytes = (@*[0]byte)(base)
+  local total = $count
+  local index: csize = 0
+  local offset: csize = 0
+  while index < total do
+    local element: pointer = &bytes[offset]
+    if compare(key, element) == 0 then return element end
+    offset = offset + width
+    index = index + 1
+  end
+  $count = total + 1
+  return memcpy(&bytes[offset], key, width)
+end
+
+local QueueNode: type = @record{next: *QueueNode, previous: *QueueNode}
+
+local function insque(element: *QueueNode, predecessor: *QueueNode): void
+    <cexport, codename 'insque'>
+  if predecessor == nilptr then
+    element.next = nilptr
+    element.previous = nilptr
+    return
+  end
+  element.next = predecessor.next
+  element.previous = predecessor
+  predecessor.next = element
+  if element.next ~= nilptr then element.next.previous = element end
+end
+
+local function remque(element: *QueueNode): void <cexport, codename 'remque'>
+  if element.next ~= nilptr then element.next.previous = element.previous end
+  if element.previous ~= nilptr then element.previous.next = element.next end
+end

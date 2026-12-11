@@ -586,7 +586,7 @@ inotify_add_watch,sys/inotify.h,sys/inotify.h,zig_glibc;gcc_glibc;zig_musl,imple
 inotify_init,sys/inotify.h,sys/inotify.h,zig_glibc;gcc_glibc;zig_musl,implemented
 inotify_init1,sys/inotify.h,sys/inotify.h,zig_glibc;gcc_glibc;zig_musl,implemented
 inotify_rm_watch,sys/inotify.h,sys/inotify.h,zig_glibc;gcc_glibc;zig_musl,implemented
-insque,search.h,,,not-declared
+insque,search.h,search.h,zig_glibc;gcc_glibc;zig_musl,implemented
 ioctl,stropts.h;sys/ioctl.h,nelibc_syscall.h;sys/ioctl.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 ioperm,sys/io.h,,,not-declared
 iopl,sys/io.h,,,not-declared
@@ -664,7 +664,7 @@ ldexp,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 ldexpf,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 ldexpl,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 ldiv,stdlib.h,stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-lfind,search.h,,,not-declared
+lfind,search.h,search.h,zig_glibc;gcc_glibc;zig_musl,implemented
 lgamma,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 lgamma_r,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 lgammaf,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -715,7 +715,7 @@ lrintl,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 lround,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 lroundf,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 lroundl,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-lsearch,search.h,,,not-declared
+lsearch,search.h,search.h,zig_glibc;gcc_glibc;zig_musl,implemented
 lseek,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 lsetxattr,sys/xattr.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 lstat,sys/stat.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -1044,7 +1044,7 @@ remainderl,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 remap_file_pages,sys/mman.h,,,not-declared
 remove,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 removexattr,sys/xattr.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-remque,search.h,,,not-declared
+remque,search.h,search.h,zig_glibc;gcc_glibc;zig_musl,implemented
 remquo,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 remquof,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 remquol,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented

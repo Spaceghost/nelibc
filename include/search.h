@@ -66,6 +66,20 @@ void tdestroy(void *, void (*)(void *));
 
 #include_next <search.h>
 
+/* Hybrid archives provide these operations rather than delegating them. */
+#ifdef __cplusplus
+extern "C" {
+#endif
+void insque(void *, void *);
+void remque(void *);
+void *lsearch(const void *, void *, size_t *, size_t,
+              int (*)(const void *, const void *));
+void *lfind(const void *, const void *, size_t *, size_t,
+            int (*)(const void *, const void *));
+#ifdef __cplusplus
+}
+#endif
+
 #endif
 
 #endif
