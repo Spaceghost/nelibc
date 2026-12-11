@@ -501,6 +501,7 @@ extern int optopt;
 
 int getopt(int argc, char *const argv[], const char *option_string);
 int getpagesize(void);
+int nice(int increment);
 long sysconf(int name);
 size_t confstr(int name, char *buffer, size_t length);
 long pathconf(const char *path, int name);

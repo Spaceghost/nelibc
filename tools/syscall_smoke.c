@@ -1617,10 +1617,28 @@ int main(int argc, char **argv) {
   if (getrlimit(-1, &nofile_limit) != -1 || errno != EINVAL) return 363;
   errno = 0;
   if (setrlimit(-1, &nofile_limit) != -1 || errno != EINVAL) return 364;
+  struct rlimit previous_limit = {0, 0};
+  if (prlimit(0, RLIMIT_NOFILE, NULL, &previous_limit) != 0 ||
+      previous_limit.rlim_cur != nofile_limit.rlim_cur ||
+      previous_limit.rlim_max != nofile_limit.rlim_max) return 654;
+  if (prlimit(0, RLIMIT_NOFILE, &nofile_limit, &previous_limit) != 0 ||
+      previous_limit.rlim_cur != nofile_limit.rlim_cur) return 654;
+  errno = 0;
+  if (prlimit(0, -1, NULL, &previous_limit) != -1 || errno != EINVAL) return 654;
   errno = 0;
   int current_priority = getpriority(PRIO_PROCESS, 0);
   if (current_priority < -20 || current_priority > 19) return 373;
   if (setpriority(PRIO_PROCESS, 0, current_priority) != 0) return 374;
+  errno = EDOM;
+  if (nice(0) != current_priority || errno != EDOM) return 655;
+  pid_t nice_child = fork();
+  if (nice_child < 0) return 655;
+  if (nice_child == 0) {
+    _exit(nice(2147483647) == 19 && getpriority(PRIO_PROCESS, 0) == 19 ? 0 : 1);
+  }
+  int nice_status = 0;
+  if (waitpid(nice_child, &nice_status, 0) != nice_child ||
+      !WIFEXITED(nice_status) || WEXITSTATUS(nice_status) != 0) return 655;
   errno = 0;
   if (getpriority(12345, 0) != -1 || errno != EINVAL) return 375;
   errno = 0;

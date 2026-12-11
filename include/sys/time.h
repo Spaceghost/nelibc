@@ -75,6 +75,9 @@ int futimes(int fd, const struct timeval timestamps[2]);
 int futimesat(int dirfd, const char *pathname, const struct timeval timestamps[2]);
 
 /* Add Nelibc's Linux syscall declarations to the standard time API header. */
+#ifndef NELIBC_SYS_RESOURCE_WRAPPER_H
+/* sys/resource.h includes sys/time.h before it defines struct rusage. */
 #include "nelibc_syscall.h"
+#endif
 
 #endif

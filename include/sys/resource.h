@@ -1,6 +1,8 @@
 #ifndef NELIBC_SYS_RESOURCE_WRAPPER_H
 #define NELIBC_SYS_RESOURCE_WRAPPER_H
 
+#include <sys/types.h>
+
 #ifdef NELIBC_STANDALONE
 
 #include <sys/time.h>
@@ -69,6 +71,8 @@ int setrlimit(int resource, const struct rlimit *limits);
 int getrusage(int who, struct rusage *usage);
 int getpriority(int which, int who);
 int setpriority(int which, int who, int priority);
+int prlimit(pid_t pid, int resource, const struct rlimit *new_limit,
+            struct rlimit *old_limit);
 
 #else
 

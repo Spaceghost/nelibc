@@ -1,0 +1,25 @@
+compiler,libc,implementation,function,observed,iterations,median_ns_per_call
+GCC,glibc,host-libc,getpriority_self,0,20000,104.41
+GCC,glibc,host-libc,nice_zero,0,20000,340.67
+GCC,glibc,host-libc,getrlimit_nofile,0,20000,138.61
+GCC,glibc,host-libc,prlimit_nofile,0,20000,139.42
+GCC,glibc,nelibc,getpriority_self,0,20000,111.33
+GCC,glibc,nelibc,nice_zero,0,20000,245.45
+GCC,glibc,nelibc,getrlimit_nofile,0,20000,129.54
+GCC,glibc,nelibc,prlimit_nofile,0,20000,147.04
+Zig cc,musl,host-libc,getpriority_self,0,20000,109.49
+Zig cc,musl,host-libc,nice_zero,0,20000,235.18
+Zig cc,musl,host-libc,getrlimit_nofile,0,20000,144.23
+Zig cc,musl,host-libc,prlimit_nofile,0,20000,145.00
+Zig cc,musl,nelibc,getpriority_self,0,20000,112.56
+Zig cc,musl,nelibc,nice_zero,0,20000,236.41
+Zig cc,musl,nelibc,getrlimit_nofile,0,20000,128.81
+Zig cc,musl,nelibc,prlimit_nofile,0,20000,146.55
+GCC,standalone,nelibc,getpriority_self,0,20000,113.29
+GCC,standalone,nelibc,nice_zero,0,20000,240.82
+GCC,standalone,nelibc,getrlimit_nofile,0,20000,130.82
+GCC,standalone,nelibc,prlimit_nofile,0,20000,146.74
+Zig cc,standalone,nelibc,getpriority_self,0,20000,114.52
+Zig cc,standalone,nelibc,nice_zero,0,20000,240.55
+Zig cc,standalone,nelibc,getrlimit_nofile,0,20000,128.54
+Zig cc,standalone,nelibc,prlimit_nofile,0,20000,145.84

@@ -805,7 +805,7 @@ nexttowardf,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 nexttowardl,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 nftw,ftw.h,,,not-declared
 ngettext,libintl.h,,,not-declared
-nice,unistd.h,,,not-declared
+nice,unistd.h,unistd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 nl_langinfo,langinfo.h,,,not-declared
 nl_langinfo_l,langinfo.h,,,not-declared
 nrand48,stdlib.h,,,not-declared
@@ -877,7 +877,7 @@ pread,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implement
 preadv,sys/uio.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 preadv2,sys/uio.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 printf,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-prlimit,sys/resource.h,,,not-declared
+prlimit,sys/resource.h,sys/resource.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 process_vm_readv,sys/uio.h,,,not-declared
 process_vm_writev,sys/uio.h,,,not-declared
 pselect,sys/select.h,sys/select.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented

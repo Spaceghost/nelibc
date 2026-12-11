@@ -2783,6 +2783,34 @@ radix64-shootout-matrix: radix64-shootout-gcc radix64-shootout-zig-musl radix64-
 
 .PHONY: radix64-shootout-gcc radix64-shootout-zig-musl radix64-shootout-standalone-gcc radix64-shootout-standalone-zig radix64-shootout-matrix
 
+priority-limit-shootout-gcc: $(OUT)/libnelibc-gcc.a tools/priority_limit_bench.c
+	@gcc -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/priority_limit_bench.c -o $(OUT)/priority-limit-host-gcc
+	@gcc -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/priority_limit_bench.c $(OUT)/libnelibc-gcc.a -o $(OUT)/priority-limit-nelibc-gcc
+	@$(OUT)/priority-limit-host-gcc > $(OUT)/priority-limit-shootout-gcc-host.csv
+	@$(OUT)/priority-limit-nelibc-gcc > $(OUT)/priority-limit-shootout-gcc-nelibc.csv
+	@{ cat $(OUT)/priority-limit-shootout-gcc-host.csv; tail -n +2 $(OUT)/priority-limit-shootout-gcc-nelibc.csv; } > $(OUT)/priority-limit-shootout-gcc.csv
+
+priority-limit-shootout-zig-musl: $(OUT)/libnelibc-zig-musl.a tools/priority_limit_bench.c
+	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/priority_limit_bench.c -o $(OUT)/priority-limit-host-zig-musl
+	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/priority_limit_bench.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/priority-limit-nelibc-zig-musl
+	@$(OUT)/priority-limit-host-zig-musl > $(OUT)/priority-limit-shootout-zig-musl-host.csv
+	@$(OUT)/priority-limit-nelibc-zig-musl > $(OUT)/priority-limit-shootout-zig-musl-nelibc.csv
+	@{ cat $(OUT)/priority-limit-shootout-zig-musl-host.csv; tail -n +2 $(OUT)/priority-limit-shootout-zig-musl-nelibc.csv; } > $(OUT)/priority-limit-shootout-zig-musl.csv
+
+priority-limit-shootout-standalone-gcc: $(OUT)/libnelibc-standalone-gcc.a tools/priority_limit_bench.c
+	@gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"standalone"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/priority_limit_bench.c -o $(OUT)/priority-limit-standalone-gcc
+	@$(OUT)/priority-limit-standalone-gcc > $(OUT)/priority-limit-shootout-standalone-gcc.csv
+
+priority-limit-shootout-standalone-zig: $(OUT)/libnelibc-standalone-zig.a tools/priority_limit_bench.c
+	@$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -Iinclude -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"standalone"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/priority_limit_bench.c -o $(OUT)/priority-limit-standalone-zig
+	@$(OUT)/priority-limit-standalone-zig > $(OUT)/priority-limit-shootout-standalone-zig.csv
+
+priority-limit-shootout-matrix: priority-limit-shootout-gcc priority-limit-shootout-zig-musl priority-limit-shootout-standalone-gcc priority-limit-shootout-standalone-zig
+	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/priority-limit-shootout-gcc.csv $(OUT)/priority-limit-shootout-zig-musl.csv $(OUT)/priority-limit-shootout-standalone-gcc.csv $(OUT)/priority-limit-shootout-standalone-zig.csv > $(OUT)/priority-limit-shootout-matrix.csv
+	@cat $(OUT)/priority-limit-shootout-matrix.csv
+
+.PHONY: priority-limit-shootout-gcc priority-limit-shootout-zig-musl priority-limit-shootout-standalone-gcc priority-limit-shootout-standalone-zig priority-limit-shootout-matrix
+
 page-advice-shootout-gcc: $(OUT)/libnelibc-gcc.a tools/page_advice_bench.c
 	@gcc -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/page_advice_bench.c -o $(OUT)/page-advice-host-gcc
 	@gcc -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/page_advice_bench.c $(OUT)/libnelibc-gcc.a -o $(OUT)/page-advice-nelibc-gcc
@@ -2811,7 +2839,7 @@ page-advice-shootout-matrix: page-advice-shootout-gcc page-advice-shootout-zig-m
 
 .PHONY: page-advice-shootout-gcc page-advice-shootout-zig-musl page-advice-shootout-standalone-gcc page-advice-shootout-standalone-zig page-advice-shootout-matrix
 
-shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix
+shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix priority-limit-shootout-matrix
 	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/mem-shootout-zig.csv $(OUT)/mem-shootout-gcc.csv $(OUT)/mem-shootout-zig-musl.csv $(OUT)/mem-shootout-tcc.csv > $(OUT)/mem-shootout-matrix.csv
 	@cat $(OUT)/mem-shootout-matrix.csv
 

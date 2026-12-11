@@ -185,6 +185,7 @@ local SYS_DUP3: culong <comptime> = 193
 local SYS_PIPE2: culong <comptime> = 194
 local SYS_PREADV: culong <comptime> = 195
 local SYS_PWRITEV: culong <comptime> = 196
+local SYS_PRLIMIT64: culong <comptime> = 197
 local SYS_SYNCFS: culong <comptime> = 198
 local SYS_SETNS: culong <comptime> = 199
 local SYS_GETRANDOM: culong <comptime> = 200
@@ -3646,6 +3647,15 @@ local function setrlimit(resource: cint, limits: *const void): cint <cexport, co
   )))
 end
 
+local function prlimit(pid: cint, resource: cint, new_limit: *const void,
+    old_limit: pointer): cint <cexport, codename 'prlimit'>
+  return (@cint)(syscall_result(nelibc_sys6(
+    SYS_PRLIMIT64, (@culong)(pid), (@culong)(resource),
+    (@culong)((@usize)(new_limit)), (@culong)((@usize)(old_limit)),
+    0_culong, 0_culong
+  )))
+end
+
 -- Linux getpriority returns 20 minus the POSIX nice value.
 local function getpriority(which: cint, who: cint): cint <cexport, codename 'getpriority'>
   local kernel_priority = syscall_result(nelibc_sys3(
@@ -3665,6 +3675,23 @@ local function setpriority(which: cint, who: cint, priority: cint): cint <cexpor
     (@culong)(who),
     (@culong)(priority)
   )))
+end
+
+local function nice(increment: cint): cint <cexport, codename 'nice'>
+  local priority = increment
+  -- Query only when the old priority can change the clamped result.
+  if increment > -40_cint and increment < 40_cint then
+    priority = priority + getpriority(0_cint, 0_cint) -- PRIO_PROCESS
+  end
+  if priority > 19_cint then priority = 19_cint end
+  if priority < -20_cint then priority = -20_cint end
+  if setpriority(0_cint, 0_cint, priority) ~= 0_cint then
+    if nelibc_errno_location()[0] == 13_cint then -- Linux EACCES
+      nelibc_errno_location()[0] = 1_cint -- POSIX EPERM
+    end
+    return -1_cint
+  end
+  return priority
 end
 
 local function sched_yield(): cint <cexport, codename 'sched_yield'>
