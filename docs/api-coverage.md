@@ -64,15 +64,15 @@ python3 tools/musl_api_audit.py \
   --output docs/musl-1.2.5-api-coverage.csv
 ```
 
-The current snapshot contains 1,471 APIs: 870 marked implemented by Nelibc,
-225 intentionally delegated to the host in hybrid profiles, and 376 not
+The current snapshot contains 1,471 APIs: 885 marked implemented by Nelibc,
+225 intentionally delegated to the host in hybrid profiles, and 361 not
 declared by Nelibc. Every declared API in this pinned
 baseline is either exported by at least one hybrid archive or intentionally
 delegated to its host. The separate seven-profile inventory tracks per-profile
 gaps. The audit removes preprocessor
 directives and C++ linkage wrappers before parsing prototypes, while retaining
 inline-function closing braces. No baseline API is currently marked as an
-intentional omission; the 376 undeclared entries remain visible as unimplemented
+intentional omission; the 361 undeclared entries remain visible as unimplemented
 scope candidates until an explicit policy records why an API is excluded.
 The nine symbols added in the December signal, access, lock, and wait releases
 have only the three verified hybrid profiles listed; packaged TinyCC could not
@@ -115,11 +115,22 @@ are in `docs/statfs-sysinfo-shootout-20261211.md` and its CSV. These three
 rows list the verified GCC/glibc, Zig/glibc, and Zig/musl hybrid profiles;
 TinyCC/glibc remains unverified.
 
-Standalone also exports `get_nprocs`, `get_nprocs_conf`, `get_phys_pages`,
-`get_avphys_pages`, and `getloadavg`. The first four follow Nelibc's existing
-`sysconf` selectors; `getloadavg` converts Linux `sysinfo`'s fixed-point load
-averages. The pinned table above measures hybrid profiles, so these standalone
-exports do not change its counts.
+`get_nprocs`, `get_nprocs_conf`, `get_phys_pages`, `get_avphys_pages`, and
+`getloadavg` moved from the standalone C adapter to the shared Nelua layer.
+The six-profile probe checks these against each profile's `sysconf` selectors,
+load-average bounds, and zero/negative count behavior. For a negative count,
+glibc returns zero while musl and Nelibc return minus one. The standalone
+`sched_getcpu` on standalone x86-64 now resolves Linux's vDSO once from the initial auxiliary vector
+and falls back to the syscall when unavailable; the hybrid profiles retain
+their host libc's vDSO implementation. Pinned CPU timings and raw samples are
+in `docs/cpu-info-shootout-20261211.md` and its CSV. The five new shared rows
+list the three verified hybrid profiles; TinyCC/glibc remains unverified.
+
+Ten older manifest rows already had matching headers, implementations, and
+exports in the current three-profile coverage scan but were still marked
+undeclared here: four `inet_*` helpers, `malloc_usable_size`, `sigaltstack`,
+`strcasecmp_l`, `strerror_l`, `strncasecmp_l`, and `strsignal`. Their rows now
+reflect the observed archives.
 
 Standalone `fnmatch` matches literals, `?`, `*` backtracking, bracket ranges,
 and all twelve POSIX named character classes by decoded character in the C and

@@ -5685,6 +5685,36 @@ local function sysconf(name: cint): clong <cexport, codename 'sysconf'>
   return -1_clong
 end
 
+-- Musl's legacy sysinfo helpers are wrappers around the same sysconf selectors.
+local function get_nprocs_conf(): cint <cexport, codename 'get_nprocs_conf'>
+  return (@cint)(sysconf(83_cint))
+end
+
+local function get_nprocs(): cint <cexport, codename 'get_nprocs'>
+  return (@cint)(sysconf(84_cint))
+end
+
+local function get_phys_pages(): clong <cexport, codename 'get_phys_pages'>
+  return sysconf(85_cint)
+end
+
+local function get_avphys_pages(): clong <cexport, codename 'get_avphys_pages'>
+  return sysconf(86_cint)
+end
+
+local function getloadavg(loads: *cdouble, count: cint): cint <cexport, codename 'getloadavg'>
+  if count < 0 then return -1_cint end
+  if count == 0 then return 0_cint end
+  local info: Sysinfo
+  if sysinfo(&info) ~= 0_cint then return -1_cint end
+  if count > 3_cint then count = 3_cint end
+  local output: *[0]cdouble = (@*[0]cdouble)(loads)
+  for i = 0, count - 1 do
+    output[i] = (@cdouble)(info.loads[i]) / 65536.0_cdouble
+  end
+  return count
+end
+
 -- <termios.h> helpers shared with hybrid builds
 ----------------------------------------------------------------------
 

@@ -4,9 +4,11 @@
  * leave it out. */
 #include <stdarg.h>
 #include <stdint.h>
+#include <elf.h>
 #include <errno.h>
+#include <string.h>
+#include <sched.h>
 #include <sys/socket.h>
-#include <sys/sysinfo.h>
 #include <unistd.h>
 
 #include "nelibc_sys.h"
@@ -70,40 +72,88 @@ int recvmmsg(int fd, struct mmsghdr *messages, unsigned int count, int flags,
 	                          (unsigned long)flags, (uintptr_t)timeout, 0));
 }
 
-int get_nprocs(void)
+/* The initial stack retains auxv even if setenv later replaces environ. */
+const Elf64_auxv_t *nelibc_initial_auxv;
+
+#ifndef __TINYC__
+typedef int (*nelibc_vdso_getcpu_fn)(unsigned *, unsigned *, void *);
+static uintptr_t nelibc_vdso_getcpu_address;
+
+static uintptr_t vdso_pointer(uintptr_t base, Elf64_Addr value)
 {
-	return (int)sysconf(_SC_NPROCESSORS_ONLN);
+	return value < base ? base + value : value;
 }
 
-int get_nprocs_conf(void)
+static uintptr_t find_vdso_getcpu(void)
 {
-	return (int)sysconf(_SC_NPROCESSORS_CONF);
+#ifdef __x86_64__
+	const Elf64_auxv_t *entry = nelibc_initial_auxv;
+	uintptr_t base = 0;
+	if (entry == NULL) return 0;
+	for (unsigned i = 0; i < 128 && entry[i].a_type != AT_NULL; ++i) {
+		if (entry[i].a_type == AT_SYSINFO_EHDR) {
+			base = (uintptr_t)entry[i].a_un.a_val;
+			break;
+		}
+	}
+	if (!base) return 0;
+	const Elf64_Ehdr *eh = (const Elf64_Ehdr *)base;
+	if (memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0 ||
+	    eh->e_ident[EI_CLASS] != ELFCLASS64 || eh->e_phentsize != sizeof(Elf64_Phdr))
+		return 0;
+	const Elf64_Phdr *ph = (const Elf64_Phdr *)(base + eh->e_phoff);
+	const Elf64_Dyn *dynamic = NULL;
+	size_t dynamic_count = 0;
+	for (unsigned i = 0; i < eh->e_phnum; ++i) {
+		if (ph[i].p_type == PT_DYNAMIC) {
+			dynamic = (const Elf64_Dyn *)(base + ph[i].p_vaddr);
+			dynamic_count = ph[i].p_memsz / sizeof(Elf64_Dyn);
+			break;
+		}
+	}
+	if (dynamic == NULL) return 0;
+	const Elf64_Sym *symtab = NULL;
+	const char *strtab = NULL;
+	const uint32_t *hash = NULL;
+	size_t strsz = 0;
+	for (size_t i = 0; i < dynamic_count && dynamic[i].d_tag != DT_NULL; ++i) {
+		switch (dynamic[i].d_tag) {
+		case DT_SYMTAB: symtab = (const Elf64_Sym *)vdso_pointer(base, dynamic[i].d_un.d_ptr); break;
+		case DT_STRTAB: strtab = (const char *)vdso_pointer(base, dynamic[i].d_un.d_ptr); break;
+		case DT_HASH: hash = (const uint32_t *)vdso_pointer(base, dynamic[i].d_un.d_ptr); break;
+		case DT_STRSZ: strsz = dynamic[i].d_un.d_val; break;
+		default: break;
+		}
+	}
+	if (symtab == NULL || strtab == NULL || hash == NULL) return 0;
+	for (uint32_t i = 0; i < hash[1]; ++i) {
+		if (symtab[i].st_shndx != SHN_UNDEF && symtab[i].st_name < strsz &&
+		    strcmp(strtab + symtab[i].st_name, "__vdso_getcpu") == 0)
+			return base + symtab[i].st_value;
+	}
+#endif
+	return 0;
 }
-
-long get_phys_pages(void)
-{
-	return sysconf(_SC_PHYS_PAGES);
-}
-
-long get_avphys_pages(void)
-{
-	return sysconf(_SC_AVPHYS_PAGES);
-}
-
-int getloadavg(double loadavg[], int nelem)
-{
-	struct sysinfo info;
-	if (nelem <= 0) return 0;
-	if (sysinfo(&info) < 0) return -1;
-	if (nelem > 3) nelem = 3;
-	for (int i = 0; i < nelem; ++i)
-		loadavg[i] = (double)info.loads[i] / 65536.0;
-	return nelem;
-}
+#endif
 
 int sched_getcpu(void)
 {
 	unsigned int cpu;
+#ifndef __TINYC__
+	uintptr_t address = __atomic_load_n(&nelibc_vdso_getcpu_address, __ATOMIC_ACQUIRE);
+	if (address == 0) {
+		uintptr_t found = find_vdso_getcpu();
+		if (!found) found = 1; /* No vDSO symbol; use the syscall. */
+		__atomic_compare_exchange_n(&nelibc_vdso_getcpu_address, &address,
+		                            found, 0, __ATOMIC_RELEASE, __ATOMIC_ACQUIRE);
+		address = __atomic_load_n(&nelibc_vdso_getcpu_address, __ATOMIC_ACQUIRE);
+	}
+	if (address > 1) {
+		int result = ((nelibc_vdso_getcpu_fn)address)(&cpu, NULL, NULL);
+		if (result == 0) return (int)cpu;
+		if (result != -38) return (int)syscall_result(result); /* ENOSYS */
+	}
+#endif
 	long result = nelibc_sys3(NELIBC_SYS_GETCPU, (uintptr_t)&cpu, 0, 0);
 	if (result < 0) return (int)syscall_result(result);
 	return (int)cpu;

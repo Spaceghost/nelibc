@@ -16,6 +16,7 @@ _start:
   cmpq $0, (%r12)
   leaq 8(%r12), %r12
   jne .Lskip_envp
+  movq %r12, nelibc_initial_auxv(%rip)
   xorq %r13, %r13              # program header address
   xorq %r14, %r14              # program header count
 .Lauxv:
@@ -249,6 +250,7 @@ nelibc_run_fini_array:
 .size environ, 8
 environ:
   .zero 8
+
 
 # Private metadata consumed by the initial-thread clone helper.
 .section .bss

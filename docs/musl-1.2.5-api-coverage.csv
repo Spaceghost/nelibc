@@ -435,11 +435,11 @@ fwrite_unlocked,stdio.h,,,not-declared
 fwscanf,wchar.h,wchar.h,,host-delegated
 gai_strerror,netdb.h,,,not-declared
 gcvt,stdlib.h,,,not-declared
-get_avphys_pages,sys/sysinfo.h,,,not-declared
+get_avphys_pages,sys/sysinfo.h,sys/sysinfo.h,zig_glibc;gcc_glibc;zig_musl,implemented
 get_current_dir_name,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-get_nprocs,sys/sysinfo.h,,,not-declared
-get_nprocs_conf,sys/sysinfo.h,,,not-declared
-get_phys_pages,sys/sysinfo.h,,,not-declared
+get_nprocs,sys/sysinfo.h,sys/sysinfo.h,zig_glibc;gcc_glibc;zig_musl,implemented
+get_nprocs_conf,sys/sysinfo.h,sys/sysinfo.h,zig_glibc;gcc_glibc;zig_musl,implemented
+get_phys_pages,sys/sysinfo.h,sys/sysinfo.h,zig_glibc;gcc_glibc;zig_musl,implemented
 getaddrinfo,netdb.h,,,not-declared
 getauxval,sys/auxv.h,,,not-declared
 getc,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -476,7 +476,7 @@ gethostname,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,imp
 getifaddrs,ifaddrs.h,,,not-declared
 getitimer,sys/time.h,sys/time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 getline,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-getloadavg,stdlib.h,,,not-declared
+getloadavg,stdlib.h,stdlib.h,zig_glibc;gcc_glibc;zig_musl,implemented
 getlogin,unistd.h,,,not-declared
 getlogin_r,unistd.h,,,not-declared
 getmntent,mntent.h,,,not-declared
@@ -573,10 +573,10 @@ imaxdiv,inttypes.h,inttypes.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 index,strings.h,strings.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 inet_addr,arpa/inet.h,arpa/inet.h,zig_glibc;gcc_glibc;zig_musl,implemented
 inet_aton,arpa/inet.h,arpa/inet.h,zig_glibc;gcc_glibc;zig_musl,implemented
-inet_lnaof,arpa/inet.h,,,not-declared
-inet_makeaddr,arpa/inet.h,,,not-declared
-inet_netof,arpa/inet.h,,,not-declared
-inet_network,arpa/inet.h,,,not-declared
+inet_lnaof,arpa/inet.h,arpa/inet.h,zig_glibc;gcc_glibc;zig_musl,implemented
+inet_makeaddr,arpa/inet.h,arpa/inet.h,zig_glibc;gcc_glibc;zig_musl,implemented
+inet_netof,arpa/inet.h,arpa/inet.h,zig_glibc;gcc_glibc;zig_musl,implemented
+inet_network,arpa/inet.h,arpa/inet.h,zig_glibc;gcc_glibc;zig_musl,implemented
 inet_ntoa,arpa/inet.h,arpa/inet.h,zig_glibc;gcc_glibc;zig_musl,implemented
 inet_ntop,arpa/inet.h,arpa/inet.h,zig_glibc;gcc_glibc;zig_musl,implemented
 inet_pton,arpa/inet.h,arpa/inet.h,zig_glibc;gcc_glibc;zig_musl,implemented
@@ -722,7 +722,7 @@ lstat,sys/stat.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,impleme
 lutimes,sys/time.h,sys/time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 madvise,sys/mman.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 malloc,malloc.h;stdlib.h,stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-malloc_usable_size,malloc.h,,,not-declared
+malloc_usable_size,malloc.h,malloc.h,zig_glibc;gcc_glibc;zig_musl,implemented
 mblen,stdlib.h,nelibc_stdlib.h;wchar.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 mbrlen,wchar.h,wchar.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 mbrtoc16,uchar.h,,,not-declared
@@ -1164,7 +1164,7 @@ shmget,sys/shm.h,,,not-declared
 shutdown,sys/socket.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 sigaction,signal.h,nelibc_syscall.h;signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 sigaddset,signal.h,nelibc_syscall.h;signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-sigaltstack,signal.h,,,not-declared
+sigaltstack,signal.h,signal.h,zig_glibc;gcc_glibc;zig_musl,implemented
 sigandset,signal.h,signal.h,zig_glibc;gcc_glibc;zig_musl,implemented
 sigdelset,signal.h,nelibc_syscall.h;signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 sigemptyset,signal.h,nelibc_syscall.h;signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -1220,7 +1220,7 @@ stime,time.h,,,not-declared
 stpcpy,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 stpncpy,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strcasecmp,strings.h,string.h;strings.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-strcasecmp_l,strings.h,,,not-declared
+strcasecmp_l,strings.h,strings.h,zig_glibc;gcc_glibc;zig_musl,implemented
 strcasestr,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strcat,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strchr,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -1232,7 +1232,7 @@ strcpy,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strcspn,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strdup,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strerror,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-strerror_l,string.h,,,not-declared
+strerror_l,string.h,string.h,zig_glibc;gcc_glibc;zig_musl,implemented
 strerror_r,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strfmon,monetary.h,,,not-declared
 strfmon_l,monetary.h,,,not-declared
@@ -1242,7 +1242,7 @@ strlcat,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strlcpy,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strlen,string.h;sys/un.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strncasecmp,strings.h,string.h;strings.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-strncasecmp_l,strings.h,,,not-declared
+strncasecmp_l,strings.h,strings.h,zig_glibc;gcc_glibc;zig_musl,implemented
 strncat,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strncmp,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strncpy,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -1252,7 +1252,7 @@ strpbrk,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strptime,time.h,time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strrchr,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strsep,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-strsignal,string.h,,,not-declared
+strsignal,string.h,string.h,zig_glibc;gcc_glibc;zig_musl,implemented
 strspn,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strstr,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 strtod,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
