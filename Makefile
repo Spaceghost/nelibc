@@ -140,13 +140,13 @@ MUSL_STDIO_WRAP_FLAGS ?= -Wl,-u,nelibc_hybrid_free -Wl,--wrap=fread -Wl,--wrap=f
 
 # arpa/inet.h conversions, one object per profile.
 $(OUT)/inet-zig.o: src/inet.nelua | $(OUT)
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags=-fno-builtin -o $@ $<
+	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags=-fno-builtin -D NELIBC_GLIBC_ETHER=true -o $@ $<
 $(OUT)/inet-gcc.o: src/inet.nelua | $(OUT)
-	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin' -o $@ $<
+	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin' -D NELIBC_GLIBC_ETHER=true -o $@ $<
 $(OUT)/inet-zig-musl.o: src/inet.nelua | $(OUT)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $@ $<
 $(OUT)/inet-tcc.o: src/inet.nelua | $(OUT)
-	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $@ $<
+	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -D NELIBC_GLIBC_ETHER=true -o $@ $<
 $(OUT)/inet-standalone-zig.o: src/inet.nelua | $(OUT)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $@ $<
 $(OUT)/inet-standalone-gcc.o: src/inet.nelua | $(OUT)
@@ -3023,7 +3023,7 @@ page-advice-shootout-matrix: page-advice-shootout-gcc page-advice-shootout-zig-m
 
 .PHONY: page-advice-shootout-gcc page-advice-shootout-zig-musl page-advice-shootout-standalone-gcc page-advice-shootout-standalone-zig page-advice-shootout-matrix
 
-shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix priority-limit-shootout-matrix process-lock-shootout-matrix io-barrier-shootout-matrix path-stat-shootout-matrix termios-helper-shootout-matrix tty-window-shootout-matrix termios-attr-shootout inotify-epoll-shootout statfs-sysinfo-shootout cpu-info-shootout process-vm-shootout search-linear-shootout nameser-integer-shootout
+shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix priority-limit-shootout-matrix process-lock-shootout-matrix io-barrier-shootout-matrix path-stat-shootout-matrix termios-helper-shootout-matrix tty-window-shootout-matrix termios-attr-shootout inotify-epoll-shootout statfs-sysinfo-shootout cpu-info-shootout process-vm-shootout search-linear-shootout nameser-integer-shootout ether-text-shootout
 	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/mem-shootout-zig.csv $(OUT)/mem-shootout-gcc.csv $(OUT)/mem-shootout-zig-musl.csv $(OUT)/mem-shootout-tcc.csv > $(OUT)/mem-shootout-matrix.csv
 	@cat $(OUT)/mem-shootout-matrix.csv
 
@@ -3161,7 +3161,7 @@ smoke-syscall-tls-gcc: syscall-tls-gcc
 	NELIBC_GETENV_PROBE=visible $(OUT)/syscall-smoke-tls-gcc
 	$(OUT)/errno-tls-smoke-gcc
 
-smoke-matrix: unistd-header-smoke smoke-netdb-standalone-gcc smoke-netdb-standalone-zig assert-header-smoke-zig smoke-zig smoke-gcc smoke-zig-musl smoke-tcc float-diff-matrix int-diff-matrix collation-diff-matrix smoke-syscall-zig smoke-syscall-gcc smoke-syscall-zig-musl smoke-syscall-tcc smoke-syscall-tls-gcc smoke-freestanding-zig smoke-freestanding-gcc smoke-standalone-zig smoke-standalone-gcc smoke-standalone-tcc spawn-smoke-standalone-matrix exit-smoke-standalone-matrix abort-smoke-matrix lib-smoke-matrix smoke-lib-standalone-matrix lib-consumer-matrix lib-stdio-smoke-matrix atexit-hybrid-smoke-matrix stdio-format-diff-matrix unistd-cancel-matrix unistd-cancel-standalone-matrix lib-consumer-standalone-matrix math-core-diff-matrix math-core-standalone-matrix complex-math-smoke-matrix termios-attr-diff inotify-epoll-diff statfs-sysinfo-diff cpu-info-diff process-vm-diff search-linear-diff nameser-integer-diff
+smoke-matrix: unistd-header-smoke smoke-netdb-standalone-gcc smoke-netdb-standalone-zig assert-header-smoke-zig smoke-zig smoke-gcc smoke-zig-musl smoke-tcc float-diff-matrix int-diff-matrix collation-diff-matrix smoke-syscall-zig smoke-syscall-gcc smoke-syscall-zig-musl smoke-syscall-tcc smoke-syscall-tls-gcc smoke-freestanding-zig smoke-freestanding-gcc smoke-standalone-zig smoke-standalone-gcc smoke-standalone-tcc spawn-smoke-standalone-matrix exit-smoke-standalone-matrix abort-smoke-matrix lib-smoke-matrix smoke-lib-standalone-matrix lib-consumer-matrix lib-stdio-smoke-matrix atexit-hybrid-smoke-matrix stdio-format-diff-matrix unistd-cancel-matrix unistd-cancel-standalone-matrix lib-consumer-standalone-matrix math-core-diff-matrix math-core-standalone-matrix complex-math-smoke-matrix termios-attr-diff inotify-epoll-diff statfs-sysinfo-diff cpu-info-diff process-vm-diff search-linear-diff nameser-integer-diff ether-text-diff
 
 errno-tls-zig-musl: $(OUT)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin -ftls-model=initial-exec' -o $(OUT)/errno-tls-zig-musl.o src/errno/standalone.nelua
@@ -3919,3 +3919,29 @@ nameser-integer-shootout: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(O
 	printf 'implementation,case,sample,ns_per_op\n' > $(OUT)/nameser-integer-shootout.csv
 	for sample in 1 2 3 4 5; do for profile in host-gcc nelibc-gcc host-musl nelibc-musl standalone-gcc standalone-zig; do taskset -c $(NAMESER_INTEGER_BENCH_CPU) $(OUT)/nameser-bench-$$profile $$profile $$sample >> $(OUT)/nameser-integer-shootout.csv || exit; done; done
 	python3 tools/nameser_integer_summary.py $(OUT)/nameser-integer-shootout.csv > $(OUT)/nameser-integer-shootout.md
+
+.PHONY: ether-text-diff ether-text-shootout
+ETHER_TEXT_BENCH_CPU ?= 0
+ether-text-diff: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT)/libnelibc-standalone-gcc.a $(OUT)/libnelibc-standalone-zig.a tools/ether_text_probe.c include/netinet/ether.h
+	gcc -O2 -fno-builtin tools/ether_text_probe.c -o $(OUT)/ether-host-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin tools/ether_text_probe.c -o $(OUT)/ether-host-musl
+	gcc -O2 -fno-builtin -Iinclude tools/ether_text_probe.c $(OUT)/libnelibc-gcc.a -o $(OUT)/ether-nelibc-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) tools/ether_text_probe.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/ether-nelibc-musl
+	gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/ether_text_probe.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -o $(OUT)/ether-standalone-gcc
+	$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/ether_text_probe.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -o $(OUT)/ether-standalone-zig
+	for profile in host-gcc host-musl nelibc-gcc nelibc-musl standalone-gcc standalone-zig; do $(OUT)/ether-$$profile > $(OUT)/ether-$$profile.csv || exit; done
+	diff -u $(OUT)/ether-host-gcc.csv $(OUT)/ether-nelibc-gcc.csv
+	diff -u $(OUT)/ether-host-musl.csv $(OUT)/ether-nelibc-musl.csv
+	diff -u $(OUT)/ether-host-musl.csv $(OUT)/ether-standalone-gcc.csv
+	diff -u $(OUT)/ether-host-musl.csv $(OUT)/ether-standalone-zig.csv
+
+ether-text-shootout: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT)/libnelibc-standalone-gcc.a $(OUT)/libnelibc-standalone-zig.a tools/ether_text_bench.c tools/ether_text_summary.py include/netinet/ether.h
+	gcc -O2 -fno-builtin tools/ether_text_bench.c -o $(OUT)/ether-bench-host-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin tools/ether_text_bench.c -o $(OUT)/ether-bench-host-musl
+	gcc -O2 -fno-builtin -Iinclude tools/ether_text_bench.c $(OUT)/libnelibc-gcc.a -o $(OUT)/ether-bench-nelibc-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) tools/ether_text_bench.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/ether-bench-nelibc-musl
+	gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/ether_text_bench.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -o $(OUT)/ether-bench-standalone-gcc
+	$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/ether_text_bench.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -o $(OUT)/ether-bench-standalone-zig
+	printf 'implementation,case,sample,ns_per_op\n' > $(OUT)/ether-text-shootout.csv
+	for sample in 1 2 3 4 5; do for profile in host-gcc nelibc-gcc host-musl nelibc-musl standalone-gcc standalone-zig; do taskset -c $(ETHER_TEXT_BENCH_CPU) $(OUT)/ether-bench-$$profile $$profile $$sample >> $(OUT)/ether-text-shootout.csv || exit; done; done
+	python3 tools/ether_text_summary.py $(OUT)/ether-text-shootout.csv > $(OUT)/ether-text-shootout.md

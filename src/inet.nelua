@@ -404,3 +404,131 @@ local function ns_put32(value: culong, destination: *[0]byte): void <cexport, co
   destination[2] = (@byte)(value >> 8)
   destination[3] = (@byte)(value)
 end
+
+-- Ethernet text conversions. The host libraries use different output styles:
+-- glibc prints unpadded lowercase octets; musl prints two uppercase digits.
+local EtherAddr: type = @record{ether_addr_octet: [6]byte}
+local ether_aton_static: EtherAddr
+local ether_ntoa_static: [18]cchar
+## if NELIBC_GLIBC_ETHER then
+local ETHER_GLIBC: boolean <comptime> = true
+## else
+local ETHER_GLIBC: boolean <comptime> = false
+## end
+
+local function ether_hex_value(ch: byte): cint <inline>
+  if ch >= 48 and ch <= 57 then return (@cint)(ch - 48) end
+  if ch >= 65 and ch <= 70 then return (@cint)(ch - 55) end
+  if ch >= 97 and ch <= 102 then return (@cint)(ch - 87) end
+  return -1
+end
+
+local function ether_hex_digit(value: byte, uppercase: boolean): cchar <inline>
+  if value < 10 then return (@cchar)(value + 48) end
+  if uppercase then return (@cchar)(value + 55) end
+  return (@cchar)(value + 87)
+end
+
+local function ether_aton_glibc(source: *const [0]cchar, output: *EtherAddr): *EtherAddr
+    <inline>
+  local offset: csize = 0
+  for part: csize = 0, 5 do
+    local first = ether_hex_value((@byte)(source[offset]))
+    if first < 0 then return nilptr end
+    local value: cuint = (@cuint)(first)
+    offset = offset + 1
+    local second = ether_hex_value((@byte)(source[offset]))
+    if second >= 0 then
+      value = (value << 4) | (@cuint)(second)
+      offset = offset + 1
+    end
+    if part < 5 then
+      if source[offset] ~= 58_cchar then return nilptr end
+      offset = offset + 1
+    end
+    -- glibc writes each octet after its separator and ignores text after six.
+    output.ether_addr_octet[part] = (@byte)(value)
+  end
+  return output
+end
+
+local function ether_aton_r(source: *const [0]cchar, output: *EtherAddr): *EtherAddr
+    <cexport, codename 'ether_aton_r'>
+  if ETHER_GLIBC then return ether_aton_glibc(source, output) end
+  local octets: [6]byte
+  local offset: csize = 0
+  for part: csize = 0, 5 do
+    local start = offset
+    local negative: boolean = false
+    while (@byte)(source[offset]) == 32 or
+        ((@byte)(source[offset]) >= 9 and (@byte)(source[offset]) <= 13) do
+      offset = offset + 1
+    end
+    if source[offset] == 43_cchar or source[offset] == 45_cchar then
+      negative = source[offset] == 45_cchar
+      offset = offset + 1
+    end
+    if source[offset] == 48_cchar and
+        (source[offset + 1] == 120_cchar or source[offset + 1] == 88_cchar) and
+        ether_hex_value((@byte)(source[offset + 2])) >= 0 then
+      offset = offset + 2
+    end
+    local value: cuint = 0
+    local digits: csize = 0
+    while true do
+      local digit = ether_hex_value((@byte)(source[offset]))
+      if digit < 0 then break end
+      value = (value << 4) | (@cuint)(digit)
+      if value > 255 then return nilptr end
+      offset = offset + 1
+      digits = digits + 1
+    end
+    if digits == 0 then offset = start end
+    if negative and value ~= 0 then return nilptr end
+    if part < 5 then
+      if source[offset] ~= 58_cchar then return nilptr end
+      offset = offset + 1
+    else
+      if source[offset] ~= 0_cchar then return nilptr end
+    end
+    octets[part] = (@byte)(value)
+  end
+  for part: csize = 0, 5 do output.ether_addr_octet[part] = octets[part] end
+  return output
+end
+
+local function ether_aton(source: *const [0]cchar): *EtherAddr
+    <cexport, codename 'ether_aton'>
+  return ether_aton_r(source, &ether_aton_static)
+end
+
+local function ether_ntoa_r(address: *const EtherAddr, output: *[0]cchar): *[0]cchar
+    <cexport, codename 'ether_ntoa_r'>
+  local offset: csize = 0
+  for part: csize = 0, 5 do
+    if part > 0 then
+      output[offset] = 58_cchar
+      offset = offset + 1
+    end
+    local value = address.ether_addr_octet[part]
+    if ETHER_GLIBC then
+      if value >= 16 then
+        output[offset] = ether_hex_digit(value >> 4, false)
+        offset = offset + 1
+      end
+      output[offset] = ether_hex_digit(value & (@byte)(15), false)
+      offset = offset + 1
+    else
+      output[offset] = ether_hex_digit(value >> 4, true)
+      output[offset + 1] = ether_hex_digit(value & (@byte)(15), true)
+      offset = offset + 2
+    end
+  end
+  output[offset] = 0_cchar
+  return output
+end
+
+local function ether_ntoa(address: *const EtherAddr): *[0]cchar
+    <cexport, codename 'ether_ntoa'>
+  return ether_ntoa_r(address, &ether_ntoa_static[0])
+end

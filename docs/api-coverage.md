@@ -64,15 +64,15 @@ python3 tools/musl_api_audit.py \
   --output docs/musl-1.2.5-api-coverage.csv
 ```
 
-The current snapshot contains 1,471 APIs: 895 marked implemented by Nelibc,
-225 intentionally delegated to the host in hybrid profiles, and 351 not
+The current snapshot contains 1,471 APIs: 899 marked implemented by Nelibc,
+225 intentionally delegated to the host in hybrid profiles, and 347 not
 declared by Nelibc. Every declared API in this pinned
 baseline is either exported by at least one hybrid archive or intentionally
 delegated to its host. The separate seven-profile inventory tracks per-profile
 gaps. The audit removes preprocessor
 directives and C++ linkage wrappers before parsing prototypes, while retaining
 inline-function closing braces. No baseline API is currently marked as an
-intentional omission; the 351 undeclared entries remain visible as unimplemented
+intentional omission; the 347 undeclared entries remain visible as unimplemented
 scope candidates until an explicit policy records why an API is excluded.
 The nine symbols added in the December signal, access, lock, and wait releases
 have only the three verified hybrid profiles listed; packaged TinyCC could not
@@ -157,6 +157,17 @@ high-bit truncation, guarded writes, and cursor movement with glibc's
 `libresolv` and musl. Timings and raw samples are in
 `docs/nameser-integer-shootout-20261211.md` and its CSV. These four rows list
 the three verified hybrid profiles; TinyCC/glibc remains unverified.
+
+`ether_aton`, `ether_aton_r`, `ether_ntoa`, and `ether_ntoa_r` now convert
+Ethernet addresses in `src/inet.nelua`. glibc hybrid profiles follow glibc's
+unpadded lowercase text and two-digit-per-octet parsing, including partial
+writes on failure; musl and standalone profiles follow musl's padded uppercase
+text and atomic parsing. The six-profile probe compares 18 valid, malformed,
+and edge-case inputs, static-buffer behavior, and all 256 octet values in a
+format-and-parse roundtrip. Timings and raw samples are
+in `docs/ether-text-shootout-20261211.md` and its CSV. The three `/etc/ethers`
+lookup and line-parsing functions remain undeclared. These four rows list the
+three verified hybrid profiles; TinyCC/glibc remains unverified.
 
 Standalone `fnmatch` matches literals, `?`, `*` backtracking, bracket ranges,
 and all twelve POSIX named character classes by decoded character in the C and

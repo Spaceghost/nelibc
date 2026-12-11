@@ -269,12 +269,12 @@ erff,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 erfl,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 err,err.h,,,not-declared
 errx,err.h,,,not-declared
-ether_aton,netinet/ether.h,,,not-declared
-ether_aton_r,netinet/ether.h,,,not-declared
+ether_aton,netinet/ether.h,netinet/ether.h,zig_glibc;gcc_glibc;zig_musl,implemented
+ether_aton_r,netinet/ether.h,netinet/ether.h,zig_glibc;gcc_glibc;zig_musl,implemented
 ether_hostton,netinet/ether.h,,,not-declared
 ether_line,netinet/ether.h,,,not-declared
-ether_ntoa,netinet/ether.h,,,not-declared
-ether_ntoa_r,netinet/ether.h,,,not-declared
+ether_ntoa,netinet/ether.h,netinet/ether.h,zig_glibc;gcc_glibc;zig_musl,implemented
+ether_ntoa_r,netinet/ether.h,netinet/ether.h,zig_glibc;gcc_glibc;zig_musl,implemented
 ether_ntohost,netinet/ether.h,,,not-declared
 euidaccess,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl,implemented
 eventfd,sys/eventfd.h,sys/eventfd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
