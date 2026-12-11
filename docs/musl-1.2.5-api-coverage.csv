@@ -839,7 +839,7 @@ popen,stdio.h,,,not-declared
 posix_close,unistd.h,,,not-declared
 posix_fadvise,fcntl.h,fcntl.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 posix_fallocate,fcntl.h,fcntl.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-posix_madvise,sys/mman.h,,,not-declared
+posix_madvise,sys/mman.h,sys/mman.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 posix_memalign,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 posix_openpt,stdlib.h,,,not-declared
 posix_spawn,spawn.h,spawn.h,,host-delegated
@@ -1371,7 +1371,7 @@ utimensat,sys/stat.h,sys/stat.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implement
 utimes,sys/time.h,sys/time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 utmpname,utmp.h,,,not-declared
 utmpxname,utmpx.h,,,not-declared
-valloc,malloc.h;stdlib.h,,,not-declared
+valloc,malloc.h;stdlib.h,malloc.h;stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 vasprintf,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 vdprintf,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 verr,err.h,,,not-declared

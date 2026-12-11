@@ -1,0 +1,19 @@
+compiler,libc,implementation,function,iterations,median_ns_per_call
+GCC,glibc,host-libc,posix_madvise_normal,20000,204.56
+GCC,glibc,host-libc,posix_madvise_dontneed,20000,1.72
+GCC,glibc,host-libc,valloc_free_128,20000,51.45
+GCC,glibc,nelibc,posix_madvise_normal,20000,222.70
+GCC,glibc,nelibc,posix_madvise_dontneed,20000,1.47
+GCC,glibc,nelibc,valloc_free_128,20000,20.54
+Zig cc,musl,host-libc,posix_madvise_normal,20000,208.62
+Zig cc,musl,host-libc,posix_madvise_dontneed,20000,1.47
+Zig cc,musl,host-libc,valloc_free_128,20000,17.69
+Zig cc,musl,nelibc,posix_madvise_normal,20000,208.57
+Zig cc,musl,nelibc,posix_madvise_dontneed,20000,1.48
+Zig cc,musl,nelibc,valloc_free_128,20000,22.82
+GCC,standalone,nelibc,posix_madvise_normal,20000,212.00
+GCC,standalone,nelibc,posix_madvise_dontneed,20000,1.48
+GCC,standalone,nelibc,valloc_free_128,20000,54.54
+Zig cc,standalone,nelibc,posix_madvise_normal,20000,214.43
+Zig cc,standalone,nelibc,posix_madvise_dontneed,20000,1.48
+Zig cc,standalone,nelibc,valloc_free_128,20000,53.67

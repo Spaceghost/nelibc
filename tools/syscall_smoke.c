@@ -2444,6 +2444,15 @@ int main(int argc, char **argv) {
                                      MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
   if (random_pages == MAP_FAILED) return 169;
   if (madvise(random_pages, 8192, MADV_NORMAL) != 0) return 177;
+  random_pages[0] = 0x5a;
+  errno = EDOM;
+  if (posix_madvise(random_pages, 4096, POSIX_MADV_DONTNEED) != 0 ||
+      random_pages[0] != 0x5a || errno != EDOM) return 649;
+  if (posix_madvise(random_pages, 4096, POSIX_MADV_NORMAL) != 0 ||
+      errno != EDOM) return 649;
+  if (posix_madvise(random_pages, 4096, -1) != EINVAL || errno != EDOM ||
+      posix_madvise(random_pages + 1, 4096, POSIX_MADV_NORMAL) != EINVAL ||
+      errno != EDOM) return 649;
   errno = 0;
   if (madvise(random_pages, 8192, -1) != -1 || errno != EINVAL) return 178;
   errno = 0;
@@ -4353,6 +4362,14 @@ extern int nelibc_standalone_global_collate_mode(void);
   posix_aligned = (void *)(uintptr_t)0x5678;
   if (posix_memalign(&posix_aligned, 256, SIZE_MAX) != ENOMEM ||
       posix_aligned != (void *)(uintptr_t)0x5678 || errno != EDOM) return 32;
+  void *page_aligned = valloc(37);
+  if (!page_aligned || (uintptr_t)page_aligned % (uintptr_t)getpagesize() != 0)
+    return 650;
+  ((unsigned char *)page_aligned)[36] = 0xa5;
+  if (((unsigned char *)page_aligned)[36] != 0xa5) return 650;
+  free(page_aligned);
+  errno = 0;
+  if (valloc(SIZE_MAX) != NULL || errno != ENOMEM) return 650;
 #endif
 #ifdef NELIBC_STANDALONE
   int iconv_result = iconv_smoke();

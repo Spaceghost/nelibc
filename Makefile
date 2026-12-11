@@ -2783,7 +2783,35 @@ radix64-shootout-matrix: radix64-shootout-gcc radix64-shootout-zig-musl radix64-
 
 .PHONY: radix64-shootout-gcc radix64-shootout-zig-musl radix64-shootout-standalone-gcc radix64-shootout-standalone-zig radix64-shootout-matrix
 
-shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix
+page-advice-shootout-gcc: $(OUT)/libnelibc-gcc.a tools/page_advice_bench.c
+	@gcc -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/page_advice_bench.c -o $(OUT)/page-advice-host-gcc
+	@gcc -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/page_advice_bench.c $(OUT)/libnelibc-gcc.a -o $(OUT)/page-advice-nelibc-gcc
+	@$(OUT)/page-advice-host-gcc > $(OUT)/page-advice-shootout-gcc-host.csv
+	@$(OUT)/page-advice-nelibc-gcc > $(OUT)/page-advice-shootout-gcc-nelibc.csv
+	@{ cat $(OUT)/page-advice-shootout-gcc-host.csv; tail -n +2 $(OUT)/page-advice-shootout-gcc-nelibc.csv; } > $(OUT)/page-advice-shootout-gcc.csv
+
+page-advice-shootout-zig-musl: $(OUT)/libnelibc-zig-musl.a tools/page_advice_bench.c
+	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/page_advice_bench.c -o $(OUT)/page-advice-host-zig-musl
+	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/page_advice_bench.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/page-advice-nelibc-zig-musl
+	@$(OUT)/page-advice-host-zig-musl > $(OUT)/page-advice-shootout-zig-musl-host.csv
+	@$(OUT)/page-advice-nelibc-zig-musl > $(OUT)/page-advice-shootout-zig-musl-nelibc.csv
+	@{ cat $(OUT)/page-advice-shootout-zig-musl-host.csv; tail -n +2 $(OUT)/page-advice-shootout-zig-musl-nelibc.csv; } > $(OUT)/page-advice-shootout-zig-musl.csv
+
+page-advice-shootout-standalone-gcc: $(OUT)/libnelibc-standalone-gcc.a tools/page_advice_bench.c
+	@gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"standalone"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/page_advice_bench.c -o $(OUT)/page-advice-standalone-gcc
+	@$(OUT)/page-advice-standalone-gcc > $(OUT)/page-advice-shootout-standalone-gcc.csv
+
+page-advice-shootout-standalone-zig: $(OUT)/libnelibc-standalone-zig.a tools/page_advice_bench.c
+	@$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -Iinclude -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"standalone"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/page_advice_bench.c -o $(OUT)/page-advice-standalone-zig
+	@$(OUT)/page-advice-standalone-zig > $(OUT)/page-advice-shootout-standalone-zig.csv
+
+page-advice-shootout-matrix: page-advice-shootout-gcc page-advice-shootout-zig-musl page-advice-shootout-standalone-gcc page-advice-shootout-standalone-zig
+	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/page-advice-shootout-gcc.csv $(OUT)/page-advice-shootout-zig-musl.csv $(OUT)/page-advice-shootout-standalone-gcc.csv $(OUT)/page-advice-shootout-standalone-zig.csv > $(OUT)/page-advice-shootout-matrix.csv
+	@cat $(OUT)/page-advice-shootout-matrix.csv
+
+.PHONY: page-advice-shootout-gcc page-advice-shootout-zig-musl page-advice-shootout-standalone-gcc page-advice-shootout-standalone-zig page-advice-shootout-matrix
+
+shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix
 	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/mem-shootout-zig.csv $(OUT)/mem-shootout-gcc.csv $(OUT)/mem-shootout-zig-musl.csv $(OUT)/mem-shootout-tcc.csv > $(OUT)/mem-shootout-matrix.csv
 	@cat $(OUT)/mem-shootout-matrix.csv
 

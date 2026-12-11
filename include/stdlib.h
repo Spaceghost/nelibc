@@ -57,6 +57,7 @@ ldiv_t ldiv(long numerator, long denominator);
 lldiv_t lldiv(long long numerator, long long denominator);
 long a64l(const char *text);
 char *l64a(long value);
+void *valloc(size_t size);
 
 /* C23 integer conversion entry points used by GNU/C23-mode headers. */
 #if defined(_GNU_SOURCE) || defined(NELIBC_STANDALONE) || \

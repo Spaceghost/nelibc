@@ -32,3 +32,9 @@ local function memalign(alignment: csize, size: csize): pointer
   end
   return output
 end
+
+local function getpagesize(): cint <cimport> end
+
+local function valloc(size: csize): pointer <cexport, codename 'valloc'>
+  return memalign((@csize)(getpagesize()), size)
+end

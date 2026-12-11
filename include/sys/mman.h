@@ -239,6 +239,8 @@ int shm_unlink(const char *name);
 #define POSIX_MADV_DONTNEED 4
 #endif
 
+int posix_madvise(void *address, size_t length, int advice);
+
 /* Exported by Nelibc in hybrid and standalone archives. */
 #include "nelibc_syscall.h"
 

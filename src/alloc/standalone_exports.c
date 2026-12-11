@@ -118,6 +118,10 @@ void *nelibc_standalone_memalign(size_t alignment, size_t size) {
   return memory;
 }
 
+void *nelibc_standalone_valloc(size_t size) {
+  return nelibc_standalone_memalign(4096, size);
+}
+
 size_t nelibc_standalone_malloc_usable_size(void *ptr) {
   if (ptr == 0 || nelibc_malloc_replaced()) return 0;
   return nelibc_malloc_usable_size(ptr);
@@ -134,6 +138,7 @@ NELIBC_WEAK_ALIAS(free, nelibc_standalone_free)
 NELIBC_WEAK_ALIAS(aligned_alloc, nelibc_standalone_aligned_alloc)
 NELIBC_WEAK_ALIAS(posix_memalign, nelibc_standalone_posix_memalign)
 NELIBC_WEAK_ALIAS(memalign, nelibc_standalone_memalign)
+NELIBC_WEAK_ALIAS(valloc, nelibc_standalone_valloc)
 NELIBC_WEAK_ALIAS(malloc_usable_size, nelibc_standalone_malloc_usable_size)
 #else
 void *malloc(size_t size) __attribute__((weak, alias("nelibc_standalone_malloc")));
@@ -145,5 +150,6 @@ void *aligned_alloc(size_t alignment, size_t size)
 int posix_memalign(void **output, size_t alignment, size_t size)
     __attribute__((weak, alias("nelibc_standalone_posix_memalign")));
 void *memalign(size_t alignment, size_t size) __attribute__((weak, alias("nelibc_standalone_memalign")));
+void *valloc(size_t size) __attribute__((weak, alias("nelibc_standalone_valloc")));
 size_t malloc_usable_size(void *ptr) __attribute__((weak, alias("nelibc_standalone_malloc_usable_size")));
 #endif

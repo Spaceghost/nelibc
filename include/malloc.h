@@ -9,9 +9,11 @@
 
 #ifdef __cplusplus
 extern "C" void *memalign(size_t alignment, size_t size);
+extern "C" void *valloc(size_t size);
 extern "C" size_t malloc_usable_size(void *ptr);
 #else
 void *memalign(size_t alignment, size_t size);
+void *valloc(size_t size);
 size_t malloc_usable_size(void *ptr);
 #endif
 

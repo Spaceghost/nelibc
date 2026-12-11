@@ -3814,6 +3814,19 @@ local function madvise(address: pointer, length: csize, advice: cint): cint <cex
   )))
 end
 
+-- POSIX advice preserves the mapped bytes and reports errors in the result.
+-- Linux MADV_DONTNEED discards dirty data, so the POSIX variant is a no-op.
+local function posix_madvise(address: pointer, length: csize, advice: cint): cint
+    <cexport, codename 'posix_madvise'>
+  if advice < 0_cint or advice > 4_cint then return 22_cint end -- EINVAL
+  if advice == 4_cint then return 0_cint end -- POSIX_MADV_DONTNEED
+  local result = nelibc_sys3(
+    SYS_MADVISE, (@culong)((@usize)(address)), (@culong)(length), (@culong)(advice)
+  )
+  if result < 0 and result >= -4095 then return (@cint)(-result) end
+  return 0_cint
+end
+
 local function umask(mask: cuint): cuint <cexport, codename 'umask'>
   return (@cuint)(nelibc_sys3(SYS_UMASK, (@culong)(mask), 0_culong, 0_culong))
 end
