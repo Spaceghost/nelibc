@@ -20,26 +20,65 @@ union interface_address {
   unsigned char link_bytes[offsetof(struct sockaddr_ll, sll_addr) + 32];
 };
 
+struct interface_chunk {
+  struct interface_chunk *next;
+  size_t used;
+  size_t capacity;
+  unsigned char data[];
+};
+
 struct interface_entry {
   struct ifaddrs public;
   unsigned int index;
   union interface_address address, mask, peer;
   char name[IF_NAMESIZE];
+  struct interface_chunk *owner;
   unsigned char stats[];
 };
 
 struct interface_list {
   struct ifaddrs *first;
   struct ifaddrs **next;
+  struct interface_chunk *chunks;
 };
+
+#ifndef NELIBC_IFADDRS_CHUNK_BYTES
+#define NELIBC_IFADDRS_CHUNK_BYTES 4096
+#endif
+
+static void free_chunks(struct interface_chunk *chunk)
+{
+  while (chunk) {
+    struct interface_chunk *next = chunk->next;
+    free(chunk);
+    chunk = next;
+  }
+}
 
 void freeifaddrs(struct ifaddrs *addresses)
 {
-  while (addresses) {
-    struct ifaddrs *next = addresses->ifa_next;
-    free(addresses);
-    addresses = next;
+  if (addresses) free_chunks(((struct interface_entry *)addresses)->owner);
+}
+
+static struct interface_entry *allocate_entry(struct interface_list *list, size_t stats_size)
+{
+  const size_t alignment = sizeof(void *);
+  size_t size = sizeof(struct interface_entry) + stats_size;
+  size = (size + alignment - 1) & ~(alignment - 1);
+  struct interface_chunk *chunk = list->chunks;
+  if (!chunk || size > chunk->capacity - chunk->used) {
+    size_t capacity = size > NELIBC_IFADDRS_CHUNK_BYTES ? size : NELIBC_IFADDRS_CHUNK_BYTES;
+    chunk = malloc(sizeof *chunk + capacity);
+    if (!chunk) return NULL;
+    chunk->next = list->chunks;
+    chunk->used = 0;
+    chunk->capacity = capacity;
+    list->chunks = chunk;
   }
+  struct interface_entry *entry = (struct interface_entry *)(chunk->data + chunk->used);
+  chunk->used += size;
+  memset(entry, 0, size);
+  return entry;
 }
 
 static void add_entry(struct interface_list *list, struct interface_entry *entry)
@@ -92,7 +131,7 @@ static int add_link(const struct nlmsghdr *message, struct interface_list *list)
   char device[IF_NAMESIZE] = "";
   if (link->ifi_index <= 0 || !copy_name(device, name)) return 0;
   size_t stats_size = stats ? RTA_PAYLOAD(stats) : 0;
-  struct interface_entry *entry = calloc(1, sizeof *entry + stats_size);
+  struct interface_entry *entry = allocate_entry(list, stats_size);
   if (!entry) return -1;
 
   memcpy(entry->name, device, sizeof device);
@@ -159,7 +198,7 @@ static int add_address(const struct nlmsghdr *message, struct interface_list *li
     }
   }
   if (!address && !local) return 0;
-  struct interface_entry *entry = calloc(1, sizeof *entry);
+  struct interface_entry *entry = allocate_entry(list, 0);
   if (!entry) return -1;
   if (!copy_name(entry->name, label)) memcpy(entry->name, link->name, sizeof entry->name);
   entry->public.ifa_flags = link->public.ifa_flags;
@@ -305,14 +344,18 @@ int getifaddrs(struct ifaddrs **addresses)
   int status = -1;
   int error = 0;
   for (unsigned attempt = 0; attempt < 3; ++attempt) {
-    struct interface_list list = {.first = NULL, .next = &list.first};
+    struct interface_list list = {.first = NULL, .next = &list.first, .chunks = NULL};
     status = load_interfaces(&list);
     if (!status) {
+      if (list.first)
+        ((struct interface_entry *)list.first)->owner = list.chunks;
+      else
+        free_chunks(list.chunks);
       *addresses = list.first;
       break;
     }
     error = errno;
-    freeifaddrs(list.first);
+    free_chunks(list.chunks);
     if (error != EAGAIN) break;
   }
   pthread_setcancelstate(previous, NULL);

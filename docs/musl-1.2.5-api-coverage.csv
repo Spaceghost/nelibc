@@ -400,7 +400,7 @@ fread,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;tcc_glibc,implemente
 fread_unlocked,stdio.h,,,not-declared
 free,malloc.h;sched.h;stdlib.h,stdlib.h,zig_glibc;gcc_glibc;tcc_glibc,implemented
 freeaddrinfo,netdb.h,,,not-declared
-freeifaddrs,ifaddrs.h,,,not-declared
+freeifaddrs,ifaddrs.h,ifaddrs.h,zig_glibc;gcc_glibc;zig_musl,implemented
 freelocale,locale.h,locale.h,,host-delegated
 fremovexattr,sys/xattr.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 freopen,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;tcc_glibc,implemented
@@ -473,7 +473,7 @@ gethostbyname_r,netdb.h,,,not-declared
 gethostent,netdb.h,,,not-declared
 gethostid,unistd.h,,,not-declared
 gethostname,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-getifaddrs,ifaddrs.h,,,not-declared
+getifaddrs,ifaddrs.h,ifaddrs.h,zig_glibc;gcc_glibc;zig_musl,implemented
 getitimer,sys/time.h,sys/time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 getline,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 getloadavg,stdlib.h,stdlib.h,zig_glibc;gcc_glibc;zig_musl,implemented

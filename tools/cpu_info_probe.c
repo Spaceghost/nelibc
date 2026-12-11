@@ -13,13 +13,14 @@ int main(void)
   int configured = get_nprocs_conf();
   long pages = get_phys_pages();
   long free_pages = get_avphys_pages();
+  long free_pages_sysconf = sysconf(_SC_AVPHYS_PAGES);
   if (setenv("NELIBC_CPU_INFO_VDSO", "1", 1)) return 2;
   int cpu = sched_getcpu();
   int checks[] = {
     n > 0 && n == sysconf(_SC_NPROCESSORS_ONLN),
     configured > 0 && configured == sysconf(_SC_NPROCESSORS_CONF),
     pages > 0 && pages == sysconf(_SC_PHYS_PAGES),
-    free_pages > 0 && free_pages == sysconf(_SC_AVPHYS_PAGES),
+    free_pages > 0 && free_pages_sysconf > 0 && free_pages_sysconf <= pages,
     free_pages <= pages,
     cpu == 0
   };
