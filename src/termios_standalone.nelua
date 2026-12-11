@@ -1,4 +1,4 @@
--- Standalone pseudo-terminal functions of <stdlib.h> (posix_openpt, grantpt,
+-- Hybrid and standalone pseudo-terminal functions of <stdlib.h> (posix_openpt, grantpt,
 -- unlockpt, ptsname, ptsname_r). Shared <termios.h> functions, terminal
 -- helpers, and process-group calls live in src/unistd.nelua.
 ## pragmas.nogc = true
@@ -12,6 +12,11 @@ local ERANGE: cint <comptime> = 34
 
 local TIOCGPTN: culong <comptime> = 0x80045430
 local TIOCSPTLCK: culong <comptime> = 0x40045431
+## if NELIBC_GLIBC_PTY then
+local GLIBC_PTY: boolean <comptime> = true
+## else
+local GLIBC_PTY: boolean <comptime> = false
+## end
 
 local function errno_set(value: cint): void <inline>
   nelibc_errno_location()[0] = value
@@ -26,8 +31,15 @@ local function posix_openpt(flags: cint): cint <cexport, codename 'posix_openpt'
   return open((@*const [0]cchar)(path), flags, 0)
 end
 
--- devpts gives the slave the right owner and mode; nothing to do (musl).
+-- devpts gives the slave the right owner and mode. glibc validates the master
+-- descriptor; musl treats grantpt as a no-op.
 local function grantpt(fd: cint): cint <cexport, codename 'grantpt'>
+  if GLIBC_PTY then
+    local n: cuint = 0
+    if ioctl(fd, TIOCGPTN, &n) == 0 then return 0 end
+    if nelibc_errno_location()[0] == 25 then errno_set(22) end -- ENOTTY -> EINVAL
+    return -1
+  end
   return 0
 end
 
@@ -36,10 +48,16 @@ local function unlockpt(fd: cint): cint <cexport, codename 'unlockpt'>
   return ioctl(fd, TIOCSPTLCK, &unlock)
 end
 
--- Returns 0 or an error number (errno is also set by a failing ioctl).
+-- Returns 0 or an error number. musl leaves errno unchanged and clears the
+-- first byte of a too-small buffer; glibc sets errno and preserves the bytes.
 local function ptsname_r(fd: cint, buf: *[0]cchar, size: csize): cint <cexport, codename 'ptsname_r'>
+  local previous = nelibc_errno_location()[0]
   local n: cuint = 0
-  if ioctl(fd, TIOCGPTN, &n) ~= 0 then return nelibc_errno_location()[0] end
+  if ioctl(fd, TIOCGPTN, &n) ~= 0 then
+    local error = nelibc_errno_location()[0]
+    if not GLIBC_PTY then errno_set(previous) end
+    return error
+  end
   local digits: [12]cchar
   local nd = 0
   repeat
@@ -50,7 +68,12 @@ local function ptsname_r(fd: cint, buf: *[0]cchar, size: csize): cint <cexport, 
   local prefix: cstring = '/dev/pts/'
   local need: csize = 9 + (@csize)(nd) + 1
   if buf == nilptr or size < need then
-    errno_set(ERANGE)
+    if GLIBC_PTY then
+      errno_set(ERANGE)
+    else
+      if buf ~= nilptr and size > 0 then buf[0] = 0 end
+      errno_set(previous)
+    end
     return ERANGE
   end
   local p = (@*[0]cchar)(prefix)

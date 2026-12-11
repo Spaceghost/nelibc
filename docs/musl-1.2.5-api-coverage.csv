@@ -543,7 +543,7 @@ glob,glob.h,,,not-declared
 globfree,glob.h,,,not-declared
 gmtime,time.h,time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 gmtime_r,time.h,time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-grantpt,stdlib.h,,,not-declared
+grantpt,stdlib.h,stdlib.h,zig_glibc;gcc_glibc;zig_musl,implemented
 hasmntopt,mntent.h,,,not-declared
 hcreate,search.h,,,not-declared
 hcreate_r,search.h,,,not-declared
@@ -841,7 +841,7 @@ posix_fadvise,fcntl.h,fcntl.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 posix_fallocate,fcntl.h,fcntl.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 posix_madvise,sys/mman.h,sys/mman.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 posix_memalign,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-posix_openpt,stdlib.h,,,not-declared
+posix_openpt,stdlib.h,stdlib.h,zig_glibc;gcc_glibc;zig_musl,implemented
 posix_spawn,spawn.h,spawn.h,,host-delegated
 posix_spawn_file_actions_addchdir_np,spawn.h,spawn.h,,host-delegated
 posix_spawn_file_actions_addclose,spawn.h,spawn.h,,host-delegated
@@ -990,8 +990,8 @@ pthread_testcancel,pthread.h,pthread.h,,host-delegated
 pthread_timedjoin_np,pthread.h,pthread.h,,host-delegated
 pthread_tryjoin_np,pthread.h,pthread.h,,host-delegated
 ptrace,sys/ptrace.h,,,not-declared
-ptsname,stdlib.h,,,not-declared
-ptsname_r,stdlib.h,,,not-declared
+ptsname,stdlib.h,stdlib.h,zig_glibc;gcc_glibc;zig_musl,implemented
+ptsname_r,stdlib.h,stdlib.h,zig_glibc;gcc_glibc;zig_musl,implemented
 putc,stdio.h,,,not-declared
 putc_unlocked,stdio.h,,,not-declared
 putchar,stdio.h,nelibc_stdio.h;nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -1359,7 +1359,7 @@ ungetc,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;tcc_glibc,implement
 ungetwc,wchar.h,wchar.h,,host-delegated
 unlink,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 unlinkat,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-unlockpt,stdlib.h,,,not-declared
+unlockpt,stdlib.h,stdlib.h,zig_glibc;gcc_glibc;zig_musl,implemented
 unsetenv,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 unshare,sched.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 updwtmp,utmp.h,,,not-declared

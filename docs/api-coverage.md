@@ -64,15 +64,15 @@ python3 tools/musl_api_audit.py \
   --output docs/musl-1.2.5-api-coverage.csv
 ```
 
-The current snapshot contains 1,471 APIs: 905 marked implemented by Nelibc,
-225 intentionally delegated to the host in hybrid profiles, and 341 not
+The current snapshot contains 1,471 APIs: 910 marked implemented by Nelibc,
+225 intentionally delegated to the host in hybrid profiles, and 336 not
 declared by Nelibc. Every declared API in this pinned
 baseline is either exported by at least one hybrid archive or intentionally
 delegated to its host. The separate seven-profile inventory tracks per-profile
 gaps. The audit removes preprocessor
 directives and C++ linkage wrappers before parsing prototypes, while retaining
 inline-function closing braces. No baseline API is currently marked as an
-intentional omission; the 341 undeclared entries remain visible as unimplemented
+intentional omission; the 336 undeclared entries remain visible as unimplemented
 scope candidates until an explicit policy records why an API is excluded.
 The nine symbols added in the December signal, access, lock, and wait releases
 have only the three verified hybrid profiles listed; packaged TinyCC could not
@@ -190,6 +190,16 @@ names, indexes, flags, addresses, and masks with glibc and musl and also
 forces a multi-chunk arena. Timings and raw samples are in
 `docs/ifaddrs-shootout-20261211.md` and its CSV. These rows list the three
 verified hybrid profiles; packaged TinyCC remains unverified.
+
+`posix_openpt`, `grantpt`, `unlockpt`, `ptsname_r`, and `ptsname` now use the
+Nelua pseudo-terminal module in hybrid archives as well as standalone builds.
+The glibc profile validates `grantpt` descriptors and reports `ptsname_r`
+errors through `errno`; musl and standalone profiles preserve musl's no-op
+`grantpt` and `ptsname_r` error behavior. A six-profile probe covers valid
+masters, invalid and ordinary descriptors, and short buffers. The shootout
+in `docs/pty-helper-shootout-20261211.md` includes all five functions and raw
+samples. These rows list the three verified hybrid profiles; packaged TinyCC
+remains unverified.
 
 Standalone `fnmatch` matches literals, `?`, `*` backtracking, bracket ranges,
 and all twelve POSIX named character classes by decoded character in the C and
