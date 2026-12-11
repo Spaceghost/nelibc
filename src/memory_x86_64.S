@@ -3375,11 +3375,70 @@ nelibc_x86_64_short_memchr:
   jmp .Lmemchr_found
 .size nelibc_x86_64_short_memchr, .-nelibc_x86_64_short_memchr
 
-/* Compare both bytes of sixteen legal starts in parallel. Count is the
- * number of starts, so the shifted load ends inside the haystack. */
+/* Compare both bytes at 32 legal starts with AVX2, or 16 with SSE2. Count
+ * is the number of starts, so the shifted load ends inside the haystack. */
 .globl nelibc_x86_64_find_pair
 .type nelibc_x86_64_find_pair,@function
 nelibc_x86_64_find_pair:
+#ifndef NELIBC_DISABLE_AVX2
+  /* Feature discovery costs more than an SSE2 scan of a small input. */
+  cmpq $4096, %rsi
+  jb .Lpair_sse_setup
+  /* AVX2 needs both CPU support and OS-managed YMM register state. */
+  pushq %rbx
+  pushq %rdi
+  pushq %rsi
+  pushq %rdx
+  movl $1, %eax
+  cpuid
+  andl $0x18000000, %ecx
+  cmpl $0x18000000, %ecx
+  jne .Lpair_restore_sse
+  xorl %ecx, %ecx
+  xgetbv
+  andl $6, %eax
+  cmpl $6, %eax
+  jne .Lpair_restore_sse
+  movl $7, %eax
+  xorl %ecx, %ecx
+  cpuid
+  testl $0x20, %ebx
+  jz .Lpair_restore_sse
+  popq %rdx
+  popq %rsi
+  popq %rdi
+  popq %rbx
+  vpbroadcastb (%rdx), %ymm0
+  vpbroadcastb 1(%rdx), %ymm1
+.Lpair_avx_block:
+  cmpq $32, %rsi
+  jb .Lpair_avx_tail
+  vmovdqu (%rdi), %ymm2
+  vmovdqu 1(%rdi), %ymm3
+  vpcmpeqb %ymm0, %ymm2, %ymm2
+  vpcmpeqb %ymm1, %ymm3, %ymm3
+  vpand %ymm3, %ymm2, %ymm2
+  vpmovmskb %ymm2, %eax
+  testl %eax, %eax
+  jnz .Lpair_avx_found
+  addq $32, %rdi
+  subq $32, %rsi
+  jmp .Lpair_avx_block
+.Lpair_avx_found:
+  bsfl %eax, %eax
+  addq %rdi, %rax
+  vzeroupper
+  ret
+.Lpair_avx_tail:
+  vzeroupper
+  jmp .Lpair_tail
+.Lpair_restore_sse:
+  popq %rdx
+  popq %rsi
+  popq %rdi
+  popq %rbx
+#endif
+.Lpair_sse_setup:
   movzbl (%rdx), %eax
   imull $0x01010101, %eax, %eax
   movd %eax, %xmm0
