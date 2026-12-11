@@ -1098,6 +1098,16 @@ static int linux_process_smoke(void) {
       strcmp(current, "nelibc-smoke")) return 645;
   struct sysinfo memory;
   if (sysinfo(&memory) || !memory.totalram || !memory.mem_unit) return 645;
+  if (get_nprocs() < 1 || get_nprocs() != sysconf(_SC_NPROCESSORS_ONLN) ||
+      get_nprocs_conf() < 1 ||
+      get_nprocs_conf() != sysconf(_SC_NPROCESSORS_CONF) ||
+      get_phys_pages() < 1 || get_phys_pages() != sysconf(_SC_PHYS_PAGES) ||
+      get_avphys_pages() < 0 ||
+      get_avphys_pages() != sysconf(_SC_AVPHYS_PAGES)) return 645;
+  double loads[4] = {-1.0, -1.0, -1.0, -1.0};
+  if (getloadavg(loads, 0) != 0 || getloadavg(loads, 4) != 3 ||
+      loads[0] < 0 || loads[1] < 0 || loads[2] < 0 || loads[3] != -1.0)
+    return 645;
   struct statfs by_path, by_fd;
   int fd = open(".", O_RDONLY | O_CLOEXEC);
   if (fd < 0 || statfs(".", &by_path) || fstatfs(fd, &by_fd) || close(fd) ||

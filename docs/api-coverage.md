@@ -82,6 +82,12 @@ and `pthread_atfork` are intentionally host-delegated so host fork handlers
 still run; standalone archives export Nelibc's implementations. This is a
 breadth comparison, not a behavioral conformance score.
 
+Standalone also exports `get_nprocs`, `get_nprocs_conf`, `get_phys_pages`,
+`get_avphys_pages`, and `getloadavg`. The first four follow Nelibc's existing
+`sysconf` selectors; `getloadavg` converts Linux `sysinfo`'s fixed-point load
+averages. The pinned table above measures hybrid profiles, so these standalone
+exports do not change its counts.
+
 Standalone `fnmatch` matches literals, `?`, `*` backtracking, bracket ranges,
 and all twelve POSIX named character classes by decoded character in the C and
 UTF-8 locales. It also supports escaping and `FNM_PATHNAME`, `FNM_NOESCAPE`,

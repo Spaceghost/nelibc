@@ -37,6 +37,7 @@ void srandom(unsigned int);
 char *initstate(unsigned int, char *, size_t);
 char *setstate(char *);
 char *mktemp(char *);
+int getloadavg(double loadavg[], int nelem);
 
 /* Pseudo-terminals, src/termios_standalone.nelua. */
 int posix_openpt(int flags);

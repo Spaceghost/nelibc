@@ -10,6 +10,7 @@
 #include <sys/socket.h>
 #include <sys/statfs.h>
 #include <sys/sysinfo.h>
+#include <unistd.h>
 
 #include "nelibc_sys.h"
 
@@ -98,6 +99,37 @@ int recvmmsg(int fd, struct mmsghdr *messages, unsigned int count, int flags,
 int sysinfo(struct sysinfo *info)
 {
 	return (int)syscall_result(nelibc_sys3(NELIBC_SYS_SYSINFO, (uintptr_t)info, 0, 0));
+}
+
+int get_nprocs(void)
+{
+	return (int)sysconf(_SC_NPROCESSORS_ONLN);
+}
+
+int get_nprocs_conf(void)
+{
+	return (int)sysconf(_SC_NPROCESSORS_CONF);
+}
+
+long get_phys_pages(void)
+{
+	return sysconf(_SC_PHYS_PAGES);
+}
+
+long get_avphys_pages(void)
+{
+	return sysconf(_SC_AVPHYS_PAGES);
+}
+
+int getloadavg(double loadavg[], int nelem)
+{
+	struct sysinfo info;
+	if (nelem <= 0) return 0;
+	if (sysinfo(&info) < 0) return -1;
+	if (nelem > 3) nelem = 3;
+	for (int i = 0; i < nelem; ++i)
+		loadavg[i] = (double)info.loads[i] / 65536.0;
+	return nelem;
 }
 
 int statfs(const char *path, struct statfs *info)
