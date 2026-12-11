@@ -64,15 +64,15 @@ python3 tools/musl_api_audit.py \
   --output docs/musl-1.2.5-api-coverage.csv
 ```
 
-The current snapshot contains 1,471 APIs: 824 exported by Nelibc in at least
-one tested hybrid profile, 225 intentionally delegated to the host in hybrid
-profiles, and 422 not declared by Nelibc. Every declared API in this pinned
+The current snapshot contains 1,471 APIs: 851 marked implemented by Nelibc,
+225 intentionally delegated to the host in hybrid profiles, and 395 not
+declared by Nelibc. Every declared API in this pinned
 baseline is either exported by at least one hybrid archive or intentionally
 delegated to its host. The separate seven-profile inventory tracks per-profile
 gaps. The audit removes preprocessor
 directives and C++ linkage wrappers before parsing prototypes, while retaining
 inline-function closing braces. No baseline API is currently marked as an
-intentional omission; the 422 undeclared entries remain visible as unimplemented
+intentional omission; the 395 undeclared entries remain visible as unimplemented
 scope candidates until an explicit policy records why an API is excluded.
 The nine symbols added in the December signal, access, lock, and wait releases
 have only the three verified hybrid profiles listed; packaged TinyCC could not
@@ -81,12 +81,18 @@ build the profile on Bak, so its exports remain unverified.
 exports. Standalone `getw` and `putw` use Nelibc's stdio implementation;
 hybrid profiles intentionally use the host functions.
 No real-valued `math.h` APIs in this pinned musl baseline remain undeclared.
-The largest remaining groups are network database APIs (32), stdlib (30),
-unistd (29), and stdio (28). The pthread rows without
+The largest remaining groups are network database APIs (32), stdlib (28),
+unistd (26), and stdio (26). The pthread rows without
 Nelibc declarations are two private musl cleanup helper symbols. Hybrid `fork`
 and `pthread_atfork` are intentionally host-delegated so host fork handlers
 still run; standalone archives export Nelibc's implementations. This is a
 breadth comparison, not a behavioral conformance score.
+
+`cfmakeraw`, `tcflow`, `tcflush`, `tcsendbreak`, and `tcgetsid` are shared
+terminal helpers in `src/unistd.nelua`. Their hybrid GCC/glibc and Zig/musl
+comparison probes cover raw-mode fields, invalid descriptors, and a
+pseudo-terminal. The remaining terminal functions in
+`src/termios_standalone.nelua` are still standalone-only.
 
 Standalone also exports `get_nprocs`, `get_nprocs_conf`, `get_phys_pages`,
 `get_avphys_pages`, and `getloadavg`. The first four follow Nelibc's existing

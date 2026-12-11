@@ -1630,6 +1630,22 @@ int main(int argc, char **argv) {
   if (nelibc_thread_run_once(0, 0) != -1 || errno != EINVAL) return 31;
 #endif
   if (getpid() <= 0) return 25;
+  struct termios shared_raw;
+  memset(&shared_raw, 0xff, sizeof shared_raw);
+  cfmakeraw(&shared_raw);
+  if ((shared_raw.c_iflag & (IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR | IGNCR | ICRNL | IXON)) ||
+      (shared_raw.c_oflag & OPOST) ||
+      (shared_raw.c_lflag & (ECHO | ECHONL | ICANON | ISIG | IEXTEN)) ||
+      (shared_raw.c_cflag & (CSIZE | PARENB)) != CS8 ||
+      shared_raw.c_cc[VMIN] != 1 || shared_raw.c_cc[VTIME] != 0) return 667;
+  errno = 0;
+  if (tcflow(-1, TCOON) != -1 || errno != EBADF) return 668;
+  errno = 0;
+  if (tcflush(-1, TCIOFLUSH) != -1 || errno != EBADF) return 668;
+  errno = 0;
+  if (tcsendbreak(-1, 0) != -1 || errno != EBADF) return 668;
+  errno = 0;
+  if (tcgetsid(-1) != -1 || errno != EBADF) return 668;
   char base_path[] = "alpha/beta///";
   char dir_path[] = "alpha/beta///";
   char root_path[] = "/";

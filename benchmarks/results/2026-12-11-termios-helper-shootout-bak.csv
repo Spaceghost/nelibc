@@ -1,0 +1,31 @@
+compiler,libc,implementation,function,observed,iterations,median_ns_per_call
+GCC,glibc,host-libc,cfmakeraw,1,100000,3.26
+GCC,glibc,host-libc,tcflow_invalid_fd,-1,100000,112.51
+GCC,glibc,host-libc,tcflush_invalid_fd,-1,100000,109.98
+GCC,glibc,host-libc,tcsendbreak_invalid_fd,-1,100000,110.00
+GCC,glibc,host-libc,tcgetsid_invalid_fd,-1,100000,110.33
+GCC,glibc,nelibc,cfmakeraw,1,100000,3.26
+GCC,glibc,nelibc,tcflow_invalid_fd,-1,100000,116.16
+GCC,glibc,nelibc,tcflush_invalid_fd,-1,100000,116.62
+GCC,glibc,nelibc,tcsendbreak_invalid_fd,-1,100000,116.06
+GCC,glibc,nelibc,tcgetsid_invalid_fd,-1,100000,117.30
+Zig cc,musl,host-libc,cfmakeraw,1,100000,2.35
+Zig cc,musl,host-libc,tcflow_invalid_fd,-1,100000,118.26
+Zig cc,musl,host-libc,tcflush_invalid_fd,-1,100000,116.48
+Zig cc,musl,host-libc,tcsendbreak_invalid_fd,-1,100000,114.49
+Zig cc,musl,host-libc,tcgetsid_invalid_fd,-1,100000,114.51
+Zig cc,musl,nelibc,cfmakeraw,1,100000,2.33
+Zig cc,musl,nelibc,tcflow_invalid_fd,-1,100000,116.99
+Zig cc,musl,nelibc,tcflush_invalid_fd,-1,100000,114.83
+Zig cc,musl,nelibc,tcsendbreak_invalid_fd,-1,100000,116.03
+Zig cc,musl,nelibc,tcgetsid_invalid_fd,-1,100000,116.54
+GCC,standalone,nelibc,cfmakeraw,1,100000,3.26
+GCC,standalone,nelibc,tcflow_invalid_fd,-1,100000,117.98
+GCC,standalone,nelibc,tcflush_invalid_fd,-1,100000,115.80
+GCC,standalone,nelibc,tcsendbreak_invalid_fd,-1,100000,115.70
+GCC,standalone,nelibc,tcgetsid_invalid_fd,-1,100000,115.36
+Zig cc,standalone,nelibc,cfmakeraw,1,100000,2.32
+Zig cc,standalone,nelibc,tcflow_invalid_fd,-1,100000,117.04
+Zig cc,standalone,nelibc,tcflush_invalid_fd,-1,100000,117.02
+Zig cc,standalone,nelibc,tcsendbreak_invalid_fd,-1,100000,115.43
+Zig cc,standalone,nelibc,tcgetsid_invalid_fd,-1,100000,114.96

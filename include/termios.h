@@ -1,8 +1,9 @@
 #ifndef NELIBC_TERMIOS_WRAPPER_H
 #define NELIBC_TERMIOS_WRAPPER_H
 
-/* Hybrid builds use the host's <termios.h>. The standalone profile provides
- * src/termios_standalone.nelua (after musl 1.2.5); values are Linux x86-64. */
+/* Hybrid builds use the host's <termios.h>. Nelibc's shared terminal helpers
+ * live in src/unistd.nelua; the standalone profile provides the remaining
+ * termios functions in src/termios_standalone.nelua. Values are Linux x86-64. */
 #ifdef NELIBC_STANDALONE
 
 #include <sys/types.h>

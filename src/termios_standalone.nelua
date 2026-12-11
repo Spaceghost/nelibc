@@ -18,23 +18,14 @@ local ERANGE: cint <comptime> = 34
 
 local TCGETS: culong <comptime> = 0x5401
 local TCSETS: culong <comptime> = 0x5402
-local TCSBRK: culong <comptime> = 0x5409
-local TCXONC: culong <comptime> = 0x540A
-local TCFLSH: culong <comptime> = 0x540B
 local TIOCGPGRP: culong <comptime> = 0x540F
 local TIOCSPGRP: culong <comptime> = 0x5410
 local TIOCGWINSZ: culong <comptime> = 0x5413
 local TIOCSWINSZ: culong <comptime> = 0x5414
-local TIOCGSID: culong <comptime> = 0x5429
 local TIOCGPTN: culong <comptime> = 0x80045430
 local TIOCSPTLCK: culong <comptime> = 0x40045431
 
 local CBAUD: cuint <comptime> = 0x100F   -- 0010017
-local CSIZE: cuint <comptime> = 0x30
-local CS8: cuint <comptime> = 0x30
-local PARENB: cuint <comptime> = 0x100
-local VTIME: integer <comptime> = 5
-local VMIN: integer <comptime> = 6
 
 local Termios: type = @record{
   c_iflag: cuint, c_oflag: cuint, c_cflag: cuint, c_lflag: cuint,
@@ -87,36 +78,6 @@ end
 
 local function cfsetspeed(t: *Termios, speed: cuint): cint <cexport, codename 'cfsetspeed'>
   return cfsetospeed(t, speed)
-end
-
-local function cfmakeraw(t: *Termios): void <cexport, codename 'cfmakeraw'>
-  -- IGNBRK BRKINT PARMRK ISTRIP INLCR IGNCR ICRNL IXON
-  t.c_iflag = t.c_iflag & ~(0x1_cuint | 0x2 | 0x8 | 0x20 | 0x40 | 0x80 | 0x100 | 0x400)
-  t.c_oflag = t.c_oflag & ~0x1_cuint                       -- OPOST
-  -- ECHO ECHONL ICANON ISIG IEXTEN
-  t.c_lflag = t.c_lflag & ~(0x8_cuint | 0x40 | 0x2 | 0x1 | 0x8000)
-  t.c_cflag = (t.c_cflag & ~(CSIZE | PARENB)) | CS8
-  t.c_cc[VMIN] = 1
-  t.c_cc[VTIME] = 0
-end
-
-local function tcflow(fd: cint, action: cint): cint <cexport, codename 'tcflow'>
-  return ioctl(fd, TCXONC, (@pointer)((@usize)(action)))
-end
-
-local function tcflush(fd: cint, queue: cint): cint <cexport, codename 'tcflush'>
-  return ioctl(fd, TCFLSH, (@pointer)((@usize)(queue)))
-end
-
--- musl and glibc ignore the duration: TCSBRK with 0 sends a 0.25-0.5 s break.
-local function tcsendbreak(fd: cint, duration: cint): cint <cexport, codename 'tcsendbreak'>
-  return ioctl(fd, TCSBRK, nilptr)
-end
-
-local function tcgetsid(fd: cint): cint <cexport, codename 'tcgetsid'>
-  local sid: cint = 0
-  if ioctl(fd, TIOCGSID, &sid) ~= 0 then return -1 end
-  return sid
 end
 
 local Winsize: type = @record{ws_row: cushort, ws_col: cushort, ws_xpixel: cushort, ws_ypixel: cushort}

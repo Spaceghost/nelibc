@@ -63,7 +63,10 @@ int main(void)
   int (*volatile effective_access_alias)(const char *, int) = euidaccess;
   int (*volatile advisory_lock)(int, int) = flock;
   pid_t (*volatile any_child)(int *, int, struct rusage *) = wait3;
-  int fd = open("build/access-lock-bench.lock", O_CREAT | O_RDWR, 0600);
+  char path[64];
+  int path_length = snprintf(path, sizeof path, "build/access-lock-bench-%ld.lock", (long)getpid());
+  if (path_length < 0 || (size_t)path_length >= sizeof path) return 1;
+  int fd = open(path, O_CREAT | O_RDWR, 0600);
   if (fd < 0) return 1;
 
   printf("compiler,libc,implementation,function,observed,iterations,median_ns_per_call\n");
@@ -75,6 +78,6 @@ int main(void)
   if (any_child(NULL, WNOHANG, NULL) != -1 || errno != ECHILD) return 3;
   MEASURE("wait3_no_child", any_child(NULL, WNOHANG, NULL), -1);
 
-  if (close(fd) != 0 || unlink("build/access-lock-bench.lock") != 0) return 4;
+  if (close(fd) != 0 || unlink(path) != 0) return 4;
   return 0;
 }

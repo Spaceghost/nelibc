@@ -5627,6 +5627,45 @@ local function sysconf(name: cint): clong <cexport, codename 'sysconf'>
   return -1_clong
 end
 
+-- <termios.h> helpers shared with hybrid builds
+----------------------------------------------------------------------
+
+-- Shared terminal helpers. Linux x86-64 has the same public termios layout
+-- in glibc and musl; the kernel's first 36 bytes match that layout.
+local TermiosHelper: type = @record{
+  c_iflag: cuint, c_oflag: cuint, c_cflag: cuint, c_lflag: cuint,
+  c_line: cuchar, c_cc: [32]cuchar, c_ispeed: cuint, c_ospeed: cuint,
+}
+## static_assert(TermiosHelper.value.size == 60, 'struct termios must be 60 bytes')
+
+local function cfmakeraw(t: *TermiosHelper): void <cexport, codename 'cfmakeraw'>
+  t.c_iflag = t.c_iflag & ~(0x1_cuint | 0x2 | 0x8 | 0x20 | 0x40 | 0x80 | 0x100 | 0x400)
+  t.c_oflag = t.c_oflag & ~0x1_cuint
+  t.c_lflag = t.c_lflag & ~(0x8_cuint | 0x40 | 0x2 | 0x1 | 0x8000)
+  t.c_cflag = (t.c_cflag & ~0x130_cuint) | 0x30_cuint
+  t.c_cc[6] = 1
+  t.c_cc[5] = 0
+end
+
+local function tcflow(fd: cint, action: cint): cint <cexport, codename 'tcflow'>
+  return ioctl(fd, 0x540A_culong, (@pointer)((@usize)(action)))
+end
+
+local function tcflush(fd: cint, queue: cint): cint <cexport, codename 'tcflush'>
+  return ioctl(fd, 0x540B_culong, (@pointer)((@usize)(queue)))
+end
+
+-- POSIX permits the implementation to ignore the duration.
+local function tcsendbreak(fd: cint, duration: cint): cint <cexport, codename 'tcsendbreak'>
+  return ioctl(fd, 0x5409_culong, nilptr)
+end
+
+local function tcgetsid(fd: cint): cint <cexport, codename 'tcgetsid'>
+  local sid: cint = 0
+  if ioctl(fd, 0x5429_culong, &sid) ~= 0 then return -1 end
+  return sid
+end
+
 ----------------------------------------------------------------------
 -- <libgen.h>
 ----------------------------------------------------------------------
