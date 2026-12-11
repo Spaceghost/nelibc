@@ -144,6 +144,9 @@ int shm_unlink(const char *name);
 #ifndef MCL_ONFAULT
 #define MCL_ONFAULT 4
 #endif
+#ifndef MLOCK_ONFAULT
+#define MLOCK_ONFAULT 1
+#endif
 #ifndef MADV_NORMAL
 #define MADV_NORMAL 0
 #endif
@@ -240,6 +243,12 @@ int shm_unlink(const char *name);
 #endif
 
 int posix_madvise(void *address, size_t length, int advice);
+int mincore(void *address, size_t length, unsigned char *vector);
+int mlock(const void *address, size_t length);
+int mlock2(const void *address, size_t length, unsigned int flags);
+int munlock(const void *address, size_t length);
+int mlockall(int flags);
+int munlockall(void);
 
 /* Exported by Nelibc in hybrid and standalone archives. */
 #include "nelibc_syscall.h"

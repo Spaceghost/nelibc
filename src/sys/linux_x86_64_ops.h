@@ -251,4 +251,10 @@ static const unsigned short nelibc_sys_linux_x86_64_numbers[NELIBC_SYS_COUNT] = 
   307, /* sendmmsg */
   299, /* recvmmsg */
   309, /* getcpu */
+  27, /* mincore */
+  149, /* mlock */
+  150, /* munlock */
+  151, /* mlockall */
+  152, /* munlockall */
+  325, /* mlock2 */
 };

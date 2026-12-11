@@ -745,7 +745,7 @@ memmove,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 mempcpy,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 memrchr,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 memset,sched.h;string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-mincore,sys/mman.h,,,not-declared
+mincore,sys/mman.h,sys/mman.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 mkdir,sys/stat.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 mkdirat,sys/stat.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 mkdtemp,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -759,9 +759,9 @@ mkstemp,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemen
 mkstemps,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 mktemp,stdlib.h,,,not-declared
 mktime,time.h,time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-mlock,sys/mman.h,,,not-declared
-mlock2,sys/mman.h,,,not-declared
-mlockall,sys/mman.h,,,not-declared
+mlock,sys/mman.h,sys/mman.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
+mlock2,sys/mman.h,sys/mman.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
+mlockall,sys/mman.h,sys/mman.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 mmap,sys/mman.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 modf,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 modff,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -785,8 +785,8 @@ msgget,sys/msg.h,,,not-declared
 msgrcv,sys/msg.h,,,not-declared
 msgsnd,sys/msg.h,,,not-declared
 msync,sys/mman.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-munlock,sys/mman.h,,,not-declared
-munlockall,sys/mman.h,,,not-declared
+munlock,sys/mman.h,sys/mman.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
+munlockall,sys/mman.h,sys/mman.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 munmap,sys/mman.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 name_to_handle_at,fcntl.h,,,not-declared
 nan,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented

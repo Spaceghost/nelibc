@@ -217,6 +217,12 @@ local SYS_OPEN_TREE_ATTR: culong <comptime> = 226
 local SYS_FILE_GETATTR: culong <comptime> = 227
 local SYS_FILE_SETATTR: culong <comptime> = 228
 local SYS_RENAMEAT2: culong <comptime> = 241
+local SYS_MINCORE: culong <comptime> = 248
+local SYS_MLOCK: culong <comptime> = 249
+local SYS_MUNLOCK: culong <comptime> = 250
+local SYS_MLOCKALL: culong <comptime> = 251
+local SYS_MUNLOCKALL: culong <comptime> = 252
+local SYS_MLOCK2: culong <comptime> = 253
 -- (end nelibc_sys operations)
 
 -- POSIX adaptation of the raw Linux x86_64 syscall. errno comes from the host
@@ -3825,6 +3831,45 @@ local function posix_madvise(address: pointer, length: csize, advice: cint): cin
   )
   if result < 0 and result >= -4095 then return (@cint)(-result) end
   return 0_cint
+end
+
+local function mincore(address: pointer, length: csize, vector: pointer): cint
+    <cexport, codename 'mincore'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_MINCORE, (@culong)((@usize)(address)), (@culong)(length),
+    (@culong)((@usize)(vector))
+  )))
+end
+
+local function mlock(address: pointer, length: csize): cint <cexport, codename 'mlock'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_MLOCK, (@culong)((@usize)(address)), (@culong)(length), 0_culong
+  )))
+end
+
+local function mlock2(address: pointer, length: csize, flags: cuint): cint
+    <cexport, codename 'mlock2'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_MLOCK2, (@culong)((@usize)(address)), (@culong)(length), (@culong)(flags)
+  )))
+end
+
+local function munlock(address: pointer, length: csize): cint <cexport, codename 'munlock'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_MUNLOCK, (@culong)((@usize)(address)), (@culong)(length), 0_culong
+  )))
+end
+
+local function mlockall(flags: cint): cint <cexport, codename 'mlockall'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_MLOCKALL, (@culong)(flags), 0_culong, 0_culong
+  )))
+end
+
+local function munlockall(): cint <cexport, codename 'munlockall'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_MUNLOCKALL, 0_culong, 0_culong, 0_culong
+  )))
 end
 
 local function umask(mask: cuint): cuint <cexport, codename 'umask'>

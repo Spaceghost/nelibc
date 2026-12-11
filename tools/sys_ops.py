@@ -101,6 +101,8 @@ OPERATIONS = [
     ("renameat2", 316),
     ("inotify_init1", 294), ("inotify_add_watch", 254), ("inotify_rm_watch", 255),
     ("sendmmsg", 307), ("recvmmsg", 299), ("getcpu", 309),
+    ("mincore", 27), ("mlock", 149), ("munlock", 150),
+    ("mlockall", 151), ("munlockall", 152), ("mlock2", 325),
 ]
 
 NELUA_MODULES = [

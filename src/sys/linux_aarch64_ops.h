@@ -686,4 +686,22 @@ static const unsigned short linux_aarch64_numbers[NELIBC_SYS_COUNT] = {
 #ifdef __NR_getcpu
   [NELIBC_SYS_GETCPU] = __NR_getcpu + 1,
 #endif
+#ifdef __NR_mincore
+  [NELIBC_SYS_MINCORE] = __NR_mincore + 1,
+#endif
+#ifdef __NR_mlock
+  [NELIBC_SYS_MLOCK] = __NR_mlock + 1,
+#endif
+#ifdef __NR_munlock
+  [NELIBC_SYS_MUNLOCK] = __NR_munlock + 1,
+#endif
+#ifdef __NR_mlockall
+  [NELIBC_SYS_MLOCKALL] = __NR_mlockall + 1,
+#endif
+#ifdef __NR_munlockall
+  [NELIBC_SYS_MUNLOCKALL] = __NR_munlockall + 1,
+#endif
+#ifdef __NR_mlock2
+  [NELIBC_SYS_MLOCK2] = __NR_mlock2 + 1,
+#endif
 };

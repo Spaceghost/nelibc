@@ -2453,6 +2453,19 @@ int main(int argc, char **argv) {
   if (posix_madvise(random_pages, 4096, -1) != EINVAL || errno != EDOM ||
       posix_madvise(random_pages + 1, 4096, POSIX_MADV_NORMAL) != EINVAL ||
       errno != EDOM) return 649;
+  unsigned char residency = 0;
+  if (mincore(random_pages, 4096, &residency) != 0 || !(residency & 1)) return 651;
+  errno = 0;
+  if (mincore(random_pages + 1, 4096, &residency) != -1 || errno != EINVAL)
+    return 651;
+  if (mlock(random_pages, 4096) != 0 || munlock(random_pages, 4096) != 0)
+    return 652;
+  if (mlock2(random_pages, 4096, 0) != 0 || munlock(random_pages, 4096) != 0)
+    return 652;
+  errno = 0;
+  if (mlock2(random_pages, 4096, ~0u) != -1 || errno != EINVAL) return 652;
+  errno = 0;
+  if (mlockall(-1) != -1 || errno != EINVAL || munlockall() != 0) return 653;
   errno = 0;
   if (madvise(random_pages, 8192, -1) != -1 || errno != EINVAL) return 178;
   errno = 0;

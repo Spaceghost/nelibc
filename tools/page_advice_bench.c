@@ -49,6 +49,14 @@ static int allocation_cycle(void)
   return 0;
 }
 
+static int lock_cycle(const void *page, size_t page_size, int lazy)
+{
+  int result = lazy ? mlock2(page, page_size, MLOCK_ONFAULT)
+                    : mlock(page, page_size);
+  if (result) return result;
+  return munlock(page, page_size);
+}
+
 #define MEASURE(label, expression) do {                                        \
   double samples[SAMPLES];                                                     \
   for (int sample = 0; sample < SAMPLES; ++sample) {                            \
@@ -76,6 +84,11 @@ int main(void)
   printf("compiler,libc,implementation,function,iterations,median_ns_per_call\n");
   MEASURE("posix_madvise_normal", posix_madvise(page, page_size, POSIX_MADV_NORMAL));
   MEASURE("posix_madvise_dontneed", posix_madvise(page, page_size, POSIX_MADV_DONTNEED));
+  unsigned char residency = 0;
+  MEASURE("mincore_resident", mincore(page, page_size, &residency));
+  if (!(residency & 1)) return 1;
+  MEASURE("mlock_munlock_4k", lock_cycle(page, page_size, 0));
+  MEASURE("mlock2_onfault_munlock_4k", lock_cycle(page, page_size, 1));
   MEASURE("valloc_free_128", allocation_cycle());
   return munmap(page, page_size) != 0;
 }
