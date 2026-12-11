@@ -510,6 +510,8 @@ int futimens(int fd, const struct timespec timestamps[2]);
 int faccessat(int dirfd, const char *pathname, int mode, int flags);
 int faccessat2(int dirfd, const char *pathname, int mode, int flags);
 int access(const char *pathname, int mode);
+int eaccess(const char *pathname, int mode);
+int euidaccess(const char *pathname, int mode);
 int isatty(int fd);
 int tcdrain(int fd);
 #ifdef NELIBC_STANDALONE

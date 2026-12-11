@@ -17,6 +17,7 @@
 #include <sys/random.h>
 #include <spawn.h>
 #include <sys/wait.h>
+#include <sys/file.h>
 #include <sys/utsname.h>
 #include <sys/un.h>
 #include <stdint.h>
@@ -520,6 +521,13 @@ static int positioned_io_smoke(void) {
   if (faccessat(AT_FDCWD, path, R_OK, 0) != 0) result = 144;
   if (result == 0 && faccessat2(AT_FDCWD, path, R_OK, 0) != 0) result = 420;
   if (result == 0 && access(path, R_OK) != 0) result = 270;
+  if (result == 0 && (eaccess(path, R_OK) != 0 || euidaccess(path, R_OK) != 0)) result = 631;
+  if (result == 0 && (flock(fd, LOCK_EX | LOCK_NB) != 0 ||
+                      flock(fd, LOCK_UN) != 0 ||
+                      flock(fd, LOCK_SH | LOCK_NB) != 0 ||
+                      flock(fd, LOCK_UN) != 0)) result = 632;
+  errno = 0;
+  if (result == 0 && (flock(-1, LOCK_EX | LOCK_NB) != -1 || errno != EBADF)) result = 633;
   errno = 0;
   if (result == 0 && (access(path, 8) != -1 || errno != EINVAL)) result = 271;
   if (result == 0 && faccessat(AT_FDCWD, path, R_OK, AT_EACCESS) != 0) result = 145;
@@ -1630,6 +1638,16 @@ int main(int argc, char **argv) {
   if (wait4(-1, &wait_status, 0x10000000, NULL) != -1 || errno != EINVAL) return 383;
   errno = 0;
   if (wait(NULL) != -1 || errno != ECHILD) return 384;
+  errno = 0;
+  if (wait3(NULL, WNOHANG, NULL) != -1 || errno != ECHILD) return 634;
+  pid_t wait3_child = fork();
+  if (wait3_child < 0) return 635;
+  if (wait3_child == 0) _exit(7);
+  struct rusage wait3_usage;
+  memset(&wait3_usage, 0xA5, sizeof wait3_usage);
+  if (wait3(&wait_status, 0, &wait3_usage) != wait3_child ||
+      !WIFEXITED(wait_status) || WEXITSTATUS(wait_status) != 7 ||
+      wait3_usage.ru_utime.tv_sec < 0) return 636;
   char *missing_argv[] = {(char *)"nelibc-missing-executable", NULL};
   char *empty_environment[] = {NULL};
   errno = 0;

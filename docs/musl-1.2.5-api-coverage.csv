@@ -241,7 +241,7 @@ dup,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 dup2,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 dup3,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 duplocale,locale.h,locale.h,,host-delegated
-eaccess,unistd.h,,,not-declared
+eaccess,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl,implemented
 ecvt,stdlib.h,,,not-declared
 encrypt,unistd.h,,,not-declared
 endgrent,grp.h,,,not-declared
@@ -276,7 +276,7 @@ ether_line,netinet/ether.h,,,not-declared
 ether_ntoa,netinet/ether.h,,,not-declared
 ether_ntoa_r,netinet/ether.h,,,not-declared
 ether_ntohost,netinet/ether.h,,,not-declared
-euidaccess,unistd.h,,,not-declared
+euidaccess,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl,implemented
 eventfd,sys/eventfd.h,sys/eventfd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 eventfd_read,sys/eventfd.h,sys/eventfd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 eventfd_write,sys/eventfd.h,sys/eventfd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -362,7 +362,7 @@ fileno_unlocked,stdio.h,,,not-declared
 finite,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 finitef,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 flistxattr,sys/xattr.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-flock,sys/file.h,,,not-declared
+flock,sys/file.h,sys/file.h,zig_glibc;gcc_glibc;zig_musl,implemented
 flockfile,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;tcc_glibc,implemented
 floor,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 floorf,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -652,7 +652,7 @@ jn,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 jnf,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 jrand48,stdlib.h,,,not-declared
 kill,signal.h,nelibc_syscall.h;signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-killpg,signal.h,signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
+killpg,signal.h,signal.h,zig_glibc;gcc_glibc;zig_musl,implemented
 klogctl,sys/klog.h,,,not-declared
 l64a,stdlib.h,,,not-declared
 labs,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -1134,7 +1134,7 @@ setmntent,mntent.h,,,not-declared
 setnetent,netdb.h,,,not-declared
 setns,sched.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 setpgid,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-setpgrp,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
+setpgrp,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl,implemented
 setpriority,sys/resource.h,sys/resource.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 setprotoent,netdb.h,,,not-declared
 setpwent,pwd.h,,,not-declared
@@ -1165,20 +1165,20 @@ shutdown,sys/socket.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,im
 sigaction,signal.h,nelibc_syscall.h;signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 sigaddset,signal.h,nelibc_syscall.h;signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 sigaltstack,signal.h,,,not-declared
-sigandset,signal.h,signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
+sigandset,signal.h,signal.h,zig_glibc;gcc_glibc;zig_musl,implemented
 sigdelset,signal.h,nelibc_syscall.h;signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 sigemptyset,signal.h,nelibc_syscall.h;signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 sigfillset,signal.h,nelibc_syscall.h;signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 sighold,signal.h,,,not-declared
 sigignore,signal.h,,,not-declared
 siginterrupt,signal.h,,,not-declared
-sigisemptyset,signal.h,signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
+sigisemptyset,signal.h,signal.h,zig_glibc;gcc_glibc;zig_musl,implemented
 sigismember,signal.h,nelibc_syscall.h;signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 siglongjmp,setjmp.h,,,not-declared
 signalfd,sys/signalfd.h,sys/signalfd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 significand,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 significandf,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-sigorset,signal.h,signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
+sigorset,signal.h,signal.h,zig_glibc;gcc_glibc;zig_musl,implemented
 sigpause,signal.h,,,not-declared
 sigpending,signal.h,nelibc_syscall.h;signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 sigprocmask,signal.h,nelibc_syscall.h;signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -1397,7 +1397,7 @@ vwarnx,err.h,,,not-declared
 vwprintf,wchar.h,wchar.h,,host-delegated
 vwscanf,wchar.h,wchar.h,,host-delegated
 wait,sys/wait.h,sys/wait.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-wait3,sys/wait.h,,,not-declared
+wait3,sys/wait.h,sys/wait.h,zig_glibc;gcc_glibc;zig_musl,implemented
 wait4,sys/wait.h,sys/wait.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 waitid,sys/wait.h,sys/wait.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 waitpid,sys/wait.h,sys/wait.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented

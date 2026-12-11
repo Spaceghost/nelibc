@@ -843,7 +843,7 @@ all four compiler/libc profiles,
 `nanosleep`, POSIX `clock_nanosleep`, `clock_gettime`, `clock_getres`, C11
 `timespec_get`, C23 `timespec_getres`, Linux `getrandom`, and POSIX `getentropy`,
 `sleep`, `alarm`, and `pause`,
-process wait calls `wait`, `waitpid`, and `wait4`,
+process wait calls `wait`, `waitpid`, `wait3`, and `wait4`,
 process creation calls `fork`, `execve`, Linux `execveat`, and `_exit`,
 socket creation and communication calls `socket`, `socketpair`, `bind`, `connect`, `listen`, `accept`, `accept4`, `send`, `recv`, `sendto`, `recvfrom`, `sendmsg`, `recvmsg`, `shutdown`, `getsockname`, `getpeername`, `setsockopt`, and `getsockopt`,
 `clock`, `difftime`, UTC `gmtime` and `gmtime_r`, TZif transition-table
@@ -861,7 +861,7 @@ Linux scheduling calls `sched_yield`, `sched_getaffinity`, and `sched_setaffinit
 `getrusage`, and `times`,
 `umask`,
 `uname`,
-`lseek`, `ftruncate`, `truncate`, `fsync`, `fdatasync`, `sync`, `syncfs`, `openat`, `creat`, `unlinkat`, `mkdirat`, `renameat`, Linux `renameat2` (zero flags through `renameat`, as glibc), `linkat`, `chmod`, `fchmod`, `fchmodat`, `access`, `faccessat`, Linux `faccessat2`, `fstatat`, `fstat`, `stat`, `lstat`, `symlinkat`,
+`lseek`, `ftruncate`, `truncate`, `fsync`, `fdatasync`, `flock`, `sync`, `syncfs`, `openat`, `creat`, `unlinkat`, `mkdirat`, `renameat`, Linux `renameat2` (zero flags through `renameat`, as glibc), `linkat`, `chmod`, `fchmod`, `fchmodat`, `access`, `eaccess`, `euidaccess`, `faccessat`, Linux `faccessat2`, `fstatat`, `fstat`, `stat`, `lstat`, `symlinkat`,
 Linux `fallocate` and POSIX `posix_fallocate`,
 POSIX `posix_fadvise` and Linux `readahead`,
 Linux `sendfile`,

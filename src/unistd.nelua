@@ -55,6 +55,7 @@ local SYS_WAIT4: culong <comptime> = 56
 local SYS_KILL: culong <comptime> = 57
 local SYS_UNAME: culong <comptime> = 58
 local SYS_FCNTL: culong <comptime> = 59
+local SYS_FLOCK: culong <comptime> = 60
 local SYS_FSYNC: culong <comptime> = 61
 local SYS_FDATASYNC: culong <comptime> = 62
 local SYS_TRUNCATE: culong <comptime> = 63
@@ -948,6 +949,10 @@ local function wait4(pid: cint, status: pointer, options: cint, usage: pointer):
     0_culong
   )
   return (@cint)(syscall_result(raw_result))
+end
+
+local function wait3(status: pointer, options: cint, usage: pointer): cint <cexport, codename 'wait3'>
+  return wait4(-1_cint, status, options, usage)
 end
 
 local function waitid(idtype: cint, id: cuint, info: pointer, options: cint): cint <cexport, codename 'waitid'>
@@ -4633,6 +4638,14 @@ local function fdatasync(fd: cint): cint <cexport, codename 'fdatasync'>
   return (@cint)(syscall_result(raw_result))
 end
 
+-- BSD advisory lock, backed by Linux flock(2).
+local function flock(fd: cint, operation: cint): cint <cexport, codename 'flock'>
+  local raw_result = nelibc_cancellable_sys3(
+    SYS_FLOCK, (@culong)(fd), (@culong)(operation), 0_culong
+  )
+  return (@cint)(syscall_result(raw_result))
+end
+
 -- POSIX sync schedules and waits for pending filesystem writes on Linux.
 local function sync(): void <cexport, codename 'sync'>
   nelibc_sys3(SYS_SYNC, 0_culong, 0_culong, 0_culong)
@@ -5107,6 +5120,15 @@ end
 -- POSIX access uses the real IDs and follows the final symlink.
 local function access(pathname: *const void, mode: cint): cint <cexport, codename 'access'>
   return faccessat(-100_cint, pathname, mode, 0_cint)
+end
+
+-- GNU eaccess/euidaccess check with the effective rather than real IDs.
+local function eaccess(pathname: *const void, mode: cint): cint <cexport, codename 'eaccess'>
+  return faccessat(-100_cint, pathname, mode, 0x200_cint)
+end
+
+local function euidaccess(pathname: *const void, mode: cint): cint <cexport, codename 'euidaccess'>
+  return eaccess(pathname, mode)
 end
 
 -- Linux x86_64 struct stat has the same layout as glibc and musl on this ABI.
