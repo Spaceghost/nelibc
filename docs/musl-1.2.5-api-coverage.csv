@@ -561,9 +561,9 @@ hypotl,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 iconv,iconv.h,,,not-declared
 iconv_close,iconv.h,,,not-declared
 iconv_open,iconv.h,,,not-declared
-if_freenameindex,net/if.h,,,not-declared
+if_freenameindex,net/if.h,net/if.h,zig_glibc;gcc_glibc;zig_musl,implemented
 if_indextoname,net/if.h,net/if.h,zig_glibc;gcc_glibc;zig_musl,implemented
-if_nameindex,net/if.h,,,not-declared
+if_nameindex,net/if.h,net/if.h,zig_glibc;gcc_glibc;zig_musl,implemented
 if_nametoindex,net/if.h,net/if.h,zig_glibc;gcc_glibc;zig_musl,implemented
 ilogb,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 ilogbf,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented

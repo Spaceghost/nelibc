@@ -64,15 +64,15 @@ python3 tools/musl_api_audit.py \
   --output docs/musl-1.2.5-api-coverage.csv
 ```
 
-The current snapshot contains 1,471 APIs: 903 marked implemented by Nelibc,
-225 intentionally delegated to the host in hybrid profiles, and 343 not
+The current snapshot contains 1,471 APIs: 905 marked implemented by Nelibc,
+225 intentionally delegated to the host in hybrid profiles, and 341 not
 declared by Nelibc. Every declared API in this pinned
 baseline is either exported by at least one hybrid archive or intentionally
 delegated to its host. The separate seven-profile inventory tracks per-profile
 gaps. The audit removes preprocessor
 directives and C++ linkage wrappers before parsing prototypes, while retaining
 inline-function closing braces. No baseline API is currently marked as an
-intentional omission; the 343 undeclared entries remain visible as unimplemented
+intentional omission; the 341 undeclared entries remain visible as unimplemented
 scope candidates until an explicit policy records why an API is excluded.
 The nine symbols added in the December signal, access, lock, and wait releases
 have only the three verified hybrid profiles listed; packaged TinyCC could not
@@ -173,8 +173,15 @@ three verified hybrid profiles; TinyCC/glibc remains unverified.
 implementation in hybrid archives too. The differential probe checks loopback,
 missing and invalid interfaces, and `errno` against glibc and musl. The
 shootout in `docs/netif-name-shootout-20261211.md` records the current
-roughly 10% hybrid slowdown for these syscall-bound calls. The list APIs
-`if_nameindex` and `if_freenameindex` remain undeclared.
+roughly 10% hybrid slowdown for these syscall-bound calls.
+
+`if_nameindex` and `if_freenameindex` now enumerate interfaces through the
+netlink link dump and use one allocation for the returned table and names.
+The six-profile probe compares the sorted index/name pairs with glibc and musl,
+checks roundtrips and the terminating entry, and forces a multi-chunk arena.
+The per-function timings and raw samples are in
+`docs/if-nameindex-shootout-20261211.md` and its CSV. The three hybrid archive
+exports are verified; packaged TinyCC remains unverified.
 
 `getifaddrs` and `freeifaddrs` now use the standalone netlink snapshot
 implementation in hybrid archives. Interface entries share an arena so common

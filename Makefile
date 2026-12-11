@@ -165,13 +165,13 @@ $(OUT)/netif-tcc.o: src/netif.c include/net/if.h | $(OUT)
 	$(TCC) -O2 -Iinclude -fno-builtin -c $< -o $@
 
 # The netlink snapshot implementation serves standalone and hybrid profiles.
-$(OUT)/ifaddrs-zig.o: src/ifaddrs.c include/ifaddrs.h | $(OUT)
+$(OUT)/ifaddrs-zig.o: src/ifaddrs.c include/ifaddrs.h include/net/if.h | $(OUT)
 	$(ZIG) cc $(ZIGFLAGS) -O2 -pthread -Iinclude -fno-builtin -c $< -o $@
-$(OUT)/ifaddrs-gcc.o: src/ifaddrs.c include/ifaddrs.h | $(OUT)
+$(OUT)/ifaddrs-gcc.o: src/ifaddrs.c include/ifaddrs.h include/net/if.h | $(OUT)
 	gcc -O2 -pthread -Iinclude -fno-builtin -c $< -o $@
-$(OUT)/ifaddrs-zig-musl.o: src/ifaddrs.c include/ifaddrs.h | $(OUT)
+$(OUT)/ifaddrs-zig-musl.o: src/ifaddrs.c include/ifaddrs.h include/net/if.h | $(OUT)
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -O2 -pthread -Iinclude -fno-builtin -c $< -o $@
-$(OUT)/ifaddrs-tcc.o: src/ifaddrs.c include/ifaddrs.h | $(OUT)
+$(OUT)/ifaddrs-tcc.o: src/ifaddrs.c include/ifaddrs.h include/net/if.h | $(OUT)
 	$(TCC) -O2 -pthread -Iinclude -fno-builtin -c $< -o $@
 
 # Allocation-free search.h helpers for hybrid archives.
@@ -3043,7 +3043,7 @@ page-advice-shootout-matrix: page-advice-shootout-gcc page-advice-shootout-zig-m
 
 .PHONY: page-advice-shootout-gcc page-advice-shootout-zig-musl page-advice-shootout-standalone-gcc page-advice-shootout-standalone-zig page-advice-shootout-matrix
 
-shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix priority-limit-shootout-matrix process-lock-shootout-matrix io-barrier-shootout-matrix path-stat-shootout-matrix termios-helper-shootout-matrix tty-window-shootout-matrix termios-attr-shootout inotify-epoll-shootout statfs-sysinfo-shootout cpu-info-shootout process-vm-shootout search-linear-shootout nameser-integer-shootout ether-text-shootout netif-name-shootout ifaddrs-shootout
+shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix priority-limit-shootout-matrix process-lock-shootout-matrix io-barrier-shootout-matrix path-stat-shootout-matrix termios-helper-shootout-matrix tty-window-shootout-matrix termios-attr-shootout inotify-epoll-shootout statfs-sysinfo-shootout cpu-info-shootout process-vm-shootout search-linear-shootout nameser-integer-shootout ether-text-shootout netif-name-shootout ifaddrs-shootout if-nameindex-shootout
 	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/mem-shootout-zig.csv $(OUT)/mem-shootout-gcc.csv $(OUT)/mem-shootout-zig-musl.csv $(OUT)/mem-shootout-tcc.csv > $(OUT)/mem-shootout-matrix.csv
 	@cat $(OUT)/mem-shootout-matrix.csv
 
@@ -3181,7 +3181,7 @@ smoke-syscall-tls-gcc: syscall-tls-gcc
 	NELIBC_GETENV_PROBE=visible $(OUT)/syscall-smoke-tls-gcc
 	$(OUT)/errno-tls-smoke-gcc
 
-smoke-matrix: unistd-header-smoke smoke-netdb-standalone-gcc smoke-netdb-standalone-zig assert-header-smoke-zig smoke-zig smoke-gcc smoke-zig-musl smoke-tcc float-diff-matrix int-diff-matrix collation-diff-matrix smoke-syscall-zig smoke-syscall-gcc smoke-syscall-zig-musl smoke-syscall-tcc smoke-syscall-tls-gcc smoke-freestanding-zig smoke-freestanding-gcc smoke-standalone-zig smoke-standalone-gcc smoke-standalone-tcc spawn-smoke-standalone-matrix exit-smoke-standalone-matrix abort-smoke-matrix lib-smoke-matrix smoke-lib-standalone-matrix lib-consumer-matrix lib-stdio-smoke-matrix atexit-hybrid-smoke-matrix stdio-format-diff-matrix unistd-cancel-matrix unistd-cancel-standalone-matrix lib-consumer-standalone-matrix math-core-diff-matrix math-core-standalone-matrix complex-math-smoke-matrix termios-attr-diff inotify-epoll-diff statfs-sysinfo-diff cpu-info-diff process-vm-diff search-linear-diff nameser-integer-diff ether-text-diff netif-name-diff ifaddrs-diff
+smoke-matrix: unistd-header-smoke smoke-netdb-standalone-gcc smoke-netdb-standalone-zig assert-header-smoke-zig smoke-zig smoke-gcc smoke-zig-musl smoke-tcc float-diff-matrix int-diff-matrix collation-diff-matrix smoke-syscall-zig smoke-syscall-gcc smoke-syscall-zig-musl smoke-syscall-tcc smoke-syscall-tls-gcc smoke-freestanding-zig smoke-freestanding-gcc smoke-standalone-zig smoke-standalone-gcc smoke-standalone-tcc spawn-smoke-standalone-matrix exit-smoke-standalone-matrix abort-smoke-matrix lib-smoke-matrix smoke-lib-standalone-matrix lib-consumer-matrix lib-stdio-smoke-matrix atexit-hybrid-smoke-matrix stdio-format-diff-matrix unistd-cancel-matrix unistd-cancel-standalone-matrix lib-consumer-standalone-matrix math-core-diff-matrix math-core-standalone-matrix complex-math-smoke-matrix termios-attr-diff inotify-epoll-diff statfs-sysinfo-diff cpu-info-diff process-vm-diff search-linear-diff nameser-integer-diff ether-text-diff netif-name-diff ifaddrs-diff if-nameindex-diff
 
 errno-tls-zig-musl: $(OUT)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin -ftls-model=initial-exec' -o $(OUT)/errno-tls-zig-musl.o src/errno/standalone.nelua
@@ -4007,3 +4007,31 @@ ifaddrs-shootout: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a tools/ifadd
 	printf 'implementation,case,sample,ns_per_op\n' > $(OUT)/ifaddrs-shootout.csv
 	for sample in 1 2 3 4 5; do for profile in host-gcc nelibc-gcc host-musl nelibc-musl; do taskset -c $(IFADDRS_BENCH_CPU) $(OUT)/ifaddrs-bench-$$profile $$profile $$sample >> $(OUT)/ifaddrs-shootout.csv || exit; done; done
 	python3 tools/ifaddrs_summary.py $(OUT)/ifaddrs-shootout.csv > $(OUT)/ifaddrs-shootout.md
+
+.PHONY: if-nameindex-diff if-nameindex-shootout
+IF_NAMEINDEX_BENCH_CPU ?= 0
+if-nameindex-diff: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT)/libnelibc-standalone-gcc.a $(OUT)/libnelibc-standalone-zig.a tools/if_nameindex_probe.c include/net/if.h
+	gcc -O2 -fno-builtin tools/if_nameindex_probe.c -o $(OUT)/if-nameindex-host-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin tools/if_nameindex_probe.c -o $(OUT)/if-nameindex-host-musl
+	gcc -O2 -pthread -fno-builtin -Iinclude tools/if_nameindex_probe.c $(OUT)/libnelibc-gcc.a -o $(OUT)/if-nameindex-nelibc-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -pthread -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) tools/if_nameindex_probe.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/if-nameindex-nelibc-musl
+	gcc -O2 -pthread -fno-builtin -Iinclude -DNELIBC_IFADDRS_CHUNK_BYTES=128 tools/if_nameindex_probe.c src/ifaddrs.c -o $(OUT)/if-nameindex-small-chunks-gcc
+	gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/if_nameindex_probe.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -o $(OUT)/if-nameindex-standalone-gcc
+	$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/if_nameindex_probe.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -o $(OUT)/if-nameindex-standalone-zig
+	for profile in host-gcc host-musl nelibc-gcc nelibc-musl standalone-gcc standalone-zig small-chunks-gcc; do $(OUT)/if-nameindex-$$profile > $(OUT)/if-nameindex-$$profile.raw || exit; LC_ALL=C sort $(OUT)/if-nameindex-$$profile.raw > $(OUT)/if-nameindex-$$profile.csv || exit; done
+	diff -u $(OUT)/if-nameindex-host-gcc.csv $(OUT)/if-nameindex-nelibc-gcc.csv
+	diff -u $(OUT)/if-nameindex-host-musl.csv $(OUT)/if-nameindex-nelibc-musl.csv
+	diff -u $(OUT)/if-nameindex-host-musl.csv $(OUT)/if-nameindex-standalone-gcc.csv
+	diff -u $(OUT)/if-nameindex-host-musl.csv $(OUT)/if-nameindex-standalone-zig.csv
+	diff -u $(OUT)/if-nameindex-host-gcc.csv $(OUT)/if-nameindex-small-chunks-gcc.csv
+
+if-nameindex-shootout: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT)/libnelibc-standalone-gcc.a $(OUT)/libnelibc-standalone-zig.a tools/if_nameindex_bench.c tools/if_nameindex_summary.py
+	gcc -O2 -fno-builtin tools/if_nameindex_bench.c -o $(OUT)/if-nameindex-bench-host-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin tools/if_nameindex_bench.c -o $(OUT)/if-nameindex-bench-host-musl
+	gcc -O2 -pthread -fno-builtin -Iinclude tools/if_nameindex_bench.c $(OUT)/libnelibc-gcc.a -o $(OUT)/if-nameindex-bench-nelibc-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -pthread -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) tools/if_nameindex_bench.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/if-nameindex-bench-nelibc-musl
+	gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/if_nameindex_bench.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -o $(OUT)/if-nameindex-bench-standalone-gcc
+	$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/if_nameindex_bench.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -o $(OUT)/if-nameindex-bench-standalone-zig
+	printf 'implementation,case,sample,ns_per_op\n' > $(OUT)/if-nameindex-shootout.csv
+	for sample in 1 2 3 4 5; do for profile in host-gcc nelibc-gcc host-musl nelibc-musl standalone-gcc standalone-zig; do taskset -c $(IF_NAMEINDEX_BENCH_CPU) $(OUT)/if-nameindex-bench-$$profile $$profile $$sample >> $(OUT)/if-nameindex-shootout.csv || exit; done; done
+	python3 tools/if_nameindex_summary.py $(OUT)/if-nameindex-shootout.csv > $(OUT)/if-nameindex-shootout.md

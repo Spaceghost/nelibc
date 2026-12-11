@@ -318,7 +318,7 @@ static int load_dump(int fd, unsigned short type, unsigned int sequence,
   }
 }
 
-static int load_interfaces(struct interface_list *list)
+static int load_interfaces(struct interface_list *list, int include_addresses)
 {
   int fd = socket(AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE);
   if (fd < 0) return -1;
@@ -327,7 +327,8 @@ static int load_interfaces(struct interface_list *list)
   int status = -1;
   if (buffer) {
     status = load_dump(fd, RTM_GETLINK, 1, &buffer, &capacity, list);
-    if (!status) status = load_dump(fd, RTM_GETADDR, 2, &buffer, &capacity, list);
+    if (!status && include_addresses)
+      status = load_dump(fd, RTM_GETADDR, 2, &buffer, &capacity, list);
   }
   int error = errno;
   free(buffer);
@@ -345,7 +346,7 @@ int getifaddrs(struct ifaddrs **addresses)
   int error = 0;
   for (unsigned attempt = 0; attempt < 3; ++attempt) {
     struct interface_list list = {.first = NULL, .next = &list.first, .chunks = NULL};
-    status = load_interfaces(&list);
+    status = load_interfaces(&list, 1);
     if (!status) {
       if (list.first)
         ((struct interface_entry *)list.first)->owner = list.chunks;
@@ -361,4 +362,66 @@ int getifaddrs(struct ifaddrs **addresses)
   pthread_setcancelstate(previous, NULL);
   if (status) errno = error;
   return status;
+}
+
+void if_freenameindex(struct if_nameindex *list)
+{
+  free(list);
+}
+
+struct if_nameindex *if_nameindex(void)
+{
+  int previous;
+  pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &previous);
+  int error = 0;
+  for (unsigned attempt = 0; attempt < 3; ++attempt) {
+    struct interface_list list = {.first = NULL, .next = &list.first, .chunks = NULL};
+    if (load_interfaces(&list, 0)) {
+      error = errno;
+      free_chunks(list.chunks);
+      if (error == EAGAIN) continue;
+      break;
+    }
+
+    error = 0;
+    size_t count = 0, names_size = 0;
+    for (const struct ifaddrs *item = list.first; item; item = item->ifa_next) {
+      const struct interface_entry *entry = (const struct interface_entry *)item;
+      size_t length = strlen(entry->name) + 1;
+      if (count >= (SIZE_MAX / sizeof(struct if_nameindex)) - 1 ||
+          names_size > SIZE_MAX - length) {
+        error = ENOMEM;
+        break;
+      }
+      ++count;
+      names_size += length;
+    }
+    size_t table_size = (count + 1) * sizeof(struct if_nameindex);
+    if (!error && table_size > SIZE_MAX - names_size) error = ENOMEM;
+    struct if_nameindex *result = error ? NULL : malloc(table_size + names_size);
+    if (!result && !error) error = errno;
+    if (result) {
+      char *name = (char *)(result + count + 1);
+      size_t index = 0;
+      for (const struct ifaddrs *item = list.first; item; item = item->ifa_next) {
+        const struct interface_entry *entry = (const struct interface_entry *)item;
+        size_t length = strlen(entry->name) + 1;
+        result[index].if_index = entry->index;
+        result[index].if_name = name;
+        memcpy(name, entry->name, length);
+        name += length;
+        ++index;
+      }
+      result[count].if_index = 0;
+      result[count].if_name = NULL;
+    }
+    free_chunks(list.chunks);
+    pthread_setcancelstate(previous, NULL);
+    if (result) return result;
+    errno = error;
+    return NULL;
+  }
+  pthread_setcancelstate(previous, NULL);
+  errno = error;
+  return NULL;
 }

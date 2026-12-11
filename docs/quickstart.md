@@ -186,7 +186,8 @@ files. They cover numeric and file-based results, DNS search and aliases,
 TCP fallback, malformed and mismatched replies, and concurrent queries.
 
 All Linux profiles support interface name and index lookup with
-`if_nametoindex` and `if_indextoname`, and take interface address snapshots
+`if_nametoindex` and `if_indextoname`, enumerate interfaces with
+`if_nameindex` and `if_freenameindex`, and take interface address snapshots
 with `getifaddrs` and `freeifaddrs`. IPv6 literals can use an interface name
 as the scope, such as `fe80::1%eth0`. The same smoke checks loopback interface
 names, flags, addresses, and netmasks for standalone builds. Hybrid builds
