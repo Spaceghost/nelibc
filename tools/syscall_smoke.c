@@ -18,6 +18,8 @@
 #include <spawn.h>
 #include <sys/wait.h>
 #include <sys/file.h>
+#include <sys/fsuid.h>
+#include <sys/personality.h>
 #include <sys/utsname.h>
 #include <sys/un.h>
 #include <stdint.h>
@@ -528,6 +530,34 @@ static int positioned_io_smoke(void) {
                       flock(fd, LOCK_UN) != 0)) result = 632;
   errno = 0;
   if (result == 0 && (flock(-1, LOCK_EX | LOCK_NB) != -1 || errno != EBADF)) result = 633;
+  if (result == 0 && (lockf(fd, F_TEST, 0) != 0 ||
+                      lockf(fd, F_TLOCK, 0) != 0 ||
+                      lockf(fd, F_TEST, 0) != 0 ||
+                      lockf(fd, F_ULOCK, 0) != 0 ||
+                      lockf(fd, F_LOCK, 0) != 0 ||
+                      lockf(fd, F_ULOCK, 0) != 0)) result = 656;
+  errno = 0;
+  if (result == 0 && (lockf(fd, -1, 0) != -1 || errno != EINVAL)) result = 656;
+  errno = 0;
+  if (result == 0 && (lockf(-1, F_TEST, 0) != -1 || errno != EBADF)) result = 656;
+  if (result == 0 && lockf(fd, F_TLOCK, 0) != 0) result = 659;
+  if (result == 0) {
+    pid_t lock_child = fork();
+    if (lock_child < 0) result = 659;
+    else if (lock_child == 0) {
+      errno = 0;
+      int test_blocked = lockf(fd, F_TEST, 0) == -1 && errno == EACCES;
+      errno = 0;
+      int lock_blocked = lockf(fd, F_TLOCK, 0) == -1 &&
+                         (errno == EACCES || errno == EAGAIN);
+      _exit(test_blocked && lock_blocked ? 0 : 1);
+    } else {
+      int lock_status = 0;
+      if (waitpid(lock_child, &lock_status, 0) != lock_child ||
+          !WIFEXITED(lock_status) || WEXITSTATUS(lock_status) != 0) result = 659;
+    }
+  }
+  if (result == 0 && lockf(fd, F_ULOCK, 0) != 0) result = 659;
   errno = 0;
   if (result == 0 && (access(path, 8) != -1 || errno != EINVAL)) result = 271;
   if (result == 0 && faccessat(AT_FDCWD, path, R_OK, AT_EACCESS) != 0) result = 145;
@@ -1593,6 +1623,14 @@ int main(int argc, char **argv) {
   if (geteuid() != (uid_t)nelibc_raw_syscall3(107, 0, 0, 0)) return 104;
   if (getgid() != (gid_t)nelibc_raw_syscall3(104, 0, 0, 0)) return 105;
   if (getegid() != (gid_t)nelibc_raw_syscall3(108, 0, 0, 0)) return 106;
+  int filesystem_uid = setfsuid((uid_t)-1);
+  int filesystem_gid = setfsgid((gid_t)-1);
+  if (filesystem_uid < 0 || filesystem_gid < 0 ||
+      setfsuid((uid_t)filesystem_uid) != filesystem_uid ||
+      setfsgid((gid_t)filesystem_gid) != filesystem_gid) return 657;
+  int current_personality = personality(~0UL);
+  if (current_personality < 0 || personality((unsigned long)current_personality) !=
+      current_personality) return 658;
   uid_t real_uid, effective_uid, saved_uid;
   gid_t real_gid, effective_gid, saved_gid;
   if (getresuid(&real_uid, &effective_uid, &saved_uid) != 0 ||

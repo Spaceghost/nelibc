@@ -1,8 +1,10 @@
 #include <fcntl.h>
+#include <errno.h>
 #include <stddef.h>
 #include <stdarg.h>
 #include <stdint.h>
 #include <sys/mman.h>
+#include <unistd.h>
 
 extern int nelibc_raw_fcntl(int fd, int command, unsigned long argument);
 extern int nelibc_fcntl_argument_kind(int command);
@@ -36,6 +38,31 @@ int fcntl(int fd, int command, ...) {
     return result;
   }
   return nelibc_raw_fcntl(fd, command, argument);
+}
+
+int lockf(int fd, int operation, off_t length) {
+  struct flock lock = {0};
+  lock.l_type = F_WRLCK;
+  lock.l_whence = 1; /* SEEK_CUR */
+  lock.l_len = length;
+  switch (operation) {
+  case F_TEST:
+    lock.l_type = F_RDLCK;
+    if (fcntl(fd, F_GETLK, &lock) < 0) return -1;
+    if (lock.l_type == F_UNLCK || lock.l_pid == getpid()) return 0;
+    errno = EACCES;
+    return -1;
+  case F_ULOCK:
+    lock.l_type = F_UNLCK;
+    return fcntl(fd, F_SETLK, &lock);
+  case F_TLOCK:
+    return fcntl(fd, F_SETLK, &lock);
+  case F_LOCK:
+    return fcntl(fd, F_SETLKW, &lock);
+  default:
+    errno = EINVAL;
+    return -1;
+  }
 }
 
 extern void *nelibc_raw_mremap(void *old_address, size_t old_size,

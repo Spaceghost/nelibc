@@ -270,7 +270,10 @@ enum nelibc_sys_op {
   NELIBC_SYS_MLOCKALL = 251,
   NELIBC_SYS_MUNLOCKALL = 252,
   NELIBC_SYS_MLOCK2 = 253,
-  NELIBC_SYS_COUNT = 254
+  NELIBC_SYS_SETFSUID = 254,
+  NELIBC_SYS_SETFSGID = 255,
+  NELIBC_SYS_PERSONALITY = 256,
+  NELIBC_SYS_COUNT = 257
 };
 
 /* Perform an operation. Results follow the Linux convention the modules

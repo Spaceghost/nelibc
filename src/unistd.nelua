@@ -224,6 +224,9 @@ local SYS_MUNLOCK: culong <comptime> = 250
 local SYS_MLOCKALL: culong <comptime> = 251
 local SYS_MUNLOCKALL: culong <comptime> = 252
 local SYS_MLOCK2: culong <comptime> = 253
+local SYS_SETFSUID: culong <comptime> = 254
+local SYS_SETFSGID: culong <comptime> = 255
+local SYS_PERSONALITY: culong <comptime> = 256
 -- (end nelibc_sys operations)
 
 -- POSIX adaptation of the raw Linux x86_64 syscall. errno comes from the host
@@ -6168,6 +6171,26 @@ end
 
 local function getegid(): cuint <cexport, codename 'getegid'>
   return (@cuint)(nelibc_sys3(SYS_GETEGID, 0_culong, 0_culong, 0_culong))
+end
+
+-- Linux returns the old filesystem identity even when the requested change
+-- is not permitted. Passing -1 queries the current identity without changing it.
+local function setfsuid(uid: cuint): cint <cexport, codename 'setfsuid'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_SETFSUID, (@culong)(uid), 0_culong, 0_culong
+  )))
+end
+
+local function setfsgid(gid: cuint): cint <cexport, codename 'setfsgid'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_SETFSGID, (@culong)(gid), 0_culong, 0_culong
+  )))
+end
+
+local function personality(persona: culong): cint <cexport, codename 'personality'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_PERSONALITY, persona, 0_culong, 0_culong
+  )))
 end
 
 -- Linux getresuid writes the real, effective, and saved user IDs.

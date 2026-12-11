@@ -1,0 +1,31 @@
+compiler,libc,implementation,function,observed,iterations,median_ns_per_call
+GCC,glibc,host-libc,setfsuid_query,1000,20000,108.20
+GCC,glibc,host-libc,setfsgid_query,1000,20000,109.50
+GCC,glibc,host-libc,personality_query,0,20000,100.30
+GCC,glibc,host-libc,lockf_test,0,20000,208.66
+GCC,glibc,host-libc,lockf_tlock_unlock,0,20000,556.18
+GCC,glibc,nelibc,setfsuid_query,1000,20000,116.87
+GCC,glibc,nelibc,setfsgid_query,1000,20000,115.93
+GCC,glibc,nelibc,personality_query,0,20000,108.04
+GCC,glibc,nelibc,lockf_test,0,20000,221.78
+GCC,glibc,nelibc,lockf_tlock_unlock,0,20000,579.80
+Zig cc,musl,host-libc,setfsuid_query,1000,20000,110.14
+Zig cc,musl,host-libc,setfsgid_query,1000,20000,111.41
+Zig cc,musl,host-libc,personality_query,0,20000,102.05
+Zig cc,musl,host-libc,lockf_test,0,20000,205.23
+Zig cc,musl,host-libc,lockf_tlock_unlock,0,20000,626.40
+Zig cc,musl,nelibc,setfsuid_query,1000,20000,117.92
+Zig cc,musl,nelibc,setfsgid_query,1000,20000,117.30
+Zig cc,musl,nelibc,personality_query,0,20000,107.48
+Zig cc,musl,nelibc,lockf_test,0,20000,220.65
+Zig cc,musl,nelibc,lockf_tlock_unlock,0,20000,594.83
+GCC,standalone,nelibc,setfsuid_query,1000,20000,117.41
+GCC,standalone,nelibc,setfsgid_query,1000,20000,121.85
+GCC,standalone,nelibc,personality_query,0,20000,111.66
+GCC,standalone,nelibc,lockf_test,0,20000,222.05
+GCC,standalone,nelibc,lockf_tlock_unlock,0,20000,575.67
+Zig cc,standalone,nelibc,setfsuid_query,1000,20000,120.24
+Zig cc,standalone,nelibc,setfsgid_query,1000,20000,117.44
+Zig cc,standalone,nelibc,personality_query,0,20000,110.01
+Zig cc,standalone,nelibc,lockf_test,0,20000,228.07
+Zig cc,standalone,nelibc,lockf_tlock_unlock,0,20000,599.96

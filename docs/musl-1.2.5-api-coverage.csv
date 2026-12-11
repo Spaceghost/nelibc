@@ -689,7 +689,7 @@ llroundl,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 localeconv,locale.h,locale.h,zig_glibc;gcc_glibc;tcc_glibc,implemented
 localtime,time.h,time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 localtime_r,time.h,time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-lockf,fcntl.h;unistd.h,,,not-declared
+lockf,fcntl.h;unistd.h,fcntl.h;unistd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 log,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 log10,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 log10f,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -831,7 +831,7 @@ pathconf,unistd.h,unistd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 pause,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 pclose,stdio.h,,,not-declared
 perror,stdio.h,nelibc_stdio.h;nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-personality,sys/personality.h,,,not-declared
+personality,sys/personality.h,sys/personality.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 pipe,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 pipe2,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 poll,poll.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -1117,8 +1117,8 @@ setdomainname,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,i
 setegid,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 setenv,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 seteuid,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-setfsgid,sys/fsuid.h,,,not-declared
-setfsuid,sys/fsuid.h,,,not-declared
+setfsgid,sys/fsuid.h,sys/fsuid.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
+setfsuid,sys/fsuid.h,sys/fsuid.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 setgid,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 setgrent,grp.h,,,not-declared
 setgroups,grp.h;unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented

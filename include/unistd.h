@@ -502,6 +502,12 @@ extern int optopt;
 int getopt(int argc, char *const argv[], const char *option_string);
 int getpagesize(void);
 int nice(int increment);
+#ifndef F_ULOCK
+#define F_ULOCK 0
+#define F_LOCK 1
+#define F_TLOCK 2
+#define F_TEST 3
+#endif
 long sysconf(int name);
 size_t confstr(int name, char *buffer, size_t length);
 long pathconf(const char *path, int name);
@@ -509,5 +515,6 @@ long fpathconf(int fd, int name);
 
 /* Nelibc's Linux syscall implementations and extensions, in both modes. */
 #include "nelibc_syscall.h"
+int lockf(int fd, int operation, off_t length);
 
 #endif

@@ -31,6 +31,8 @@ ssize_t readahead(int fd, off_t offset, size_t count);
 #include "nelibc_syscall.h"
 #endif
 
+int lockf(int fd, int operation, off_t length);
+
 /* Large-file aliases have the same ABI as open/openat on Linux x86-64. */
 #if defined(_LARGEFILE64_SOURCE) || defined(_GNU_SOURCE)
 int open64(const char *pathname, int flags, ...);

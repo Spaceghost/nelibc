@@ -704,4 +704,13 @@ static const unsigned short linux_aarch64_numbers[NELIBC_SYS_COUNT] = {
 #ifdef __NR_mlock2
   [NELIBC_SYS_MLOCK2] = __NR_mlock2 + 1,
 #endif
+#ifdef __NR_setfsuid
+  [NELIBC_SYS_SETFSUID] = __NR_setfsuid + 1,
+#endif
+#ifdef __NR_setfsgid
+  [NELIBC_SYS_SETFSGID] = __NR_setfsgid + 1,
+#endif
+#ifdef __NR_personality
+  [NELIBC_SYS_PERSONALITY] = __NR_personality + 1,
+#endif
 };
