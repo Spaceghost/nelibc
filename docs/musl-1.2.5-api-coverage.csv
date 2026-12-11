@@ -33,7 +33,7 @@ _longjmp,setjmp.h,,,not-declared
 _pthread_cleanup_pop,pthread.h,,,not-declared
 _pthread_cleanup_push,pthread.h,,,not-declared
 _setjmp,setjmp.h,,,not-declared
-a64l,stdlib.h,,,not-declared
+a64l,stdlib.h,stdlib.h,zig_glibc;gcc_glibc;zig_musl,implemented
 abort,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 abs,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 accept,sys/socket.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -533,7 +533,7 @@ getutline,utmp.h,,,not-declared
 getutxent,utmpx.h,,,not-declared
 getutxid,utmpx.h,,,not-declared
 getutxline,utmpx.h,,,not-declared
-getw,stdio.h,,,not-declared
+getw,stdio.h,nelibc_stdio_standalone.h,,host-delegated
 getwc,wchar.h,wchar.h,,host-delegated
 getwc_unlocked,wchar.h,wchar.h,,host-delegated
 getwchar,wchar.h,wchar.h,,host-delegated
@@ -654,7 +654,7 @@ jrand48,stdlib.h,,,not-declared
 kill,signal.h,nelibc_syscall.h;signal.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 killpg,signal.h,signal.h,zig_glibc;gcc_glibc;zig_musl,implemented
 klogctl,sys/klog.h,,,not-declared
-l64a,stdlib.h,,,not-declared
+l64a,stdlib.h,stdlib.h,zig_glibc;gcc_glibc;zig_musl,implemented
 labs,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 lchmod,sys/stat.h,,,not-declared
 lchown,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -1003,7 +1003,7 @@ puts,stdio.h,nelibc_stdio.h;nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_mu
 putspent,shadow.h,,,not-declared
 pututline,utmp.h,,,not-declared
 pututxline,utmpx.h,,,not-declared
-putw,stdio.h,,,not-declared
+putw,stdio.h,nelibc_stdio_standalone.h,,host-delegated
 putwc,wchar.h,wchar.h,,host-delegated
 putwc_unlocked,wchar.h,wchar.h,,host-delegated
 putwchar,wchar.h,wchar.h,,host-delegated

@@ -1,0 +1,25 @@
+compiler,libc,implementation,function,observed,iterations,median_ns_per_call
+GCC,glibc,host-libc,a64l_one_digit,38,500000,3.30
+GCC,glibc,host-libc,a64l_six_digits,4294967295,500000,5.35
+GCC,glibc,host-libc,l64a_one_digit,47,500000,1.67
+GCC,glibc,host-libc,l64a_six_digits,122,500000,4.19
+GCC,glibc,nelibc,a64l_one_digit,38,500000,4.53
+GCC,glibc,nelibc,a64l_six_digits,-1,500000,10.37
+GCC,glibc,nelibc,l64a_one_digit,47,500000,1.51
+GCC,glibc,nelibc,l64a_six_digits,122,500000,3.88
+Zig cc,musl,host-libc,a64l_one_digit,38,500000,25.53
+Zig cc,musl,host-libc,a64l_six_digits,-1,500000,157.28
+Zig cc,musl,host-libc,l64a_one_digit,47,500000,1.47
+Zig cc,musl,host-libc,l64a_six_digits,122,500000,4.27
+Zig cc,musl,nelibc,a64l_one_digit,38,500000,3.18
+Zig cc,musl,nelibc,a64l_six_digits,-1,500000,9.46
+Zig cc,musl,nelibc,l64a_one_digit,47,500000,1.47
+Zig cc,musl,nelibc,l64a_six_digits,122,500000,4.17
+GCC,standalone,nelibc,a64l_one_digit,38,500000,4.04
+GCC,standalone,nelibc,a64l_six_digits,-1,500000,11.52
+GCC,standalone,nelibc,l64a_one_digit,47,500000,1.47
+GCC,standalone,nelibc,l64a_six_digits,122,500000,3.67
+Zig cc,standalone,nelibc,a64l_one_digit,38,500000,2.55
+Zig cc,standalone,nelibc,a64l_six_digits,-1,500000,8.36
+Zig cc,standalone,nelibc,l64a_one_digit,47,500000,1.79
+Zig cc,standalone,nelibc,l64a_six_digits,122,500000,3.88

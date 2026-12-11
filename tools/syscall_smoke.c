@@ -1223,6 +1223,15 @@ static int renameat2_smoke(void) {
 
 int main(int argc, char **argv) {
   if (!constructor_ran) return 501;
+  if (a64l("") != 0 || a64l("/") != 1 || a64l("0") != 2 ||
+      a64l("A") != 12 || a64l("a") != 38 || a64l("a?") != 38 ||
+      a64l(l64a(-1)) != -1 || a64l(l64a(0x12345678L)) != 0x12345678L ||
+      strcmp(l64a(0), "") != 0 || strcmp(l64a(1), "/") != 0) return 647;
+  FILE *word_stream = tmpfile();
+  if (word_stream == NULL || putw(0x12345678, word_stream) != 0 ||
+      fseek(word_stream, 0, SEEK_SET) != 0 ||
+      getw(word_stream) != 0x12345678 || getw(word_stream) != EOF ||
+      fclose(word_stream) != 0) return 648;
   {
     int order_pipe[2];
     if (pipe(order_pipe) != 0) return 502;

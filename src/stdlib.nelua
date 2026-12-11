@@ -72,6 +72,7 @@ local optind: cint <cimport>
 local opterr: cint <cimport>
 local optopt: cint <cimport>
 local random_state: cuint <threadlocal> = 1
+local l64a_buffer: [7]cchar = {}
 local getopt_cluster_argument: *[0]cchar = nilptr
 local getopt_cluster_offset: csize = 0
 local getopt_previous_argv: *[0]*[0]cchar = nilptr
@@ -2630,6 +2631,45 @@ local function rand_r(seed: *[0]cuint): cint <cexport, codename 'rand_r'>
   value = value ~ (value >> 31)
   seed[0] = (@cuint)(state & 0xFFFFFFFF_culonglong)
   return (@cint)(value >> 33)
+end
+
+-- XSI radix-64 conversion uses at most six least-significant base-64 digits.
+local function a64l(input: *const [0]cchar): clong <cexport, codename 'a64l'>
+  local result: uint32 = 0
+  for index = 0, 5 do
+    local character = (@cint)(input[index])
+    if character == 0 then break end
+    local digit: uint32
+    if character == 46 then
+      digit = 0
+    elseif character == 47 then
+      digit = 1
+    elseif character >= 48 and character <= 57 then
+      digit = (@uint32)(character - 48 + 2)
+    elseif character >= 65 and character <= 90 then
+      digit = (@uint32)(character - 65 + 12)
+    elseif character >= 97 and character <= 122 then
+      digit = (@uint32)(character - 97 + 38)
+    else
+      break
+    end
+    result = result | (digit << (@uint32)(index * 6))
+  end
+  return (@clong)((@int32)(result))
+end
+
+-- Like musl, l64a uses a shared seven-byte result buffer.
+local function l64a(value: clong): *[0]cchar <cexport, codename 'l64a'>
+  local digits: *const [0]cchar = "./0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+  local bits: uint32 = (@uint32)(value)
+  local index: integer = 0
+  while bits ~= 0 do
+    l64a_buffer[index] = digits[bits & 63_uint32]
+    index = index + 1
+    bits = bits >> 6
+  end
+  l64a_buffer[index] = 0
+  return &l64a_buffer[0]
 end
 
 local function swap_elements(left: *[0]cchar, right: *[0]cchar, width: csize): void <inline>

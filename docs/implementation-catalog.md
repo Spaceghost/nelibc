@@ -807,6 +807,9 @@ array. It is also included in `make shootout-matrix`; the current results are ar
 `rand` and `srand` provide repeatable per-thread xorshift sequences; POSIX
 `rand_r` advances caller-owned state with Zig's SplitMix64 sequence used by
 the bundled musl-target libc shim.
+`a64l` and `l64a` convert the low 32 bits to and from XSI's six-digit radix-64
+form. `l64a` returns a shared static buffer, as in musl. The Bak shootout is
+in `benchmarks/results/2026-12-11-radix64-shootout-bak.csv`.
 `include/stdlib.h` adds the Nelibc floating conversion, integer, random, sort, and search
 declarations before forwarding to the host `<stdlib.h>`, preserving host APIs
 and feature-mode macros while allowing these Nelua exports to replace them.
@@ -1247,7 +1250,7 @@ routes `freopen` through `__wrap_freopen`, which delegates to the linker's
 `__real_freopen` symbol; `MUSL_STDIO_WRAP_FLAGS` includes that interposition.
 `src/stdio.nelua` provides standalone `getchar`, `putchar`, `puts`, and `perror`
 through direct syscalls. It also provides buffered `fopen`, `fclose`, `fflush`,
-`fseek`, `ftell`, `fgetpos`/`fsetpos`, `rewind`, `setvbuf`/`setbuf`, `fgetc`/`getc`, `fgets`, `ungetc`, `fread`/`fwrite`, stream indicators, and recursive
+`fseek`, `ftell`, `fgetpos`/`fsetpos`, `rewind`, `setvbuf`/`setbuf`, `fgetc`/`getc`, `fgets`, `ungetc`, `fread`/`fwrite`, legacy `getw`/`putw`, stream indicators, and recursive
 `flockfile` operations. POSIX `getdelim` and `getline` grow caller buffers as
 needed. POSIX `fdopen` and `fileno` wrap and inspect existing descriptors.
 The standalone `freopen` closes a stream's current association and reuses the

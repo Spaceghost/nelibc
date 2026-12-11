@@ -96,6 +96,8 @@ int sscanf(const char *restrict input, const char *restrict format, ...);
 int vsscanf(const char *restrict input, const char *restrict format, va_list arguments);
 size_t fread(void *restrict buffer, size_t size, size_t count, FILE *restrict stream);
 size_t fwrite(const void *restrict buffer, size_t size, size_t count, FILE *restrict stream);
+int getw(FILE *stream);
+int putw(int value, FILE *stream);
 FILE *fopen(const char *restrict path, const char *restrict mode);
 FILE *freopen(const char *restrict path, const char *restrict mode, FILE *restrict stream);
 FILE *fmemopen(void *restrict buffer, size_t size, const char *restrict mode);

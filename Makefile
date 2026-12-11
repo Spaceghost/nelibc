@@ -2755,7 +2755,35 @@ access-lock-shootout-matrix: access-lock-shootout-gcc access-lock-shootout-zig-m
 
 .PHONY: access-lock-shootout-gcc access-lock-shootout-zig-musl access-lock-shootout-standalone-gcc access-lock-shootout-standalone-zig access-lock-shootout-matrix
 
-shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix
+radix64-shootout-gcc: $(OUT)/libnelibc-gcc.a tools/radix64_bench.c
+	@gcc -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/radix64_bench.c -o $(OUT)/radix64-host-gcc
+	@gcc -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/radix64_bench.c $(OUT)/libnelibc-gcc.a -o $(OUT)/radix64-nelibc-gcc
+	@$(OUT)/radix64-host-gcc > $(OUT)/radix64-shootout-gcc-host.csv
+	@$(OUT)/radix64-nelibc-gcc > $(OUT)/radix64-shootout-gcc-nelibc.csv
+	@{ cat $(OUT)/radix64-shootout-gcc-host.csv; tail -n +2 $(OUT)/radix64-shootout-gcc-nelibc.csv; } > $(OUT)/radix64-shootout-gcc.csv
+
+radix64-shootout-zig-musl: $(OUT)/libnelibc-zig-musl.a tools/radix64_bench.c
+	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/radix64_bench.c -o $(OUT)/radix64-host-zig-musl
+	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/radix64_bench.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/radix64-nelibc-zig-musl
+	@$(OUT)/radix64-host-zig-musl > $(OUT)/radix64-shootout-zig-musl-host.csv
+	@$(OUT)/radix64-nelibc-zig-musl > $(OUT)/radix64-shootout-zig-musl-nelibc.csv
+	@{ cat $(OUT)/radix64-shootout-zig-musl-host.csv; tail -n +2 $(OUT)/radix64-shootout-zig-musl-nelibc.csv; } > $(OUT)/radix64-shootout-zig-musl.csv
+
+radix64-shootout-standalone-gcc: $(OUT)/libnelibc-standalone-gcc.a tools/radix64_bench.c
+	@gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"standalone"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/radix64_bench.c -o $(OUT)/radix64-standalone-gcc
+	@$(OUT)/radix64-standalone-gcc > $(OUT)/radix64-shootout-standalone-gcc.csv
+
+radix64-shootout-standalone-zig: $(OUT)/libnelibc-standalone-zig.a tools/radix64_bench.c
+	@$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -Iinclude -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"standalone"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/radix64_bench.c -o $(OUT)/radix64-standalone-zig
+	@$(OUT)/radix64-standalone-zig > $(OUT)/radix64-shootout-standalone-zig.csv
+
+radix64-shootout-matrix: radix64-shootout-gcc radix64-shootout-zig-musl radix64-shootout-standalone-gcc radix64-shootout-standalone-zig
+	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/radix64-shootout-gcc.csv $(OUT)/radix64-shootout-zig-musl.csv $(OUT)/radix64-shootout-standalone-gcc.csv $(OUT)/radix64-shootout-standalone-zig.csv > $(OUT)/radix64-shootout-matrix.csv
+	@cat $(OUT)/radix64-shootout-matrix.csv
+
+.PHONY: radix64-shootout-gcc radix64-shootout-zig-musl radix64-shootout-standalone-gcc radix64-shootout-standalone-zig radix64-shootout-matrix
+
+shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix
 	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/mem-shootout-zig.csv $(OUT)/mem-shootout-gcc.csv $(OUT)/mem-shootout-zig-musl.csv $(OUT)/mem-shootout-tcc.csv > $(OUT)/mem-shootout-matrix.csv
 	@cat $(OUT)/mem-shootout-matrix.csv
 

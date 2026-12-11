@@ -41,6 +41,7 @@ HOST_DELEGATED = {
         "fwide", "fgetwc", "fgetwc_unlocked", "fgetws", "fgetws_unlocked",
         "fputwc", "fputwc_unlocked", "fputws", "fputws_unlocked",
         "getwc", "getwc_unlocked", "getwchar", "getwchar_unlocked",
+        "getw", "putw",
         "putwc", "putwc_unlocked", "putwchar", "putwchar_unlocked", "ungetwc",
         "swprintf", "vswprintf",
         "fwprintf", "vfwprintf", "wprintf", "vwprintf",

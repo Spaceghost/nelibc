@@ -2448,6 +2448,16 @@ local function fwrite(buffer: *const void, size: csize, count: csize, stream: *F
   return bytes_written // size
 end
 
+local function getw(stream: *FILE): cint <cexport, codename 'getw'>
+  local value: cint
+  if fread(&value, 4_csize, 1_csize, stream) == 1 then return value end
+  return -1_cint
+end
+
+local function putw(value: cint, stream: *FILE): cint <cexport, codename 'putw'>
+  return (@cint)(fwrite(&value, 4_csize, 1_csize, stream)) - 1_cint
+end
+
 local function fputc(character: cint, stream: *FILE): cint <cexport, codename 'fputc'>
   stream_lock(stream)
   stream_orient(stream, -1)
