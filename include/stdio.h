@@ -23,4 +23,16 @@ void setlinebuf(FILE *stream);
 #endif
 #endif
 
+/* POSIX controlling-terminal pathname. */
+#ifndef L_ctermid
+#define L_ctermid 9
+#endif
+#ifdef __cplusplus
+extern "C" {
+#endif
+char *ctermid(char *buffer);
+#ifdef __cplusplus
+}
+#endif
+
 #endif

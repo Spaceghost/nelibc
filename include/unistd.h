@@ -517,6 +517,13 @@ long fpathconf(int fd, int name);
 #include "nelibc_syscall.h"
 int lockf(int fd, int operation, off_t length);
 int posix_close(int fd, int flag);
+#ifdef __cplusplus
+extern "C" {
+#endif
+char *ctermid(char *buffer);
+#ifdef __cplusplus
+}
+#endif
 #ifndef POSIX_CLOSE_RESTART
 #define POSIX_CLOSE_RESTART 0
 #endif

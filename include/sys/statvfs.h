@@ -1,9 +1,8 @@
 #ifndef NELIBC_SYS_STATVFS_WRAPPER_H
 #define NELIBC_SYS_STATVFS_WRAPPER_H
 
-/* Hybrid builds use the host's <sys/statvfs.h>. The standalone profile
- * provides statvfs and fstatvfs from src/extras_standalone.nelua, filled
- * from statfs(2) as musl 1.2.5 does (musl's x86-64 struct layout). */
+/* Both profiles provide statvfs and fstatvfs from src/unistd.nelua, converting
+ * the Linux x86-64 statfs layout to the public 64-bit statvfs layout. */
 #ifdef NELIBC_STANDALONE
 
 #include <sys/types.h>

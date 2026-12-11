@@ -5627,6 +5627,108 @@ local function sysconf(name: cint): clong <cexport, codename 'sysconf'>
   return -1_clong
 end
 
+----------------------------------------------------------------------
+-- <libgen.h>
+----------------------------------------------------------------------
+
+local dot: [2]cchar = {46, 0}
+local slash: [2]cchar = {47, 0}
+
+local function cstrlen(s: *[0]cchar): csize
+  local n: csize = 0
+  while s[n] ~= 0 do n = n + 1 end
+  return n
+end
+
+local function basename(s: *[0]cchar): *[0]cchar <cexport, codename 'basename'>
+  if s == nilptr or s[0] == 0 then return &dot end
+  local i: csize = cstrlen(s) - 1
+  while i > 0 and s[i] == 47 do s[i] = 0; i = i - 1 end
+  while i > 0 and s[i - 1] ~= 47 do i = i - 1 end
+  return (@*[0]cchar)(&s[i])
+end
+
+local function dirname(s: *[0]cchar): *[0]cchar <cexport, codename 'dirname'>
+  if s == nilptr or s[0] == 0 then return &dot end
+  local i: csize = cstrlen(s) - 1
+  while s[i] == 47 do
+    if i == 0 then return &slash end
+    i = i - 1
+  end
+  while s[i] ~= 47 do
+    if i == 0 then return &dot end
+    i = i - 1
+  end
+  while s[i] == 47 do
+    if i == 0 then return &slash end
+    i = i - 1
+  end
+  s[i + 1] = 0
+  return s
+end
+
+-- POSIX ctermid returns a pathname that refers to the controlling terminal.
+local ctermid_name: [9]cchar = {47, 100, 101, 118, 47, 116, 116, 121, 0}
+local function ctermid(buffer: *[0]cchar): *[0]cchar <cexport, codename 'ctermid'>
+  if buffer == nilptr then return &ctermid_name[0] end
+  for i = 0, 8 do buffer[i] = ctermid_name[i] end
+  return buffer
+end
+
+----------------------------------------------------------------------
+-- statvfs
+----------------------------------------------------------------------
+
+local KStatfs: type = @record{
+  f_type: clong, f_bsize: clong, f_blocks: culong, f_bfree: culong, f_bavail: culong,
+  f_files: culong, f_ffree: culong, f_fsid: [2]cint, f_namelen: clong, f_frsize: clong,
+  f_flags: clong, f_spare: [4]clong,
+}
+
+local Statvfs: type = @record{
+  f_bsize: culong, f_frsize: culong, f_blocks: culong, f_bfree: culong, f_bavail: culong,
+  f_files: culong, f_ffree: culong, f_favail: culong, f_fsid: culong, f_flag: culong,
+  f_namemax: culong, f_type: cuint, reserved: [5]cint,
+}
+## static_assert(Statvfs.value.size == 112, 'struct statvfs must be 112 bytes')
+
+local function fixup(o: *Statvfs, k: *KStatfs)
+  $o = (@Statvfs){}
+  o.f_bsize = (@culong)(k.f_bsize)
+  o.f_frsize = (@culong)(k.f_frsize ~= 0 and k.f_frsize or k.f_bsize)
+  o.f_blocks = k.f_blocks; o.f_bfree = k.f_bfree; o.f_bavail = k.f_bavail
+  o.f_files = k.f_files; o.f_ffree = k.f_ffree; o.f_favail = k.f_ffree
+  o.f_fsid = (@culong)((@cuint)(k.f_fsid[0])) |
+      ((@culong)((@cuint)(k.f_fsid[1])) << 32_culong)
+  o.f_flag = (@culong)(k.f_flags) & ~32_culong -- ST_VALID is kernel-internal
+  o.f_namemax = (@culong)(k.f_namelen)
+  o.f_type = (@cuint)(k.f_type)
+end
+
+local function result_of(r: clong): cint
+  if r < 0 and r >= -4095 then
+    nelibc_errno_location()[0] = (@cint)(-r)
+    return -1
+  end
+  return 0
+end
+
+local function statvfs(path: *const [0]cchar, out: *Statvfs): cint <cexport, codename 'statvfs'>
+  if out == nilptr then nelibc_errno_location()[0] = 14_cint; return -1_cint end
+  local k: KStatfs
+  local rc = result_of(nelibc_sys3(SYS_STATFS, (@culong)((@usize)(path)), (@culong)((@usize)(&k)), 0))
+  if rc == 0 then fixup(out, &k) end
+  return rc
+end
+
+local function fstatvfs(fd: cint, out: *Statvfs): cint <cexport, codename 'fstatvfs'>
+  if out == nilptr then nelibc_errno_location()[0] = 14_cint; return -1_cint end
+  local k: KStatfs
+  local rc = result_of(nelibc_sys3(SYS_FSTATFS, (@culong)(fd), (@culong)((@usize)(&k)), 0))
+  if rc == 0 then fixup(out, &k) end
+  return rc
+end
+
 -- The Linux syscall returns a length; POSIX getcwd returns the supplied buffer.
 local function getcwd(buf: pointer, size: csize): pointer <cexport, codename 'getcwd'>
   if size == 0 then

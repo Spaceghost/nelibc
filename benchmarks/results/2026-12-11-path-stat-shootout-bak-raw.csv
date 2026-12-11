@@ -1,0 +1,91 @@
+run,compiler,libc,implementation,function,observed,iterations,median_ns_per_call
+1,GCC,glibc,host-libc,basename_trailing_slashes,98,100000,56.03
+1,GCC,glibc,host-libc,dirname_trailing_slashes,97,100000,25.44
+1,GCC,glibc,host-libc,ctermid_buffer,47,100000,1.88
+1,GCC,glibc,host-libc,statvfs_dot,131072,4000,710.04
+1,GCC,glibc,host-libc,fstatvfs_dot,131072,4000,384.91
+1,GCC,glibc,nelibc,basename_trailing_slashes,98,100000,10.69
+1,GCC,glibc,nelibc,dirname_trailing_slashes,97,100000,8.73
+1,GCC,glibc,nelibc,ctermid_buffer,47,100000,3.68
+1,GCC,glibc,nelibc,statvfs_dot,131072,4000,753.12
+1,GCC,glibc,nelibc,fstatvfs_dot,131072,4000,407.47
+1,Zig cc,musl,host-libc,basename_trailing_slashes,98,100000,10.94
+1,Zig cc,musl,host-libc,dirname_trailing_slashes,97,100000,11.40
+1,Zig cc,musl,host-libc,ctermid_buffer,47,100000,1.22
+1,Zig cc,musl,host-libc,statvfs_dot,131072,4000,703.39
+1,Zig cc,musl,host-libc,fstatvfs_dot,131072,4000,385.67
+1,Zig cc,musl,nelibc,basename_trailing_slashes,98,100000,10.20
+1,Zig cc,musl,nelibc,dirname_trailing_slashes,97,100000,10.68
+1,Zig cc,musl,nelibc,ctermid_buffer,47,100000,2.79
+1,Zig cc,musl,nelibc,statvfs_dot,131072,4000,711.42
+1,Zig cc,musl,nelibc,fstatvfs_dot,131072,4000,396.07
+1,GCC,standalone,nelibc,basename_trailing_slashes,98,100000,12.00
+1,GCC,standalone,nelibc,dirname_trailing_slashes,97,100000,9.60
+1,GCC,standalone,nelibc,ctermid_buffer,47,100000,6.47
+1,GCC,standalone,nelibc,statvfs_dot,131072,4000,728.32
+1,GCC,standalone,nelibc,fstatvfs_dot,131072,4000,410.03
+1,Zig cc,standalone,nelibc,basename_trailing_slashes,98,100000,9.10
+1,Zig cc,standalone,nelibc,dirname_trailing_slashes,97,100000,11.11
+1,Zig cc,standalone,nelibc,ctermid_buffer,47,100000,2.69
+1,Zig cc,standalone,nelibc,statvfs_dot,131072,4000,731.26
+1,Zig cc,standalone,nelibc,fstatvfs_dot,131072,4000,397.65
+2,GCC,glibc,host-libc,basename_trailing_slashes,98,100000,11.63
+2,GCC,glibc,host-libc,dirname_trailing_slashes,97,100000,14.47
+2,GCC,glibc,host-libc,ctermid_buffer,47,100000,1.47
+2,GCC,glibc,host-libc,statvfs_dot,131072,4000,703.55
+2,GCC,glibc,host-libc,fstatvfs_dot,131072,4000,388.29
+2,GCC,glibc,nelibc,basename_trailing_slashes,98,100000,10.65
+2,GCC,glibc,nelibc,dirname_trailing_slashes,97,100000,9.12
+2,GCC,glibc,nelibc,ctermid_buffer,47,100000,3.92
+2,GCC,glibc,nelibc,statvfs_dot,131072,4000,719.30
+2,GCC,glibc,nelibc,fstatvfs_dot,131072,4000,405.70
+2,Zig cc,musl,host-libc,basename_trailing_slashes,98,100000,11.13
+2,Zig cc,musl,host-libc,dirname_trailing_slashes,97,100000,11.32
+2,Zig cc,musl,host-libc,ctermid_buffer,47,100000,1.22
+2,Zig cc,musl,host-libc,statvfs_dot,131072,4000,744.69
+2,Zig cc,musl,host-libc,fstatvfs_dot,131072,4000,398.33
+2,Zig cc,musl,nelibc,basename_trailing_slashes,98,100000,10.51
+2,Zig cc,musl,nelibc,dirname_trailing_slashes,97,100000,10.92
+2,Zig cc,musl,nelibc,ctermid_buffer,47,100000,2.69
+2,Zig cc,musl,nelibc,statvfs_dot,131072,4000,739.57
+2,Zig cc,musl,nelibc,fstatvfs_dot,131072,4000,409.42
+2,GCC,standalone,nelibc,basename_trailing_slashes,98,100000,13.14
+2,GCC,standalone,nelibc,dirname_trailing_slashes,97,100000,9.37
+2,GCC,standalone,nelibc,ctermid_buffer,47,100000,6.53
+2,GCC,standalone,nelibc,statvfs_dot,131072,4000,733.97
+2,GCC,standalone,nelibc,fstatvfs_dot,131072,4000,414.91
+2,Zig cc,standalone,nelibc,basename_trailing_slashes,98,100000,8.91
+2,Zig cc,standalone,nelibc,dirname_trailing_slashes,97,100000,10.84
+2,Zig cc,standalone,nelibc,ctermid_buffer,47,100000,2.76
+2,Zig cc,standalone,nelibc,statvfs_dot,131072,4000,722.57
+2,Zig cc,standalone,nelibc,fstatvfs_dot,131072,4000,399.47
+3,GCC,glibc,host-libc,basename_trailing_slashes,98,100000,11.09
+3,GCC,glibc,host-libc,dirname_trailing_slashes,97,100000,16.18
+3,GCC,glibc,host-libc,ctermid_buffer,47,100000,1.51
+3,GCC,glibc,host-libc,statvfs_dot,131072,4000,712.08
+3,GCC,glibc,host-libc,fstatvfs_dot,131072,4000,389.56
+3,GCC,glibc,nelibc,basename_trailing_slashes,98,100000,10.59
+3,GCC,glibc,nelibc,dirname_trailing_slashes,97,100000,8.90
+3,GCC,glibc,nelibc,ctermid_buffer,47,100000,3.64
+3,GCC,glibc,nelibc,statvfs_dot,131072,4000,737.19
+3,GCC,glibc,nelibc,fstatvfs_dot,131072,4000,411.45
+3,Zig cc,musl,host-libc,basename_trailing_slashes,98,100000,11.08
+3,Zig cc,musl,host-libc,dirname_trailing_slashes,97,100000,11.58
+3,Zig cc,musl,host-libc,ctermid_buffer,47,100000,1.22
+3,Zig cc,musl,host-libc,statvfs_dot,131072,4000,702.56
+3,Zig cc,musl,host-libc,fstatvfs_dot,131072,4000,381.43
+3,Zig cc,musl,nelibc,basename_trailing_slashes,98,100000,10.43
+3,Zig cc,musl,nelibc,dirname_trailing_slashes,97,100000,10.85
+3,Zig cc,musl,nelibc,ctermid_buffer,47,100000,2.69
+3,Zig cc,musl,nelibc,statvfs_dot,131072,4000,714.79
+3,Zig cc,musl,nelibc,fstatvfs_dot,131072,4000,389.06
+3,GCC,standalone,nelibc,basename_trailing_slashes,98,100000,12.31
+3,GCC,standalone,nelibc,dirname_trailing_slashes,97,100000,9.38
+3,GCC,standalone,nelibc,ctermid_buffer,47,100000,6.68
+3,GCC,standalone,nelibc,statvfs_dot,131072,4000,728.25
+3,GCC,standalone,nelibc,fstatvfs_dot,131072,4000,405.48
+3,Zig cc,standalone,nelibc,basename_trailing_slashes,98,100000,8.96
+3,Zig cc,standalone,nelibc,dirname_trailing_slashes,97,100000,10.93
+3,Zig cc,standalone,nelibc,ctermid_buffer,47,100000,2.69
+3,Zig cc,standalone,nelibc,statvfs_dot,131072,4000,715.36
+3,Zig cc,standalone,nelibc,fstatvfs_dot,131072,4000,392.87

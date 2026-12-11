@@ -83,7 +83,7 @@ atof,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 atoi,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 atol,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 atoll,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-basename,libgen.h,,,not-declared
+basename,libgen.h,libgen.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 bcmp,strings.h,strings.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 bcopy,strings.h,strings.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 bind,sys/socket.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
@@ -210,7 +210,7 @@ ctanh,complex.h,complex.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 ctanhf,complex.h,complex.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 ctanhl,complex.h,complex.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 ctanl,complex.h,complex.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-ctermid,stdio.h;unistd.h,,,not-declared
+ctermid,stdio.h;unistd.h,stdio.h;unistd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 ctime,time.h,time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 ctime_r,time.h,time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 cuserid,stdio.h,,,not-declared
@@ -220,7 +220,7 @@ dcngettext,libintl.h,,,not-declared
 dgettext,libintl.h,,,not-declared
 difftime,time.h,time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 dirfd,dirent.h,dirent.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
-dirname,libgen.h,,,not-declared
+dirname,libgen.h,libgen.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 div,stdlib.h,stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 dl_iterate_phdr,link.h,,,not-declared
 dladdr,dlfcn.h,,,not-declared
@@ -415,7 +415,7 @@ fsetxattr,sys/xattr.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,im
 fstat,sys/stat.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 fstatat,sys/stat.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 fstatfs,sys/statfs.h,,,not-declared
-fstatvfs,sys/statvfs.h,,,not-declared
+fstatvfs,sys/statvfs.h,sys/statvfs.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 fsync,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 ftell,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;tcc_glibc,implemented
 ftello,stdio.h,nelibc_stdio_standalone.h;stdio.h,zig_glibc;gcc_glibc;tcc_glibc,implemented
@@ -1214,7 +1214,7 @@ srandom,stdlib.h,,,not-declared
 sscanf,stdio.h,,,not-declared
 stat,sys/stat.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 statfs,sys/statfs.h,,,not-declared
-statvfs,sys/statvfs.h,,,not-declared
+statvfs,sys/statvfs.h,sys/statvfs.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 statx,sys/stat.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 stime,time.h,,,not-declared
 stpcpy,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented

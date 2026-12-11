@@ -21,6 +21,8 @@
 #include <sys/fsuid.h>
 #include <sys/personality.h>
 #include <sys/membarrier.h>
+#include <sys/statvfs.h>
+#include <libgen.h>
 #include <sys/utsname.h>
 #include <sys/un.h>
 #include <stdint.h>
@@ -1628,6 +1630,34 @@ int main(int argc, char **argv) {
   if (nelibc_thread_run_once(0, 0) != -1 || errno != EINVAL) return 31;
 #endif
   if (getpid() <= 0) return 25;
+  char base_path[] = "alpha/beta///";
+  char dir_path[] = "alpha/beta///";
+  char root_path[] = "/";
+  char terminal_name[L_ctermid];
+  if (strcmp(basename(base_path), "beta") != 0 ||
+      strcmp(dirname(dir_path), "alpha") != 0 ||
+      strcmp(basename(NULL), ".") != 0 ||
+      strcmp(dirname(NULL), ".") != 0 ||
+      strcmp(dirname(root_path), "/") != 0) return 663;
+  if (L_ctermid < 9 || strcmp(ctermid(NULL), "/dev/tty") != 0 ||
+      ctermid(terminal_name) != terminal_name ||
+      strcmp(terminal_name, "/dev/tty") != 0) return 664;
+  struct statvfs path_vfs, fd_vfs;
+  int vfs_fd = open(".", O_RDONLY | O_DIRECTORY);
+  if (vfs_fd < 0 || statvfs(".", &path_vfs) != 0 ||
+      fstatvfs(vfs_fd, &fd_vfs) != 0 || close(vfs_fd) != 0 ||
+      !path_vfs.f_bsize || !path_vfs.f_frsize ||
+      path_vfs.f_bsize != fd_vfs.f_bsize ||
+      path_vfs.f_frsize != fd_vfs.f_frsize ||
+      path_vfs.f_blocks != fd_vfs.f_blocks ||
+      path_vfs.f_fsid != fd_vfs.f_fsid ||
+      path_vfs.f_flag != fd_vfs.f_flag ||
+      (path_vfs.f_flag & 32UL) != 0) return 665;
+  errno = 0;
+  if (fstatvfs(-1, &fd_vfs) != -1 || errno != EBADF) return 666;
+  errno = 0;
+  if (statvfs("/nelibc-no-such-statvfs-path", &path_vfs) != -1 ||
+      errno != ENOENT) return 666;
 #ifndef NELIBC_STANDALONE
   if (getpid() != (pid_t)syscall(SYS_getpid)) return 26;
 #endif
