@@ -6,7 +6,6 @@
 #include <stdint.h>
 #include <errno.h>
 #include <sys/socket.h>
-#include <sys/statfs.h>
 #include <sys/sysinfo.h>
 #include <unistd.h>
 
@@ -71,11 +70,6 @@ int recvmmsg(int fd, struct mmsghdr *messages, unsigned int count, int flags,
 	                          (unsigned long)flags, (uintptr_t)timeout, 0));
 }
 
-int sysinfo(struct sysinfo *info)
-{
-	return (int)syscall_result(nelibc_sys3(NELIBC_SYS_SYSINFO, (uintptr_t)info, 0, 0));
-}
-
 int get_nprocs(void)
 {
 	return (int)sysconf(_SC_NPROCESSORS_ONLN);
@@ -105,18 +99,6 @@ int getloadavg(double loadavg[], int nelem)
 	for (int i = 0; i < nelem; ++i)
 		loadavg[i] = (double)info.loads[i] / 65536.0;
 	return nelem;
-}
-
-int statfs(const char *path, struct statfs *info)
-{
-	return (int)syscall_result(nelibc_sys3(NELIBC_SYS_STATFS,
-	                                      (uintptr_t)path, (uintptr_t)info, 0));
-}
-
-int fstatfs(int fd, struct statfs *info)
-{
-	return (int)syscall_result(nelibc_sys3(NELIBC_SYS_FSTATFS,
-	                                      (unsigned long)fd, (uintptr_t)info, 0));
 }
 
 int sched_getcpu(void)

@@ -64,15 +64,15 @@ python3 tools/musl_api_audit.py \
   --output docs/musl-1.2.5-api-coverage.csv
 ```
 
-The current snapshot contains 1,471 APIs: 867 marked implemented by Nelibc,
-225 intentionally delegated to the host in hybrid profiles, and 379 not
+The current snapshot contains 1,471 APIs: 870 marked implemented by Nelibc,
+225 intentionally delegated to the host in hybrid profiles, and 376 not
 declared by Nelibc. Every declared API in this pinned
 baseline is either exported by at least one hybrid archive or intentionally
 delegated to its host. The separate seven-profile inventory tracks per-profile
 gaps. The audit removes preprocessor
 directives and C++ linkage wrappers before parsing prototypes, while retaining
 inline-function closing braces. No baseline API is currently marked as an
-intentional omission; the 379 undeclared entries remain visible as unimplemented
+intentional omission; the 376 undeclared entries remain visible as unimplemented
 scope candidates until an explicit policy records why an API is excluded.
 The nine symbols added in the December signal, access, lock, and wait releases
 have only the three verified hybrid profiles listed; packaged TinyCC could not
@@ -106,6 +106,14 @@ arguments, descriptor flags, watch lifecycle, and delivered events against
 glibc or musl. Their pinned CPU timings and reverse-order check are in
 `docs/inotify-epoll-shootout-20261211.md` and its CSV files. These five rows
 list the three verified hybrid profiles; TinyCC/glibc remains unverified.
+
+`statfs`, `fstatfs`, and `sysinfo` now live in the shared Nelua syscall layer.
+The six-profile differential probe checks error paths, stable `/proc` fields,
+and the `sysinfo` ABI; the kernel writes 112 bytes while musl's public struct
+adds a 256-byte reserved tail that stays untouched. Timings and raw samples
+are in `docs/statfs-sysinfo-shootout-20261211.md` and its CSV. These three
+rows list the verified GCC/glibc, Zig/glibc, and Zig/musl hybrid profiles;
+TinyCC/glibc remains unverified.
 
 Standalone also exports `get_nprocs`, `get_nprocs_conf`, `get_phys_pages`,
 `get_avphys_pages`, and `getloadavg`. The first four follow Nelibc's existing

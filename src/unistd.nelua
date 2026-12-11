@@ -3630,6 +3630,8 @@ local function getdtablesize(): cint <cexport, codename 'getdtablesize'>
   return (@cint)(limit.rlim_cur)
 end
 
+-- Linux writes 112 bytes. Musl's public struct appends a 256-byte reserved
+-- tail, which the syscall leaves untouched.
 local Sysinfo: type = @record{
   uptime: clong,
   loads: [3]culong,
@@ -3645,6 +3647,13 @@ local Sysinfo: type = @record{
   freehigh: culong,
   mem_unit: cuint
 }
+## static_assert(Sysinfo.value.size == 112, 'Linux sysinfo ABI must be 112 bytes')
+
+local function sysinfo(info: *Sysinfo): cint <cexport, codename 'sysinfo'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_SYSINFO, (@culong)((@usize)(info)), 0_culong, 0_culong
+  )))
+end
 
 local function setrlimit(resource: cint, limits: *const void): cint <cexport, codename 'setrlimit'>
   return (@cint)(syscall_result(nelibc_sys3(
@@ -5461,6 +5470,19 @@ local Statfs: type = @record{
   f_fsid: [2]cint, f_namelen: clong, f_frsize: clong,
   f_flags: clong, f_spare: [4]clong
 }
+## static_assert(Statfs.value.size == 120, 'Linux statfs ABI must be 120 bytes')
+
+local function statfs(path: *const void, info: *Statfs): cint <cexport, codename 'statfs'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_STATFS, (@culong)((@usize)(path)), (@culong)((@usize)(info)), 0_culong
+  )))
+end
+
+local function fstatfs(fd: cint, info: *Statfs): cint <cexport, codename 'fstatfs'>
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_FSTATFS, (@culong)(fd), (@culong)((@usize)(info)), 0_culong
+  )))
+end
 
 local function nelibc_pathconf_value(name: cint, target: pointer, fd: cint,
                                      by_fd: boolean): clong <inline>
