@@ -64,15 +64,15 @@ python3 tools/musl_api_audit.py \
   --output docs/musl-1.2.5-api-coverage.csv
 ```
 
-The current snapshot contains 1,471 APIs: 910 marked implemented by Nelibc,
-225 intentionally delegated to the host in hybrid profiles, and 336 not
+The current snapshot contains 1,471 APIs: 912 marked implemented by Nelibc,
+225 intentionally delegated to the host in hybrid profiles, and 334 not
 declared by Nelibc. Every declared API in this pinned
 baseline is either exported by at least one hybrid archive or intentionally
 delegated to its host. The separate seven-profile inventory tracks per-profile
 gaps. The audit removes preprocessor
 directives and C++ linkage wrappers before parsing prototypes, while retaining
 inline-function closing braces. No baseline API is currently marked as an
-intentional omission; the 336 undeclared entries remain visible as unimplemented
+intentional omission; the 334 undeclared entries remain visible as unimplemented
 scope candidates until an explicit policy records why an API is excluded.
 The nine symbols added in the December signal, access, lock, and wait releases
 have only the three verified hybrid profiles listed; packaged TinyCC could not
@@ -200,6 +200,14 @@ masters, invalid and ordinary descriptors, and short buffers. The shootout
 in `docs/pty-helper-shootout-20261211.md` includes all five functions and raw
 samples. These rows list the three verified hybrid profiles; packaged TinyCC
 remains unverified.
+
+`openpty` and `ttyname_r` now share the standalone C implementation with the
+hybrid archives. The glibc profile sets `errno` on a short `ttyname_r` buffer;
+musl and standalone profiles expose the truncated path prefix. The six-profile
+probe also checks a live slave, invalid and ordinary descriptors, and window
+size setup. The pinned two-function timings and raw samples are in
+`docs/pty-bridge-shootout-20261211.md` and its CSV. These rows list the three
+verified hybrid profiles; packaged TinyCC remains unverified.
 
 Standalone `fnmatch` matches literals, `?`, `*` backtracking, bracket ranges,
 and all twelve POSIX named character classes by decoded character in the C and

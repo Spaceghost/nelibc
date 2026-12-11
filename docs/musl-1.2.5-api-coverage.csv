@@ -826,7 +826,7 @@ open_wmemstream,wchar.h,wchar.h,,host-delegated
 openat,fcntl.h,fcntl.h;nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 opendir,dirent.h,dirent.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 openlog,syslog.h,,,not-declared
-openpty,pty.h,,,not-declared
+openpty,pty.h,pty.h,zig_glibc;gcc_glibc;zig_musl,implemented
 pathconf,unistd.h,unistd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 pause,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 pclose,stdio.h,,,not-declared
@@ -1345,7 +1345,7 @@ truncf,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 truncl,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 tsearch,search.h,,,not-declared
 ttyname,unistd.h,,,not-declared
-ttyname_r,unistd.h,,,not-declared
+ttyname_r,unistd.h,unistd.h,zig_glibc;gcc_glibc;zig_musl,implemented
 twalk,search.h,,,not-declared
 tzset,time.h,time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 ualarm,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented

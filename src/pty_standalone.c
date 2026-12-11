@@ -1,7 +1,7 @@
+#define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
 #include <pty.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -58,11 +58,34 @@ failed:
 int ttyname_r(int fd, char *name, size_t size)
 {
   if (!isatty(fd)) return errno;
-  char link[64], target[4096];
-  snprintf(link, sizeof link, "/proc/self/fd/%d", fd);
+  char link[32], target[4096], digits[12];
+  const char prefix[] = "/proc/self/fd/";
+  size_t used = sizeof prefix - 1, count = 0;
+  unsigned int value = (unsigned int)fd;
+  memcpy(link, prefix, used);
+  do {
+    digits[count++] = (char)('0' + value % 10);
+    value /= 10;
+  } while (value);
+  while (count) link[used++] = digits[--count];
+  link[used] = 0;
   ssize_t length = readlink(link, target, sizeof target);
   if (length < 0) return errno;
-  if ((size_t)length >= sizeof target || (size_t)length >= size) return ERANGE;
+  if ((size_t)length >= sizeof target) {
+#ifdef NELIBC_GLIBC_PTY_BRIDGE
+    errno = ERANGE;
+#endif
+    return ERANGE;
+  }
+  if ((size_t)length >= size) {
+#ifdef NELIBC_GLIBC_PTY_BRIDGE
+    errno = ERANGE;
+#else
+    /* musl exposes the readlink prefix when the caller's buffer is short. */
+    if (name && size) memcpy(name, target, size);
+#endif
+    return ERANGE;
+  }
   if (!length || target[0] != '/') return ENODEV;
   target[length] = 0;
   struct stat open_file, named_file;

@@ -6,21 +6,20 @@
 #include <sys/ioctl.h>
 #include <termios.h>
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-int openpty(int *master, int *slave, char *name,
-            const struct termios *term, const struct winsize *size);
-
-#ifdef __cplusplus
-}
-#endif
-
 #else
 
 #include_next <pty.h>
 
+#endif
+
+/* The same implementation is exported by the standalone and hybrid archives. */
+#ifdef __cplusplus
+extern "C" {
+#endif
+int openpty(int *master, int *slave, char *name,
+            const struct termios *term, const struct winsize *size);
+#ifdef __cplusplus
+}
 #endif
 
 #endif

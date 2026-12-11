@@ -17,7 +17,6 @@
 
 extern char **environ;
 int _Fork(void);
-int ttyname_r(int fd, char *name, size_t size);
 
 /* XSI crypt and encrypt, src/crypt_standalone.nelua. */
 char *crypt(const char *, const char *);
@@ -500,6 +499,13 @@ extern int optopt;
 #endif
 
 int getopt(int argc, char *const argv[], const char *option_string);
+#ifdef __cplusplus
+extern "C" {
+#endif
+int ttyname_r(int fd, char *name, size_t size);
+#ifdef __cplusplus
+}
+#endif
 int getpagesize(void);
 int nice(int increment);
 #ifndef F_ULOCK
