@@ -521,6 +521,8 @@ int posix_close(int fd, int flag);
 extern "C" {
 #endif
 char *ctermid(char *buffer);
+pid_t tcgetpgrp(int fd);
+int tcsetpgrp(int fd, pid_t pgrp);
 #ifdef __cplusplus
 }
 #endif

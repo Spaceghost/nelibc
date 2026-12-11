@@ -1,8 +1,8 @@
--- <termios.h> for the standalone profile (after musl 1.2.5 src/termios), the
--- terminal parts of <unistd.h> (tcgetpgrp, tcsetpgrp) and the pseudo-terminal
--- functions of <stdlib.h> (posix_openpt, grantpt, unlockpt, ptsname,
--- ptsname_r). Everything is a Linux ioctl through the exported `ioctl`, so
--- errno comes from it. struct termios has musl's (and glibc's) x86-64
+-- Standalone-only <termios.h> attributes and speed functions (after musl
+-- 1.2.5 src/termios), plus the pseudo-terminal functions of <stdlib.h>
+-- (posix_openpt, grantpt, unlockpt, ptsname, ptsname_r). Shared terminal
+-- helpers and process-group calls live in src/unistd.nelua. Ioctl-backed
+-- functions use the exported `ioctl` for errno. struct termios has x86-64
 -- layout; the first 36 bytes are the kernel's struct termios, which TCGETS
 -- and TCSETS* read and write in place. Baud rates are the B* codes kept in
 -- c_cflag (CBAUD), as in musl; __c_ispeed/__c_ospeed are left alone.
@@ -18,10 +18,6 @@ local ERANGE: cint <comptime> = 34
 
 local TCGETS: culong <comptime> = 0x5401
 local TCSETS: culong <comptime> = 0x5402
-local TIOCGPGRP: culong <comptime> = 0x540F
-local TIOCSPGRP: culong <comptime> = 0x5410
-local TIOCGWINSZ: culong <comptime> = 0x5413
-local TIOCSWINSZ: culong <comptime> = 0x5414
 local TIOCGPTN: culong <comptime> = 0x80045430
 local TIOCSPTLCK: culong <comptime> = 0x40045431
 
@@ -78,28 +74,6 @@ end
 
 local function cfsetspeed(t: *Termios, speed: cuint): cint <cexport, codename 'cfsetspeed'>
   return cfsetospeed(t, speed)
-end
-
-local Winsize: type = @record{ws_row: cushort, ws_col: cushort, ws_xpixel: cushort, ws_ypixel: cushort}
-
--- POSIX.1-2024.
-local function tcgetwinsize(fd: cint, ws: *Winsize): cint <cexport, codename 'tcgetwinsize'>
-  return ioctl(fd, TIOCGWINSZ, ws)
-end
-
-local function tcsetwinsize(fd: cint, ws: *const Winsize): cint <cexport, codename 'tcsetwinsize'>
-  return ioctl(fd, TIOCSWINSZ, (@pointer)(ws))
-end
-
-local function tcgetpgrp(fd: cint): cint <cexport, codename 'tcgetpgrp'>
-  local pgrp: cint = 0
-  if ioctl(fd, TIOCGPGRP, &pgrp) ~= 0 then return -1 end
-  return pgrp
-end
-
-local function tcsetpgrp(fd: cint, pgrp: cint): cint <cexport, codename 'tcsetpgrp'>
-  local value: cint = pgrp
-  return ioctl(fd, TIOCSPGRP, &value)
 end
 
 ----------------------------------------------------------------------

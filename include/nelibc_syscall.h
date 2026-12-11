@@ -523,10 +523,14 @@ pid_t vfork(void);
 int daemon(int nochdir, int noclose);
 long syscall(long number, ...);
 #endif
-#ifdef NELIBC_STANDALONE
-/* src/termios_standalone.nelua: TIOCGPGRP and TIOCSPGRP. */
+/* src/unistd.nelua: TIOCGPGRP and TIOCSPGRP. */
+#ifdef __cplusplus
+extern "C" {
+#endif
 pid_t tcgetpgrp(int fd);
 int tcsetpgrp(int fd, pid_t pgrp);
+#ifdef __cplusplus
+}
 #endif
 #if defined(__GLIBC__) || defined(NELIBC_STANDALONE)
 int ioctl(int fd, unsigned long request, ...);

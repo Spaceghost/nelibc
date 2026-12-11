@@ -215,6 +215,15 @@ int cfsetspeed(struct termios *, speed_t);
 #else
 
 #include_next <termios.h>
+#include <sys/ioctl.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+int tcgetwinsize(int fd, struct winsize *window);
+int tcsetwinsize(int fd, const struct winsize *window);
+#ifdef __cplusplus
+}
+#endif
 
 #endif
 

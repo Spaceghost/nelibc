@@ -2867,6 +2867,50 @@ io-barrier-shootout-matrix: io-barrier-shootout-gcc io-barrier-shootout-zig-musl
 
 .PHONY: io-barrier-shootout-gcc io-barrier-shootout-zig-musl io-barrier-shootout-standalone-gcc io-barrier-shootout-standalone-zig io-barrier-shootout-matrix
 
+tty-window-shootout-gcc: $(OUT)/libnelibc-gcc.a tools/tty_window_bench.c tools/tty_window_compare.c
+	@gcc -O2 -fno-builtin tools/tty_window_compare.c -o $(OUT)/tty-window-compare-host-gcc
+	@gcc -O2 -fno-builtin -Iinclude -DNELIBC_WINDOW_API tools/tty_window_compare.c $(OUT)/libnelibc-gcc.a -o $(OUT)/tty-window-compare-nelibc-gcc
+	@$(OUT)/tty-window-compare-host-gcc > $(OUT)/tty-window-compare-host-gcc.csv
+	@$(OUT)/tty-window-compare-nelibc-gcc > $(OUT)/tty-window-compare-nelibc-gcc.csv
+	@diff -u $(OUT)/tty-window-compare-host-gcc.csv $(OUT)/tty-window-compare-nelibc-gcc.csv
+	@gcc -O2 -fno-builtin -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/tty_window_bench.c -o $(OUT)/tty-window-host-gcc
+	@gcc -O2 -fno-builtin -Iinclude -DNELIBC_WINDOW_API -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/tty_window_bench.c $(OUT)/libnelibc-gcc.a -o $(OUT)/tty-window-nelibc-gcc
+	@$(OUT)/tty-window-host-gcc > $(OUT)/tty-window-shootout-gcc-host.csv
+	@$(OUT)/tty-window-nelibc-gcc > $(OUT)/tty-window-shootout-gcc-nelibc.csv
+	@{ cat $(OUT)/tty-window-shootout-gcc-host.csv; tail -n +2 $(OUT)/tty-window-shootout-gcc-nelibc.csv; } > $(OUT)/tty-window-shootout-gcc.csv
+
+tty-window-shootout-zig-musl: $(OUT)/libnelibc-zig-musl.a tools/tty_window_bench.c tools/tty_window_compare.c
+	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin tools/tty_window_compare.c -o $(OUT)/tty-window-compare-host-zig-musl
+	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) -DNELIBC_WINDOW_API tools/tty_window_compare.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/tty-window-compare-nelibc-zig-musl
+	@$(OUT)/tty-window-compare-host-zig-musl > $(OUT)/tty-window-compare-host-zig-musl.csv
+	@$(OUT)/tty-window-compare-nelibc-zig-musl > $(OUT)/tty-window-compare-nelibc-zig-musl.csv
+	@diff -u $(OUT)/tty-window-compare-host-zig-musl.csv $(OUT)/tty-window-compare-nelibc-zig-musl.csv
+	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/tty_window_bench.c -o $(OUT)/tty-window-host-zig-musl
+	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) -DNELIBC_WINDOW_API -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/tty_window_bench.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/tty-window-nelibc-zig-musl
+	@$(OUT)/tty-window-host-zig-musl > $(OUT)/tty-window-shootout-zig-musl-host.csv
+	@$(OUT)/tty-window-nelibc-zig-musl > $(OUT)/tty-window-shootout-zig-musl-nelibc.csv
+	@{ cat $(OUT)/tty-window-shootout-zig-musl-host.csv; tail -n +2 $(OUT)/tty-window-shootout-zig-musl-nelibc.csv; } > $(OUT)/tty-window-shootout-zig-musl.csv
+
+tty-window-shootout-standalone-gcc: $(OUT)/libnelibc-standalone-gcc.a tools/tty_window_bench.c tools/tty_window_compare.c tty-window-shootout-gcc
+	@gcc -O2 -DNELIBC_STANDALONE -DNELIBC_WINDOW_API -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -Iinclude tools/tty_window_compare.c -o $(OUT)/tty-window-compare-standalone-gcc
+	@$(OUT)/tty-window-compare-standalone-gcc > $(OUT)/tty-window-compare-standalone-gcc.csv
+	@diff -u $(OUT)/tty-window-compare-host-gcc.csv $(OUT)/tty-window-compare-standalone-gcc.csv
+	@gcc -O2 -DNELIBC_STANDALONE -DNELIBC_WINDOW_API -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"standalone"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/tty_window_bench.c -o $(OUT)/tty-window-standalone-gcc
+	@$(OUT)/tty-window-standalone-gcc > $(OUT)/tty-window-shootout-standalone-gcc.csv
+
+tty-window-shootout-standalone-zig: $(OUT)/libnelibc-standalone-zig.a tools/tty_window_bench.c tools/tty_window_compare.c tty-window-shootout-zig-musl
+	@$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -DNELIBC_WINDOW_API -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -Iinclude tools/tty_window_compare.c -o $(OUT)/tty-window-compare-standalone-zig
+	@$(OUT)/tty-window-compare-standalone-zig > $(OUT)/tty-window-compare-standalone-zig.csv
+	@diff -u $(OUT)/tty-window-compare-host-zig-musl.csv $(OUT)/tty-window-compare-standalone-zig.csv
+	@$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -DNELIBC_WINDOW_API -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -Iinclude -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"standalone"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/tty_window_bench.c -o $(OUT)/tty-window-standalone-zig
+	@$(OUT)/tty-window-standalone-zig > $(OUT)/tty-window-shootout-standalone-zig.csv
+
+tty-window-shootout-matrix: tty-window-shootout-gcc tty-window-shootout-zig-musl tty-window-shootout-standalone-gcc tty-window-shootout-standalone-zig
+	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/tty-window-shootout-gcc.csv $(OUT)/tty-window-shootout-zig-musl.csv $(OUT)/tty-window-shootout-standalone-gcc.csv $(OUT)/tty-window-shootout-standalone-zig.csv > $(OUT)/tty-window-shootout-matrix.csv
+	@cat $(OUT)/tty-window-shootout-matrix.csv
+
+.PHONY: tty-window-shootout-gcc tty-window-shootout-zig-musl tty-window-shootout-standalone-gcc tty-window-shootout-standalone-zig tty-window-shootout-matrix
+
 termios-helper-shootout-gcc: $(OUT)/libnelibc-gcc.a tools/termios_helpers_bench.c tools/termios_helpers_compare.c
 	@gcc -O2 -fno-builtin tools/termios_helpers_compare.c -o $(OUT)/termios-helper-compare-host-gcc
 	@gcc -O2 -fno-builtin -Iinclude tools/termios_helpers_compare.c $(OUT)/libnelibc-gcc.a -o $(OUT)/termios-helper-compare-nelibc-gcc
@@ -2968,7 +3012,7 @@ page-advice-shootout-matrix: page-advice-shootout-gcc page-advice-shootout-zig-m
 
 .PHONY: page-advice-shootout-gcc page-advice-shootout-zig-musl page-advice-shootout-standalone-gcc page-advice-shootout-standalone-zig page-advice-shootout-matrix
 
-shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix priority-limit-shootout-matrix process-lock-shootout-matrix io-barrier-shootout-matrix path-stat-shootout-matrix termios-helper-shootout-matrix
+shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix priority-limit-shootout-matrix process-lock-shootout-matrix io-barrier-shootout-matrix path-stat-shootout-matrix termios-helper-shootout-matrix tty-window-shootout-matrix
 	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/mem-shootout-zig.csv $(OUT)/mem-shootout-gcc.csv $(OUT)/mem-shootout-zig-musl.csv $(OUT)/mem-shootout-tcc.csv > $(OUT)/mem-shootout-matrix.csv
 	@cat $(OUT)/mem-shootout-matrix.csv
 

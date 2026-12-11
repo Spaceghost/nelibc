@@ -5666,6 +5666,30 @@ local function tcgetsid(fd: cint): cint <cexport, codename 'tcgetsid'>
   return sid
 end
 
+local Winsize: type = @record{
+  ws_row: cushort, ws_col: cushort, ws_xpixel: cushort, ws_ypixel: cushort,
+}
+## static_assert(Winsize.value.size == 8, 'struct winsize must be 8 bytes')
+
+local function tcgetwinsize(fd: cint, ws: *Winsize): cint <cexport, codename 'tcgetwinsize'>
+  return ioctl(fd, 0x5413_culong, ws)
+end
+
+local function tcsetwinsize(fd: cint, ws: *const Winsize): cint <cexport, codename 'tcsetwinsize'>
+  return ioctl(fd, 0x5414_culong, (@pointer)(ws))
+end
+
+local function tcgetpgrp(fd: cint): cint <cexport, codename 'tcgetpgrp'>
+  local pgrp: cint = 0
+  if ioctl(fd, 0x540F_culong, &pgrp) ~= 0 then return -1 end
+  return pgrp
+end
+
+local function tcsetpgrp(fd: cint, pgrp: cint): cint <cexport, codename 'tcsetpgrp'>
+  local value: cint = pgrp
+  return ioctl(fd, 0x5410_culong, &value)
+end
+
 ----------------------------------------------------------------------
 -- <libgen.h>
 ----------------------------------------------------------------------

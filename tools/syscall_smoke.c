@@ -1646,6 +1646,15 @@ int main(int argc, char **argv) {
   if (tcsendbreak(-1, 0) != -1 || errno != EBADF) return 668;
   errno = 0;
   if (tcgetsid(-1) != -1 || errno != EBADF) return 668;
+  struct winsize shared_window = {24, 80, 0, 0};
+  errno = 0;
+  if (tcgetwinsize(-1, &shared_window) != -1 || errno != EBADF) return 669;
+  errno = 0;
+  if (tcsetwinsize(-1, &shared_window) != -1 || errno != EBADF) return 669;
+  errno = 0;
+  if (tcgetpgrp(-1) != -1 || errno != EBADF) return 670;
+  errno = 0;
+  if (tcsetpgrp(-1, getpgrp()) != -1 || errno != EBADF) return 670;
   char base_path[] = "alpha/beta///";
   char dir_path[] = "alpha/beta///";
   char root_path[] = "/";
