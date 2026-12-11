@@ -3023,7 +3023,7 @@ page-advice-shootout-matrix: page-advice-shootout-gcc page-advice-shootout-zig-m
 
 .PHONY: page-advice-shootout-gcc page-advice-shootout-zig-musl page-advice-shootout-standalone-gcc page-advice-shootout-standalone-zig page-advice-shootout-matrix
 
-shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix priority-limit-shootout-matrix process-lock-shootout-matrix io-barrier-shootout-matrix path-stat-shootout-matrix termios-helper-shootout-matrix tty-window-shootout-matrix termios-attr-shootout inotify-epoll-shootout statfs-sysinfo-shootout cpu-info-shootout process-vm-shootout search-linear-shootout
+shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix access-lock-shootout-matrix radix64-shootout-matrix page-advice-shootout-matrix priority-limit-shootout-matrix process-lock-shootout-matrix io-barrier-shootout-matrix path-stat-shootout-matrix termios-helper-shootout-matrix tty-window-shootout-matrix termios-attr-shootout inotify-epoll-shootout statfs-sysinfo-shootout cpu-info-shootout process-vm-shootout search-linear-shootout nameser-integer-shootout
 	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/mem-shootout-zig.csv $(OUT)/mem-shootout-gcc.csv $(OUT)/mem-shootout-zig-musl.csv $(OUT)/mem-shootout-tcc.csv > $(OUT)/mem-shootout-matrix.csv
 	@cat $(OUT)/mem-shootout-matrix.csv
 
@@ -3161,7 +3161,7 @@ smoke-syscall-tls-gcc: syscall-tls-gcc
 	NELIBC_GETENV_PROBE=visible $(OUT)/syscall-smoke-tls-gcc
 	$(OUT)/errno-tls-smoke-gcc
 
-smoke-matrix: unistd-header-smoke smoke-netdb-standalone-gcc smoke-netdb-standalone-zig assert-header-smoke-zig smoke-zig smoke-gcc smoke-zig-musl smoke-tcc float-diff-matrix int-diff-matrix collation-diff-matrix smoke-syscall-zig smoke-syscall-gcc smoke-syscall-zig-musl smoke-syscall-tcc smoke-syscall-tls-gcc smoke-freestanding-zig smoke-freestanding-gcc smoke-standalone-zig smoke-standalone-gcc smoke-standalone-tcc spawn-smoke-standalone-matrix exit-smoke-standalone-matrix abort-smoke-matrix lib-smoke-matrix smoke-lib-standalone-matrix lib-consumer-matrix lib-stdio-smoke-matrix atexit-hybrid-smoke-matrix stdio-format-diff-matrix unistd-cancel-matrix unistd-cancel-standalone-matrix lib-consumer-standalone-matrix math-core-diff-matrix math-core-standalone-matrix complex-math-smoke-matrix termios-attr-diff inotify-epoll-diff statfs-sysinfo-diff cpu-info-diff process-vm-diff search-linear-diff
+smoke-matrix: unistd-header-smoke smoke-netdb-standalone-gcc smoke-netdb-standalone-zig assert-header-smoke-zig smoke-zig smoke-gcc smoke-zig-musl smoke-tcc float-diff-matrix int-diff-matrix collation-diff-matrix smoke-syscall-zig smoke-syscall-gcc smoke-syscall-zig-musl smoke-syscall-tcc smoke-syscall-tls-gcc smoke-freestanding-zig smoke-freestanding-gcc smoke-standalone-zig smoke-standalone-gcc smoke-standalone-tcc spawn-smoke-standalone-matrix exit-smoke-standalone-matrix abort-smoke-matrix lib-smoke-matrix smoke-lib-standalone-matrix lib-consumer-matrix lib-stdio-smoke-matrix atexit-hybrid-smoke-matrix stdio-format-diff-matrix unistd-cancel-matrix unistd-cancel-standalone-matrix lib-consumer-standalone-matrix math-core-diff-matrix math-core-standalone-matrix complex-math-smoke-matrix termios-attr-diff inotify-epoll-diff statfs-sysinfo-diff cpu-info-diff process-vm-diff search-linear-diff nameser-integer-diff
 
 errno-tls-zig-musl: $(OUT)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin -ftls-model=initial-exec' -o $(OUT)/errno-tls-zig-musl.o src/errno/standalone.nelua
@@ -3893,3 +3893,29 @@ search-linear-shootout: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT
 	printf 'implementation,case,sample,ns_per_op\n' > $(OUT)/search-linear-shootout.csv
 	for profile in host-gcc host-musl nelibc-gcc nelibc-musl standalone-gcc standalone-zig; do taskset -c $(SEARCH_LINEAR_BENCH_CPU) $(OUT)/search-linear-bench-$$profile $$profile >> $(OUT)/search-linear-shootout.csv || exit; done
 	python3 tools/search_linear_summary.py $(OUT)/search-linear-shootout.csv > $(OUT)/search-linear-shootout.md
+
+.PHONY: nameser-integer-diff nameser-integer-shootout
+NAMESER_INTEGER_BENCH_CPU ?= 0
+nameser-integer-diff: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT)/libnelibc-standalone-gcc.a $(OUT)/libnelibc-standalone-zig.a tools/nameser_integer_probe.c include/arpa/nameser.h
+	gcc -O2 -fno-builtin tools/nameser_integer_probe.c -lresolv -o $(OUT)/nameser-host-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin tools/nameser_integer_probe.c -o $(OUT)/nameser-host-musl
+	gcc -O2 -fno-builtin -Iinclude tools/nameser_integer_probe.c $(OUT)/libnelibc-gcc.a -lresolv -o $(OUT)/nameser-nelibc-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) tools/nameser_integer_probe.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/nameser-nelibc-musl
+	gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/nameser_integer_probe.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -o $(OUT)/nameser-standalone-gcc
+	$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/nameser_integer_probe.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -o $(OUT)/nameser-standalone-zig
+	for profile in host-gcc host-musl nelibc-gcc nelibc-musl standalone-gcc standalone-zig; do $(OUT)/nameser-$$profile > $(OUT)/nameser-$$profile.csv || exit; done
+	diff -u $(OUT)/nameser-host-gcc.csv $(OUT)/nameser-nelibc-gcc.csv
+	diff -u $(OUT)/nameser-host-musl.csv $(OUT)/nameser-nelibc-musl.csv
+	diff -u $(OUT)/nameser-host-musl.csv $(OUT)/nameser-standalone-gcc.csv
+	diff -u $(OUT)/nameser-host-musl.csv $(OUT)/nameser-standalone-zig.csv
+
+nameser-integer-shootout: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT)/libnelibc-standalone-gcc.a $(OUT)/libnelibc-standalone-zig.a tools/nameser_integer_bench.c tools/nameser_integer_summary.py include/arpa/nameser.h
+	gcc -O2 -fno-builtin tools/nameser_integer_bench.c -lresolv -o $(OUT)/nameser-bench-host-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin tools/nameser_integer_bench.c -o $(OUT)/nameser-bench-host-musl
+	gcc -O2 -fno-builtin -Iinclude tools/nameser_integer_bench.c $(OUT)/libnelibc-gcc.a -lresolv -o $(OUT)/nameser-bench-nelibc-gcc
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) tools/nameser_integer_bench.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/nameser-bench-nelibc-musl
+	gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/nameser_integer_bench.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -o $(OUT)/nameser-bench-standalone-gcc
+	$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/nameser_integer_bench.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -o $(OUT)/nameser-bench-standalone-zig
+	printf 'implementation,case,sample,ns_per_op\n' > $(OUT)/nameser-integer-shootout.csv
+	for sample in 1 2 3 4 5; do for profile in host-gcc nelibc-gcc host-musl nelibc-musl standalone-gcc standalone-zig; do taskset -c $(NAMESER_INTEGER_BENCH_CPU) $(OUT)/nameser-bench-$$profile $$profile $$sample >> $(OUT)/nameser-integer-shootout.csv || exit; done; done
+	python3 tools/nameser_integer_summary.py $(OUT)/nameser-integer-shootout.csv > $(OUT)/nameser-integer-shootout.md

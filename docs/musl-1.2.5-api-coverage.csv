@@ -809,13 +809,13 @@ nice,unistd.h,unistd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 nl_langinfo,langinfo.h,,,not-declared
 nl_langinfo_l,langinfo.h,,,not-declared
 nrand48,stdlib.h,,,not-declared
-ns_get16,arpa/nameser.h,,,not-declared
-ns_get32,arpa/nameser.h,,,not-declared
+ns_get16,arpa/nameser.h,arpa/nameser.h,zig_glibc;gcc_glibc;zig_musl,implemented
+ns_get32,arpa/nameser.h,arpa/nameser.h,zig_glibc;gcc_glibc;zig_musl,implemented
 ns_initparse,arpa/nameser.h,,,not-declared
 ns_name_uncompress,arpa/nameser.h,,,not-declared
 ns_parserr,arpa/nameser.h,,,not-declared
-ns_put16,arpa/nameser.h,,,not-declared
-ns_put32,arpa/nameser.h,,,not-declared
+ns_put16,arpa/nameser.h,arpa/nameser.h,zig_glibc;gcc_glibc;zig_musl,implemented
+ns_put32,arpa/nameser.h,arpa/nameser.h,zig_glibc;gcc_glibc;zig_musl,implemented
 ns_skiprr,arpa/nameser.h,,,not-declared
 ntohl,arpa/inet.h;netinet/in.h,arpa/inet.h,zig_glibc;gcc_glibc;zig_musl,implemented
 ntohs,arpa/inet.h;netinet/in.h,arpa/inet.h,zig_glibc;gcc_glibc;zig_musl,implemented

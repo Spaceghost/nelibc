@@ -381,3 +381,26 @@ local function inet_netof(address: InAddr): cuint
   if bits >> 24 < 192_cuint then return bits >> 16 end
   return bits >> 8
 end
+
+-- <arpa/nameser.h> integer fields are always encoded in network byte order.
+-- The 32-bit functions use unsigned long at the C ABI boundary, as in musl.
+local function ns_get16(source: *const [0]byte): cuint <cexport, codename 'ns_get16'>
+  return ((@cuint)(source[0]) << 8) | (@cuint)(source[1])
+end
+
+local function ns_get32(source: *const [0]byte): culong <cexport, codename 'ns_get32'>
+  return ((@culong)(source[0]) << 24) | ((@culong)(source[1]) << 16) |
+      ((@culong)(source[2]) << 8) | (@culong)(source[3])
+end
+
+local function ns_put16(value: cuint, destination: *[0]byte): void <cexport, codename 'ns_put16'>
+  destination[0] = (@byte)(value >> 8)
+  destination[1] = (@byte)(value)
+end
+
+local function ns_put32(value: culong, destination: *[0]byte): void <cexport, codename 'ns_put32'>
+  destination[0] = (@byte)(value >> 24)
+  destination[1] = (@byte)(value >> 16)
+  destination[2] = (@byte)(value >> 8)
+  destination[3] = (@byte)(value)
+end
