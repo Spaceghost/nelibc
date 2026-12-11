@@ -2705,7 +2705,29 @@ inet-legacy-shootout-matrix: inet-legacy-shootout-gcc inet-legacy-shootout-zig-m
 
 .PHONY: inet-legacy-shootout-gcc inet-legacy-shootout-zig-musl inet-legacy-shootout-standalone-gcc inet-legacy-shootout-standalone-zig inet-legacy-shootout-matrix
 
-shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix
+resource-shootout-gcc: tools/resource_bench.c | $(OUT)
+	@gcc -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/resource_bench.c -o $(OUT)/resource-host-gcc
+	@$(OUT)/resource-host-gcc > $(OUT)/resource-shootout-gcc.csv
+
+resource-shootout-zig-musl: tools/resource_bench.c | $(OUT)
+	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/resource_bench.c -o $(OUT)/resource-host-zig-musl
+	@$(OUT)/resource-host-zig-musl > $(OUT)/resource-shootout-zig-musl.csv
+
+resource-shootout-standalone-gcc: $(OUT)/libnelibc-standalone-gcc.a tools/resource_bench.c
+	@gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -Iinclude -DBENCH_COMPILER='"GCC"' -DBENCH_LIBC='"standalone"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/resource_bench.c -o $(OUT)/resource-standalone-gcc
+	@$(OUT)/resource-standalone-gcc > $(OUT)/resource-shootout-standalone-gcc.csv
+
+resource-shootout-standalone-zig: $(OUT)/libnelibc-standalone-zig.a tools/resource_bench.c
+	@$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -Iinclude -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"standalone"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/resource_bench.c -o $(OUT)/resource-standalone-zig
+	@$(OUT)/resource-standalone-zig > $(OUT)/resource-shootout-standalone-zig.csv
+
+resource-shootout-matrix: resource-shootout-gcc resource-shootout-zig-musl resource-shootout-standalone-gcc resource-shootout-standalone-zig
+	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/resource-shootout-gcc.csv $(OUT)/resource-shootout-zig-musl.csv $(OUT)/resource-shootout-standalone-gcc.csv $(OUT)/resource-shootout-standalone-zig.csv > $(OUT)/resource-shootout-matrix.csv
+	@cat $(OUT)/resource-shootout-matrix.csv
+
+.PHONY: resource-shootout-gcc resource-shootout-zig-musl resource-shootout-standalone-gcc resource-shootout-standalone-zig resource-shootout-matrix
+
+shootout-matrix: shootout-zig shootout-gcc shootout-zig-musl shootout-tcc strstr-shootout-matrix strcasecmp-shootout-matrix strverscmp-shootout-matrix sysconf-shootout-matrix confstr-shootout-matrix pathconf-shootout-matrix float-shootout-matrix int-shootout-matrix rand-r-shootout-matrix qsort-shootout-matrix stdio-shootout-matrix io-shootout-matrix inet-legacy-shootout-matrix resource-shootout-matrix
 	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/mem-shootout-zig.csv $(OUT)/mem-shootout-gcc.csv $(OUT)/mem-shootout-zig-musl.csv $(OUT)/mem-shootout-tcc.csv > $(OUT)/mem-shootout-matrix.csv
 	@cat $(OUT)/mem-shootout-matrix.csv
 

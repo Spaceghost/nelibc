@@ -6182,6 +6182,10 @@ local function setpgid(pid: cint, pgid: cint): cint <cexport, codename 'setpgid'
   )))
 end
 
+local function setpgrp(): cint <cexport, codename 'setpgrp'>
+  return setpgid(0_cint, 0_cint)
+end
+
 local function getsid(pid: cint): cint <cexport, codename 'getsid'>
   return (@cint)(syscall_result(nelibc_sys3(
     SYS_GETSID,
@@ -6207,6 +6211,14 @@ local function kill(pid: cint, signal: cint): cint <cexport, codename 'kill'>
     (@culong)(signal),
     0_culong
   )))
+end
+
+local function killpg(pgrp: cint, signal: cint): cint <cexport, codename 'killpg'>
+  if pgrp < 0 then
+    nelibc_errno_location()[0] = 22_cint
+    return -1_cint
+  end
+  return kill(-pgrp, signal)
 end
 
 -- A signal handler can fork while raise is collecting its own process and
@@ -6412,6 +6424,30 @@ end
 local function sigemptyset(set: pointer): cint <cexport, codename 'sigemptyset'>
   local bytes: *[0]byte = (@*[0]byte)(set)
   for i = 0, 127 do bytes[i] = 0 end
+  return 0_cint
+end
+
+local function sigisemptyset(set: *const void): cint <cexport, codename 'sigisemptyset'>
+  local words: *[0]culong = (@*[0]culong)(set)
+  for i = 0, 15 do
+    if words[i] ~= 0_culong then return 0_cint end
+  end
+  return 1_cint
+end
+
+local function sigorset(dest: pointer, left: *const void, right: *const void): cint <cexport, codename 'sigorset'>
+  local out_words: *[0]culong = (@*[0]culong)(dest)
+  local left_words: *[0]culong = (@*[0]culong)(left)
+  local right_words: *[0]culong = (@*[0]culong)(right)
+  for i = 0, 15 do out_words[i] = left_words[i] | right_words[i] end
+  return 0_cint
+end
+
+local function sigandset(dest: pointer, left: *const void, right: *const void): cint <cexport, codename 'sigandset'>
+  local out_words: *[0]culong = (@*[0]culong)(dest)
+  local left_words: *[0]culong = (@*[0]culong)(left)
+  local right_words: *[0]culong = (@*[0]culong)(right)
+  for i = 0, 15 do out_words[i] = left_words[i] & right_words[i] end
   return 0_cint
 end
 

@@ -573,6 +573,7 @@ pid_t gettid(void); /* Linux-specific thread ID. */
 pid_t getpgid(pid_t pid);
 pid_t getpgrp(void);
 int setpgid(pid_t pid, pid_t pgid);
+int setpgrp(void);
 pid_t getsid(pid_t pid);
 pid_t setsid(void);
 int kill(pid_t pid, int signal);

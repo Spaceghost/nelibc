@@ -1700,7 +1700,7 @@ int main(int argc, char **argv) {
   if (process_group_child < 0) return 544;
   if (process_group_child == 0) {
     if (gettid() != getpid()) _exit(47);
-    _exit(setpgid(0, 0) == 0 ? 45 : 46);
+    _exit(setpgrp() == 0 && getpgrp() == getpid() ? 45 : 46);
   }
   int process_group_status = 0;
   if (waitpid(process_group_child, &process_group_status, 0) != process_group_child ||
@@ -1719,6 +1719,9 @@ int main(int argc, char **argv) {
     return 115;
   }
   if (kill(getpid(), 0) != 0) return 116;
+  if (killpg(getpgrp(), 0) != 0) return 549;
+  errno = 0;
+  if (killpg(-1, 0) != -1 || errno != EINVAL) return 550;
   errno = 0;
   if (kill(2147483647, 0) != -1 || errno != ESRCH) return 117;
   errno = 0;
@@ -1743,6 +1746,17 @@ int main(int argc, char **argv) {
     if (sigset_guard.before[i] != 0xA5 || sigset_guard.after[i] != 0xA5) return 136;
   }
   if (sigemptyset(&usr1_set) != 0 || sigaddset(&usr1_set, SIGUSR1) != 0) return 119;
+  sigset_t second_set;
+  sigset_t combined_set;
+  if (sigemptyset(&second_set) != 0 || sigemptyset(&combined_set) != 0 ||
+      sigisemptyset(&second_set) != 1 || sigisemptyset(&usr1_set) != 0 ||
+      sigaddset(&second_set, SIGUSR2) != 0 ||
+      sigorset(&combined_set, &usr1_set, &second_set) != 0 ||
+      sigismember(&combined_set, SIGUSR1) != 1 ||
+      sigismember(&combined_set, SIGUSR2) != 1 ||
+      sigandset(&combined_set, &combined_set, &usr1_set) != 0 ||
+      sigismember(&combined_set, SIGUSR1) != 1 ||
+      sigismember(&combined_set, SIGUSR2) != 0) return 551;
   sigset_t high_signal_set;
   if (sigemptyset(&high_signal_set) != 0 || sigaddset(&high_signal_set, 64) != 0 ||
       sigismember(&high_signal_set, 64) != 1) return 128;
