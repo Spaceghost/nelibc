@@ -1,7 +1,6 @@
 /* Hybrid builds keep the host's <limits.h>. The standalone profile has no
- * host libc, so this header is the whole of it: the C limits for x86-64
- * LP64 and the POSIX values Nelibc itself enforces (sysconf reports the
- * same numbers).
+ * host libc, so this header is the whole of it: the C limits for Linux
+ * ILP32 or LP64 and the POSIX values Nelibc itself enforces.
  *
  * The hybrid branch has no include guard on purpose: GCC's <limits.h>
  * includes "syslimits.h", whose #include_next <limits.h> restarts the
@@ -31,7 +30,13 @@
 #define INT_MIN (-1 - 0x7fffffff)
 #define INT_MAX 0x7fffffff
 #define UINT_MAX 0xffffffffU
+#if defined(__SIZEOF_LONG__) && __SIZEOF_LONG__ == 4
+#define LONG_MAX 0x7fffffffL
+#define LONG_BIT 32
+#else
 #define LONG_MAX 0x7fffffffffffffffL
+#define LONG_BIT 64
+#endif
 #define LONG_MIN (-LONG_MAX - 1)
 #define ULONG_MAX (2UL * LONG_MAX + 1)
 #define LLONG_MAX 0x7fffffffffffffffLL
@@ -47,8 +52,8 @@
 #define USHRT_WIDTH 16
 #define INT_WIDTH 32
 #define UINT_WIDTH 32
-#define LONG_WIDTH 64
-#define ULONG_WIDTH 64
+#define LONG_WIDTH LONG_BIT
+#define ULONG_WIDTH LONG_BIT
 #define LLONG_WIDTH 64
 #define ULLONG_WIDTH 64
 #endif
@@ -62,7 +67,6 @@
 #define IOV_MAX 1024
 #define SYMLOOP_MAX 40
 #define WORD_BIT 32
-#define LONG_BIT 64
 #define SSIZE_MAX LONG_MAX
 #define TTY_NAME_MAX 32
 #define LOGIN_NAME_MAX 256

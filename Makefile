@@ -209,6 +209,7 @@ all: smoke-cosmo
 include host.mk
 include cosmopolitan.mk
 include purity.mk
+include armv7.mk
 
 $(OUT):
 	mkdir -p $@

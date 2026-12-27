@@ -1,0 +1,52 @@
+#include <errno.h>
+#include <limits.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/auxv.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <time.h>
+#include <unistd.h>
+
+_Static_assert(sizeof(void *) == 4 && sizeof(long) == 4, "ARM ILP32");
+_Static_assert(LONG_BIT == 32, "ARM long width");
+_Static_assert(LONG_MAX == 2147483647L && ULONG_MAX == 4294967295UL, "ARM limits");
+_Static_assert(sizeof(struct sockaddr_un) == 110, "Linux Unix-domain address");
+
+static _Thread_local volatile uint32_t seed __attribute__((aligned(64))) = 123;
+static _Thread_local volatile uint32_t counter;
+
+int main(int argc, char **argv, char **envp) {
+  if (argc != 2 || strcmp(argv[1], "probe") || environ != envp) return 1;
+  if (seed != 123 || counter || ((uintptr_t)&seed & 63)) return 2;
+  counter = seed + 1;
+  if (!getauxval(AT_PHDR) || !getauxval(AT_PAGESZ)) return 3;
+  errno = EINVAL;
+  if (getauxval(AT_BASE) || errno != EINVAL) return 4;
+  if (getauxval(~0UL) || errno != ENOENT) return 5;
+  const char *probe = getenv("NELIBC_ARMV7_PROBE");
+  if (!probe || strcmp(probe, "visible") || getenv("") ||
+      getenv("NELIBC_ARMV7_PROBE=")) return 6;
+  char buf[96];
+  memset(buf, 'x', sizeof buf);
+  strcpy(buf + 1, probe);
+  if (strlen(buf) != 8) return 7;
+  memcpy(buf + 12, buf + 1, 8);
+  memmove(buf + 13, buf + 12, 8);
+  if (memcmp(buf + 13, probe, 8)) return 8;
+  errno = 0;
+  if (read(-1, buf, 1) != -1 || errno != EBADF) return 9;
+  struct timespec now;
+  if (clock_gettime(CLOCK_MONOTONIC, &now) || now.tv_nsec < 0 ||
+      now.tv_nsec >= 1000000000) return 10;
+  int pair[2];
+  if (socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, pair)) return 11;
+  if (send(pair[0], probe, 8, MSG_NOSIGNAL) != 8 ||
+      read(pair[1], buf, sizeof buf) != 8 || strcmp(buf, probe)) return 12;
+  if (write(pair[1], "ok", 3) != 3 || recv(pair[0], buf, sizeof buf, 0) != 3 ||
+      strcmp(buf, "ok")) return 13;
+  if (close(pair[0]) || close(pair[1])) return 14;
+  if (seed != 123 || counter != 124) return 15;
+  return 0;
+}
