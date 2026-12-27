@@ -18,21 +18,7 @@
 #include <uchar.h>
 #endif
 
-static unsigned long long now_ns(void)
-{
-  struct timespec t;
-  if (clock_gettime(CLOCK_MONOTONIC, &t)) return 0;
-  return (unsigned long long)t.tv_sec * 1000000000 + t.tv_nsec;
-}
-
-#define MEASURE(name, count, call, expected) do {                             \
-  unsigned long long sum = 0, start = now_ns();                              \
-  for (int i = 0; i < (count); ++i) sum += (call);                          \
-  unsigned long long end = now_ns();                                         \
-  if (!start || end <= start || sum != (unsigned long long)(count) * (expected)) \
-    return __LINE__;                                                        \
-  printf("%s,%d,%llu,%llu\n", name, count, end - start, sum);               \
-} while (0)
+#include "profile_bench.h"
 
 #if defined(NELIBC_STANDALONE) || defined(NELIBC_REFERENCE)
 static int lookup_protocol(void)

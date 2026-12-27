@@ -36,7 +36,24 @@ smoke-dns-name: $(addprefix $(CHECK_DIR)/dns_name_smoke-,$(CHECK_PROFILES))
 		echo "Running $$exe"; "$$exe"; \
 	done
 
-smoke-matrix: smoke-dns-name
+DNS_PACKET_BINS := $(addprefix $(CHECK_DIR)/dns_packet_smoke-,$(CHECK_PROFILES))
+DNS_PACKET_REFS := $(addprefix $(CHECK_DIR)/dns_packet_smoke-host-,gcc zig musl)
+$(DNS_PACKET_BINS) $(DNS_PACKET_REFS): tools/dns_packet_fixture.h include/arpa/nameser.h include/resolv.h
+.PHONY: smoke-dns-packet
+smoke-dns-packet: $(DNS_PACKET_BINS)
+	@set -e; for exe in $^; do \
+		$(NM) -g --defined-only "$$exe" > "$$exe.symbols"; \
+		for sym in dn_comp ns_name_uncompress ns_initparse ns_msg_getflag ns_parserr ns_skiprr; do \
+			grep -q " T $$sym$$" "$$exe.symbols"; \
+		done; \
+		echo "Running $$exe"; "$$exe"; \
+	done
+
+.PHONY: smoke-dns-reference
+smoke-dns-reference: $(DNS_PACKET_REFS)
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+smoke-matrix: smoke-dns-name smoke-dns-packet smoke-dns-reference
 
 .PHONY: smoke-auxv
 AUXV_SMOKES := $(addprefix $(CHECK_DIR)/auxv_smoke-,$(CHECK_STATIC))
@@ -80,6 +97,12 @@ smoke-stdio-unlocked: $(addprefix $(CHECK_DIR)/stdio_unlocked_smoke-,$(CHECK_STA
 
 smoke-matrix: smoke-stdio-unlocked
 
+# Zig's glibc stubs omit libresolv's record readers. Compile the same
+# consumer with Zig and link it against the installed glibc and libresolv.
+$(CHECK_DIR)/dns_packet_%-host-zig: tools/dns_packet_%.c | $(CHECK_DIR)
+	$(CHECK_ZIG) $(CHECK_FLAGS) -DNELIBC_REFERENCE -c $< -o $@.o
+	gcc $@.o -lresolv -o $@
+
 $(CHECK_DIR)/%-host-gcc: tools/%.c | $(CHECK_DIR)
 	gcc $(CHECK_FLAGS) -DNELIBC_REFERENCE $< -lresolv -o $@
 $(CHECK_DIR)/%-host-zig: tools/%.c | $(CHECK_DIR)
@@ -89,12 +112,20 @@ $(CHECK_DIR)/%-host-musl: tools/%.c | $(CHECK_DIR)
 
 EXTENSION_PROFILES := host-gcc gcc standalone-gcc host-zig zig standalone-zig tcc standalone-tcc host-musl zig-musl
 EXTENSION_BINS := $(addprefix $(CHECK_DIR)/extension_bench-,$(EXTENSION_PROFILES))
+DNS_PACKET_BENCH := $(addprefix $(CHECK_DIR)/dns_packet_bench-,$(EXTENSION_PROFILES))
+$(DNS_PACKET_BENCH): tools/dns_packet_fixture.h include/arpa/nameser.h include/resolv.h
+$(DNS_PACKET_BENCH) $(EXTENSION_BINS): tools/profile_bench.h
+.PHONY: dns-packet-shootout
+dns-packet-shootout: $(DNS_PACKET_BENCH) tools/profile_shootout.py
+	python3 tools/profile_shootout.py --out $(OUT)/dns-packet-shootout.csv \
+		$(foreach p,$(EXTENSION_PROFILES),$(p)=$(CHECK_DIR)/dns_packet_bench-$(p))
+
 .PHONY: extension-shootout
 extension-shootout: $(EXTENSION_BINS) tools/profile_shootout.py
 	python3 tools/profile_shootout.py --out $(OUT)/extension-shootout.csv \
 		$(foreach p,$(EXTENSION_PROFILES),$(p)=$(CHECK_DIR)/extension_bench-$(p))
 
-shootout-matrix: extension-shootout
+shootout-matrix: extension-shootout dns-packet-shootout
 
 .PHONY: smoke-pty-session
 $(CHECK_DIR)/pty_session_smoke-%: private CHECK_FLAGS += -Wl,--wrap=fork,--wrap=setsid,--wrap=dup2
@@ -135,6 +166,7 @@ smoke-threads: $(THREAD_SMOKES)
 smoke-matrix: smoke-threads
 
 THREAD_PROFILES := host-gcc host-musl $(CHECK_STATIC)
+$(addprefix $(CHECK_DIR)/threads_bench-,$(THREAD_PROFILES)): tools/profile_bench.h
 .PHONY: threads-shootout
 threads-shootout: $(addprefix $(CHECK_DIR)/threads_bench-,$(THREAD_PROFILES)) tools/profile_shootout.py
 	python3 tools/profile_shootout.py --out $(OUT)/threads-shootout.csv \

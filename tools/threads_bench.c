@@ -3,21 +3,7 @@
 #include <threads.h>
 #include <time.h>
 
-static unsigned long long now_ns(void)
-{
-  struct timespec t;
-  if (clock_gettime(CLOCK_MONOTONIC, &t)) return 0;
-  return (unsigned long long)t.tv_sec * 1000000000 + t.tv_nsec;
-}
-
-#define SAMPLE(name, count, test) do {                                       \
-  int sum = 0;                                                               \
-  unsigned long long start = now_ns();                                       \
-  for (int i = 0; i < (count); ++i) sum += (test);                           \
-  unsigned long long end = now_ns();                                         \
-  if (sum != (count) || !start || end <= start) return __LINE__;             \
-  printf("%s,%d,%llu,%d\n", name, count, end - start, sum);                  \
-} while (0)
+#include "profile_bench.h"
 
 static once_flag flag = ONCE_FLAG_INIT;
 static int initialized;

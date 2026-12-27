@@ -4,7 +4,7 @@ ARMV7_RUN ?=
 ARMV7_FLAGS := -U_FORTIFY_SOURCE -ffreestanding -fno-builtin -fno-stack-protector \
 	-fno-tree-loop-distribute-patterns -fno-pie -ffunction-sections -fdata-sections
 ARMV7_CFLAGS := -O2 -Wall -Wextra -Werror $(ARMV7_FLAGS) -DNELIBC_STANDALONE -Iinclude
-ARMV7_NELUA := $(addprefix $(OUT)/,$(addsuffix -armv7.o,memory string ctype inet getenv stdlib_int))
+ARMV7_NELUA := $(addprefix $(OUT)/,$(addsuffix -armv7.o,memory string ctype $(NETWORK_MODULES) getenv stdlib_int))
 ARMV7_C := $(addprefix $(OUT)/,$(addsuffix -armv7.o,boot-linux linux inet_globals dns_name auxv_linux))
 ARMV7_OBJS := $(OUT)/start-linux-armv7.o $(ARMV7_C) $(ARMV7_NELUA)
 ARMV7_LIB := $(OUT)/libnelibc-standalone-armv7-gcc.a
@@ -31,10 +31,11 @@ $(ARMV7_LIB): $(ARMV7_OBJS)
 	$(AR) rcsD $@.tmp $^
 	mv $@.tmp $@
 
-ARMV7_SMOKES := $(addprefix $(OUT)/,$(addsuffix -armv7-gcc,standalone integer dns-name socket))
+ARMV7_SMOKES := $(addprefix $(OUT)/,$(addsuffix -armv7-gcc,standalone integer dns-name dns-packet socket))
 $(OUT)/standalone-armv7-gcc: tools/standalone_armv7_smoke.c
 $(OUT)/integer-armv7-gcc: tools/integer_smoke.c
 $(OUT)/dns-name-armv7-gcc: tools/dns_name_smoke.c
+$(OUT)/dns-packet-armv7-gcc: tools/dns_packet_smoke.c
 $(OUT)/socket-armv7-gcc: tools/socket_smoke.c
 $(ARMV7_SMOKES): $(ARMV7_LIB) armv7.mk
 	$(ARMV7_CC) $(ARMV7_CFLAGS) -MMD -MP -nostdlib -static -no-pie \

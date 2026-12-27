@@ -1,0 +1,163 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- The public resolver dictionary contains a message base, zero or more
+-- prior names, and a null slot. Pack a complete name in scratch first so
+-- invalid input or insufficient room leaves both caller buffers unchanged.
+local Name: type = @record{
+  wire: [255]byte, offsets: [127]byte, count: cint, size: cint
+}
+local Bytes: type = @*[0]byte
+local Slots: type = @*[0]Bytes
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function memcpy(dst: pointer, src: pointer, n: csize): pointer <cimport> end
+
+local function invalid(): cint <inline>
+## if NELIBC_GLIBC_RESOLV then
+  nelibc_errno_location()[0] = 90 -- EMSGSIZE
+## end
+  return -1
+end
+
+local function encode(text: *const [0]byte, name: *Name): boolean
+  local cursor: cint = 0
+  local pos: cint = 0
+  name.count = 0
+  if text[0] == 46 and text[1] == 0 then cursor = 1 end -- root
+  while text[cursor] ~= 0 do
+    if name.count == 127 or text[cursor] == 46 then return false end
+    local start = pos
+    name.offsets[name.count] = (@byte)(pos)
+    name.count = name.count + 1
+    pos = pos + 1
+    repeat
+      if pos >= 254 or pos - start > 63 then return false end
+      local ch = text[cursor]
+      cursor = cursor + 1
+## if NELIBC_GLIBC_RESOLV then
+      -- Match glibc dn_expand's presentation escapes, including decimal
+      -- escapes for a NUL or non-printing octet inside a label.
+      if ch == 92 then
+        ch = text[cursor]
+        if ch == 0 then return false end
+        cursor = cursor + 1
+        if ch >= 48 and ch <= 57 then
+          local number = (@cint)(ch) - 48
+          for i: cint = 1, 2 do
+            local digit = text[cursor]
+            if digit < 48 or digit > 57 then return false end
+            number = number * 10 + (@cint)(digit) - 48
+            cursor = cursor + 1
+          end
+          if number > 255 then return false end
+          ch = (@byte)(number)
+        end
+      end
+## end
+      name.wire[pos] = ch
+      pos = pos + 1
+    until text[cursor] == 46 or text[cursor] == 0
+    name.wire[start] = (@byte)(pos - start - 1)
+    if text[cursor] == 46 then cursor = cursor + 1 end
+  end
+  name.wire[pos] = 0
+  name.size = pos + 1
+  return true
+end
+
+local function fold(ch: byte): byte <inline>
+## if NELIBC_GLIBC_RESOLV then
+  -- glibc reuses prior spelling. musl matches literal label bytes.
+  if ch >= 65 and ch <= 90 then return ch + 32 end
+## end
+  return ch
+end
+
+-- A pointer must refer to an earlier part of the message. Narrow the
+-- boundary on every hop, which also terminates cycles in stale entries.
+local function match_suffix(name: *Name, base: Bytes, start: cint, limit: cint,
+    prefix: *cint, target: *cint): void
+  local offsets: [127]cushort <noinit>
+  local n: cint = 0
+  local p = start
+  local size: cint = 1
+  while true do
+    if p >= limit then return end
+    local length = (@cint)(base[p])
+    if length == 0 then break end
+    if length >= 192 then
+      if p + 1 >= limit then return end
+      p = (length - 192) * 256 + (@cint)(base[p+1])
+      limit = start
+      start = p
+    else
+      size = size + 1 + length
+      if length > 63 or size > 255 then return end
+      offsets[n] = (@cushort)(p)
+      n = n + 1
+      p = p + 1 + length
+    end
+  end
+  local i = name.count
+  while i > 0 and n > 0 do
+    i = i - 1
+    n = n - 1
+    local a = (@cint)(name.offsets[i])
+    local b = (@cint)(offsets[n])
+    local length = (@cint)(name.wire[a])
+    if length ~= base[b] then return end
+    for j: cint = 1, length do
+      if fold(name.wire[a+j]) ~= fold(base[b+j]) then return end
+    end
+    -- A label can end past 16 KiB if its length octet is addressable.
+    if b < 16384 and a < $prefix then
+      $prefix = a
+      $target = b
+    end
+  end
+end
+
+local function dn_comp(text: *const [0]byte, dest: Bytes, space: cint, slots: Slots,
+    last: Slots): cint <cexport, codename 'dn_comp'>
+  local name: Name <noinit>
+  if space <= 0 or not encode(text, &name) then return invalid() end
+  local prefix = name.size
+  local target: cint = -1
+  local save: Slots = nilptr
+  if slots ~= nilptr and (last == nilptr or (@usize)(slots) < (@usize)(last)) and
+      slots[0] ~= nilptr and (@usize)(dest) >= (@usize)(slots[0]) and name.count > 0 then
+    local base = slots[0]
+    local size = (@usize)(dest) - (@usize)(base)
+    if size <= 65535 then
+      local i: csize = 1
+      while last == nilptr or (@usize)(&slots[i]) < (@usize)(last) do
+        local entry = slots[i]
+        if entry == nilptr then
+          if size < 16384 and last ~= nilptr and (@usize)(&slots[i+1]) < (@usize)(last) then
+            save = (@Slots)(&slots[i])
+          end
+          break
+        end
+        if (@usize)(entry) >= (@usize)(base) and (@usize)(entry) < (@usize)(dest) then
+          local start = (@cint)((@usize)(entry) - (@usize)(base))
+          match_suffix(&name, base, start, (@cint)(size), &prefix, &target)
+          if prefix == 0 then break end
+        end
+        i = i + 1
+      end
+    end
+  end
+  local length = prefix
+  if target >= 0 then length = length + 2 end
+  if length > space then return invalid() end
+  if prefix > 0 then memcpy(dest, &name.wire[0], (@csize)(prefix)) end
+  if target >= 0 then
+    dest[prefix] = (@byte)(0xc0 | (target >> 8))
+    dest[prefix+1] = (@byte)(target)
+  end
+  if save ~= nilptr and length > 2 then
+    save[0] = dest
+    save[1] = nilptr
+  end
+  return length
+end

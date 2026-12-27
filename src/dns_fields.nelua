@@ -1,0 +1,12 @@
+-- Shared by the public integer helpers and the record parser. Do not
+-- assume alignment of DNS integer fields or the packet base.
+global nelibc_dns: type = @record{}
+
+function nelibc_dns.get16(source: *const [0]byte): cuint <inline>
+  return ((@cuint)(source[0]) << 8) | (@cuint)(source[1])
+end
+
+function nelibc_dns.get32(source: *const [0]byte): culong <inline>
+  return ((@culong)(source[0]) << 24) | ((@culong)(source[1]) << 16) |
+      ((@culong)(source[2]) << 8) | (@culong)(source[3])
+end

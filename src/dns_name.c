@@ -2,6 +2,7 @@
  * These helpers allow forward references. The resolver's packet parser has
  * stricter rules about where compression pointers may point. */
 #define _DEFAULT_SOURCE 1
+#include <arpa/nameser.h>
 #include <errno.h>
 #include <resolv.h>
 #include <stddef.h>
@@ -104,4 +105,39 @@ int dn_skipname(const unsigned char *src, const unsigned char *end)
     if (len + 1 >= (size_t)(end - p)) return bad_name();
     p += len + 1;
   }
+}
+
+int ns_name_uncompress(const unsigned char *base, const unsigned char *end,
+                       const unsigned char *src, char *dest, size_t space)
+{
+  /* Even if every byte required a decimal escape, 1025 bytes would suffice. */
+  int n = dn_expand(base, end, src, dest, space < NS_MAXDNAME ? (int)space : NS_MAXDNAME);
+#if DNS_ESCAPE_LABELS
+  if (n > 0 && !dest[0]) {
+    if (space < 2) n = -1;
+    else { dest[0] = '.'; dest[1] = 0; }
+  }
+#endif
+  if (n < 0) errno = EMSGSIZE;
+  return n;
+}
+
+/* musl's macro references this table in the same archive member as its
+ * ns_parserr. Supply the table here so the linker needs only one parser. */
+#ifdef ns_msg_getflag
+#undef ns_msg_getflag
+#define DNS_FLAGS _ns_flagdata
+const struct _ns_flagdata _ns_flagdata[16] = {
+#else
+#define DNS_FLAGS dns_flags
+static const struct { int mask, shift; } dns_flags[] = {
+#endif
+  {0x8000, 15}, {0x7800, 11}, {0x0400, 10}, {0x0200, 9}, {0x0100, 8},
+  {0x0080, 7}, {0x0040, 6}, {0x0020, 5}, {0x0010, 4}, {0x000f, 0}
+};
+
+int ns_msg_getflag(ns_msg msg, int flag)
+{
+  if ((unsigned)flag >= ns_f_max) return 0;
+  return (msg._flags & DNS_FLAGS[flag].mask) >> DNS_FLAGS[flag].shift;
 }

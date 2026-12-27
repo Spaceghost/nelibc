@@ -385,13 +385,14 @@ end
 
 -- <arpa/nameser.h> integer fields are always encoded in network byte order.
 -- The 32-bit functions use unsigned long at the C ABI boundary, as in musl.
+require './dns_fields.nelua'
+
 local function ns_get16(source: *const [0]byte): cuint <cexport, codename 'ns_get16'>
-  return ((@cuint)(source[0]) << 8) | (@cuint)(source[1])
+  return nelibc_dns.get16(source)
 end
 
 local function ns_get32(source: *const [0]byte): culong <cexport, codename 'ns_get32'>
-  return ((@culong)(source[0]) << 24) | ((@culong)(source[1]) << 16) |
-      ((@culong)(source[2]) << 8) | (@culong)(source[3])
+  return nelibc_dns.get32(source)
 end
 
 local function ns_put16(value: cuint, destination: *[0]byte): void <cexport, codename 'ns_put16'>

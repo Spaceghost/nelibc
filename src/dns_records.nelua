@@ -1,0 +1,135 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- Public <arpa/nameser.h> packet readers. The resolver has its own stricter
+-- rules for accepting responses from the network. This interface borrows
+-- the caller's packet and expands names only when a record is requested.
+local Bytes: type = @*const [0]byte
+local Message: type = @record{
+  base: Bytes, limit: Bytes, id: cushort, flags: cushort, counts: [4]cushort,
+  sections: [4]Bytes, section: cint, next_index: cint, cursor: Bytes
+}
+local Record: type = @record{
+  name: [1025]cchar, kind: cushort, class: cushort, ttl: cuint,
+  length: cushort, data: Bytes
+}
+
+require './dns_fields.nelua'
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function dn_skipname(p: Bytes, limit: Bytes): cint <cimport> end
+local function ns_name_uncompress(base: Bytes, limit: Bytes, p: Bytes,
+    out: *cchar, size: csize): cint <cimport> end
+
+local function malformed(): cint <inline>
+  nelibc_errno_location()[0] = 90 -- EMSGSIZE
+  return -1
+end
+
+local function no_record(): cint <inline>
+  nelibc_errno_location()[0] = 19 -- ENODEV
+  return -1
+end
+
+local function advance(p: Bytes, n: cint): Bytes <inline>
+  return (@Bytes)(&p[n])
+end
+
+local function fits(p: Bytes, limit: Bytes, n: cint): boolean <inline>
+  return (@usize)(p) <= (@usize)(limit) and (@usize)(limit) - (@usize)(p) >= (@usize)(n)
+end
+
+local function ns_skiprr(start: Bytes, limit: Bytes, section: cint, count: cint): cint
+    <cexport, codename 'ns_skiprr'>
+  if section < 0 or section >= 4 or count < 0 then return no_record() end
+  local p = start
+  local fixed: cint = 10
+  if section == 0 then fixed = 4 end
+  while count > 0 do
+    local n = dn_skipname(p, limit)
+    if n < 0 then return malformed() end
+    p = advance(p, n)
+    if not fits(p, limit, fixed) then return malformed() end
+    local length: cint = 0
+    if section ~= 0 then length = (@cint)(nelibc_dns.get16(advance(p, 8))) end
+    p = advance(p, fixed)
+    if length > 0 then
+      if not fits(p, limit, length) then return malformed() end
+      p = advance(p, length)
+    end
+    count = count - 1
+  end
+  local skipped = (@usize)(p) - (@usize)(start)
+  if skipped > 0x7fffffff then return malformed() end
+  return (@cint)(skipped)
+end
+
+local function ns_initparse(packet: Bytes, size: cint, msg: *Message): cint
+    <cexport, codename 'ns_initparse'>
+  if size < 12 then return malformed() end
+  local limit = advance(packet, size)
+  msg.base = packet
+  msg.limit = limit
+  msg.id = (@cushort)(nelibc_dns.get16(packet))
+  msg.flags = (@cushort)(nelibc_dns.get16(advance(packet, 2)))
+  local p = advance(packet, 12)
+  for section: cint = 0, 3 do
+    local count = (@cint)(nelibc_dns.get16(advance(packet, 4 + section * 2)))
+    msg.counts[section] = (@cushort)(count)
+    if count > 0 then
+      msg.sections[section] = p
+      local n = ns_skiprr(p, limit, section, count)
+      if n < 0 then return -1 end
+      p = advance(p, n)
+    else
+      msg.sections[section] = nilptr
+    end
+  end
+  if p ~= limit then return malformed() end
+  msg.section = 4
+  msg.next_index = -1
+  msg.cursor = nilptr
+  return 0
+end
+
+local function ns_parserr(msg: *Message, section: cint, index: cint, rr: *Record): cint
+    <cexport, codename 'ns_parserr'>
+  if section < 0 or section >= 4 then return no_record() end
+  local p = msg.sections[section]
+  local next_index: cint = 0
+  if msg.section == section and (index == -1 or index >= msg.next_index) then
+    p = msg.cursor
+    next_index = msg.next_index
+  end
+  if index == -1 then index = next_index end
+  if index < 0 or index >= (@cint)(msg.counts[section]) then return no_record() end
+  if index > next_index then
+    local skip = ns_skiprr(p, msg.limit, section, index - next_index)
+    if skip < 0 then return -1 end
+    p = advance(p, skip)
+  end
+  local n = ns_name_uncompress(msg.base, msg.limit, p, &rr.name[0], #rr.name)
+  if n < 0 then return -1 end
+  p = advance(p, n)
+  if not fits(p, msg.limit, 4) then return malformed() end
+  rr.kind = (@cushort)(nelibc_dns.get16(p))
+  rr.class = (@cushort)(nelibc_dns.get16(advance(p, 2)))
+  p = advance(p, 4)
+  if section == 0 then
+    rr.ttl = 0
+    rr.length = 0
+    rr.data = nilptr
+  else
+    if not fits(p, msg.limit, 6) then return malformed() end
+    rr.ttl = (@cuint)(nelibc_dns.get32(p))
+    rr.length = (@cushort)(nelibc_dns.get16(advance(p, 4)))
+    p = advance(p, 6)
+    if not fits(p, msg.limit, rr.length) then return malformed() end
+    rr.data = p
+    p = advance(p, rr.length)
+  end
+  -- Only a successful read advances the implicit (-1) iterator.
+  msg.section = section
+  msg.next_index = index + 1
+  msg.cursor = p
+  return 0
+end

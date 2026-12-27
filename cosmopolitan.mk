@@ -17,6 +17,8 @@ $(COSMO_NELUA_CACHE):
 $(OUT)/cosmo/%.o: src/%.nelua cosmopolitan.mk | $(OUT)/cosmo $(COSMO_NELUA_CACHE)
 	$(NELUA_COMMAND) --cache-dir '$(COSMO_NELUA_CACHE)' -B -r --cc '$(COSMOCC)' --cflags='$(COSMOFLAGS)' -o $@ $<
 
+$(OUT)/cosmo/inet.o: src/dns_fields.nelua
+
 $(OUT)/cosmo/%.o: src/%.S cosmopolitan.mk | $(OUT)/cosmo
 	$(COSMOCC) -c $< -o $@
 

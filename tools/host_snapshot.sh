@@ -25,6 +25,8 @@ MODULES='
 string_locale src/string_locale_standalone.nelua
 string src/string.nelua
 inet src/inet.nelua
+dns_records src/dns_records.nelua
+dns_comp src/dns_comp.nelua
 memory src/memory.nelua
 ctype src/ctype.nelua
 stdlib src/stdlib.nelua
