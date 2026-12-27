@@ -164,6 +164,21 @@ working-directory changes, and synchronous child setup errors on Zig/glibc,
 GCC/glibc, Zig/musl, and TinyCC/glibc. It avoids standalone validation details
 that differ between host libcs.
 
+### Use C11 threads
+
+Standalone x86-64 and AArch64 provide `<threads.h>` over the existing
+pthread runtime. A C11 start function takes a `void *` and returns an
+`int`. `thrd_join` also returns values passed to `thrd_exit` through its
+result pointer. Mutexes, conditions, once flags and thread-specific storage
+share the underlying pthread implementation. Use C11 result codes such
+as `thrd_busy` and `thrd_timedout`. Hybrid programs use the host's C11 API.
+
+Run `make smoke-threads` on x86-64 or `make smoke-threads-aarch64-gcc`
+on AArch64. Both cover timed waits, signal interruption, recursive locks,
+thread identity, detachment and destructor iteration. `make threads-shootout`
+measures uncontended lock pairs, completed once flags, key reads and
+create/join cycles on x86-64.
+
 ### Run a child on a pseudo-terminal
 
 Use `openpty` or `forkpty` from `<pty.h>` on Linux. In the parent, `forkpty`

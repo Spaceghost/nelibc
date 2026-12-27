@@ -97,3 +97,19 @@ int-profile-shootout: $(addprefix $(CHECK_DIR)/int_bench-,$(EXTENSION_PROFILES))
 		$(foreach p,$(EXTENSION_PROFILES),$(p)=$(CHECK_DIR)/int_bench-$(p))
 
 shootout-matrix: int-profile-shootout
+
+.PHONY: smoke-threads
+THREAD_SMOKES := $(addprefix $(CHECK_DIR)/threads_smoke-,$(CHECK_STATIC))
+$(THREAD_SMOKES): include/threads.h
+smoke-threads: $(THREAD_SMOKES)
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+smoke-matrix: smoke-threads
+
+THREAD_PROFILES := host-gcc host-musl $(CHECK_STATIC)
+.PHONY: threads-shootout
+threads-shootout: $(addprefix $(CHECK_DIR)/threads_bench-,$(THREAD_PROFILES)) tools/profile_shootout.py
+	python3 tools/profile_shootout.py --out $(OUT)/threads-shootout.csv \
+		$(foreach p,$(THREAD_PROFILES),$(p)=$(CHECK_DIR)/threads_bench-$(p))
+
+shootout-matrix: threads-shootout

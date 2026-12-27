@@ -9,6 +9,7 @@ local SYS_MPROTECT: culong <comptime> = 10
 local SYS_MUNMAP: culong <comptime> = 11
 local SYS_RT_SIGPROCMASK: culong <comptime> = 14
 local SYS_SCHED_YIELD: culong <comptime> = 23
+local SYS_NANOSLEEP: culong <comptime> = 30
 local SYS_GETPID: culong <comptime> = 34
 local SYS_EXIT: culong <comptime> = 55
 local SYS_FLOCK: culong <comptime> = 60
@@ -108,7 +109,8 @@ local PthreadContext: type = @record{
   rwlock_waiting_on: pointer,
   rwlock_waiting_priority: cint,
   rwlock_waiting_policy: cint,
-  rwlock_waiting_kind: cint
+  rwlock_waiting_kind: cint,
+  c11_start: function(pointer): cint
 }
 local PthreadJoinCleanup: type = @record{
   context: *PthreadContext,
@@ -1304,7 +1306,14 @@ local function pthread_trampoline(argument: pointer): cint <cexport, codename 'n
   -- acted on at the first cancellation point inside the start routine,
   -- after any pthread_cleanup_push before it (as musl; libc-test
   -- functional/pthread_cancel cancels right after pthread_create).
-  context.result = context.start(context.arg)
+  if context.c11_start ~= nilptr then
+    -- C11 start functions return int. Keep their ABI distinct from the
+    -- pthread callback and use the existing join slot for the result.
+    local code = context.c11_start(context.arg)
+    context.result = (@pointer)((@usize)((@cuint)(code)))
+  else
+    context.result = context.start(context.arg)
+  end
   pthread_context_exit(context, context.result)
   return 0
 end
@@ -3972,14 +3981,16 @@ local function pthread_once(control: *[0]cint, init_routine: function(): void): 
   end
 end
 
-local function pthread_create(thread: *[0]pointer, attr: *PthreadAttr, start: function(pointer): pointer, arg: pointer): cint <cexport, codename 'pthread_create'>
-  if thread == nilptr or start == nilptr then return 22 end -- EINVAL
+local function create_thread(thread: *[0]pointer, attr: *PthreadAttr,
+    start: function(pointer): pointer, c11_start: function(pointer): cint, arg: pointer): cint
+  if thread == nilptr or (start == nilptr and c11_start == nilptr) then return 22 end -- EINVAL
   local default_attr: PthreadAttr
   if attr == nilptr then
     pthread_default_attr_lock_acquire()
     pthread_default_attr_ensure_initialized()
     pthread_attr_copy(&default_attr, &default_thread_attr)
     pthread_default_attr_lock_release()
+    if c11_start ~= nilptr then default_attr.detachstate = 0 end -- always joinable
     attr = &default_attr
   end
   local stacksize: csize = STACK_SIZE
@@ -4009,7 +4020,7 @@ local function pthread_create(thread: *[0]pointer, attr: *PthreadAttr, start: fu
   local signal_error = nelibc_thread_cancel_signal_install()
   if signal_error ~= 0 then return signal_error end
   pthread_current_context()
-  local object = nelibc_malloc(1024_csize)
+  local object = nelibc_malloc(#PthreadObject)
   -- POSIX gives EAGAIN, not ENOMEM, when pthread_create lacks resources.
   if object == nilptr then return 11 end -- EAGAIN
   local tid_word = nelibc_thread_tid_slot_alloc()
@@ -4020,6 +4031,7 @@ local function pthread_create(thread: *[0]pointer, attr: *PthreadAttr, start: fu
   local state = (@*PthreadObject)(object)
   state.magic = PTHREAD_OBJECT_MAGIC
   state.context.start = start
+  state.context.c11_start = c11_start
   state.context.arg = arg
   state.context.result = nilptr
   state.context.handle = &state.handle
@@ -4118,6 +4130,11 @@ local function pthread_create(thread: *[0]pointer, attr: *PthreadAttr, start: fu
     (@culong)((@usize)(&state.context.startup_gate)), 129_culong,
     1_culong, 0_culong, 0_culong, 0_culong)
   return 0
+end
+
+local function pthread_create(thread: *[0]pointer, attr: *PthreadAttr,
+    start: function(pointer): pointer, arg: pointer): cint <cexport, codename 'pthread_create'>
+  return create_thread(thread, attr, start, nilptr, arg)
 end
 
 local function pthread_join(thread: pointer, result: *[0]pointer): cint <cexport, codename 'pthread_join'>
@@ -4699,4 +4716,140 @@ local function pthread_cleanup_pop(frame: pointer, execute: cint): void
   pthread_cancel_defer_begin()
   pthread_cleanup_pop_frame(context, (@*PthreadCleanupEntry)(frame), execute)
   pthread_cancel_defer_end()
+end
+
+----------------------------------------------------------------------
+-- C11 <threads.h>. Synchronization objects share the pthread storage,
+-- kernel wait paths, once controls and per-thread destructor registry.
+----------------------------------------------------------------------
+local THRD_SUCCESS: cint <comptime> = 0
+local THRD_BUSY: cint <comptime> = 1
+local THRD_ERROR: cint <comptime> = 2
+local THRD_NOMEM: cint <comptime> = 3
+local THRD_TIMEDOUT: cint <comptime> = 4
+
+local function thrd_status(error: cint): cint <inline>
+  if error == 0 then return THRD_SUCCESS end
+  if error == 12 then return THRD_NOMEM end -- ENOMEM
+  if error == 110 then return THRD_TIMEDOUT end -- ETIMEDOUT
+  return THRD_ERROR
+end
+
+local function thrd_create(thread: *[0]pointer, start: function(pointer): cint,
+    arg: pointer): cint <cexport, codename 'thrd_create'>
+  return thrd_status(create_thread(thread, nilptr, nilptr, start, arg))
+end
+
+local function thrd_current(): pointer <cexport, codename 'thrd_current'>
+  return pthread_self()
+end
+
+local function thrd_equal(a: pointer, b: pointer): cint <cexport, codename 'thrd_equal'>
+  return pthread_equal(a, b)
+end
+
+local function thrd_detach(thread: pointer): cint <cexport, codename 'thrd_detach'>
+  return thrd_status(pthread_detach(thread))
+end
+
+local function thrd_join(thread: pointer, result: *[0]cint): cint <cexport, codename 'thrd_join'>
+  local value: pointer = nilptr
+  local error = pthread_join(thread, (@*[0]pointer)(&value))
+  if error == 0 and result ~= nilptr then result[0] = (@cint)((@usize)(value)) end
+  return thrd_status(error)
+end
+
+local function thrd_exit(code: cint): void <cexport, codename 'thrd_exit'>
+  pthread_exit((@pointer)((@usize)((@cuint)(code))))
+end
+
+local function thrd_sleep(duration: *const Timespec, remaining: *Timespec): cint
+    <cexport, codename 'thrd_sleep'>
+  local result = nelibc_sys3(SYS_NANOSLEEP, (@culong)((@usize)(duration)),
+      (@culong)((@usize)(remaining)), 0_culong)
+  if result == 0 then return 0 end
+  if result == -4 then return -1 end -- EINTR
+  return -2
+end
+
+local function thrd_yield(): void <cexport, codename 'thrd_yield'>
+  nelibc_sys3(SYS_SCHED_YIELD, 0_culong, 0_culong, 0_culong)
+end
+
+local function mtx_init(mutex: *PthreadMutex, kind: cint): cint <cexport, codename 'mtx_init'>
+  if kind < 0 or kind > 3 then return THRD_ERROR end
+  -- All Nelibc mutexes support a timed wait. Only recursion changes the kind.
+  if (kind & 1) == 0 then return thrd_status(pthread_mutex_init(mutex, nilptr)) end
+  local attr: PthreadMutexAttr
+  pthread_mutexattr_init(&attr)
+  pthread_mutexattr_settype(&attr, 1)
+  return thrd_status(pthread_mutex_init(mutex, &attr))
+end
+
+local function mtx_destroy(mutex: *PthreadMutex): void <cexport, codename 'mtx_destroy'>
+  pthread_mutex_destroy(mutex)
+end
+
+local function mtx_lock(mutex: *PthreadMutex): cint <cexport, codename 'mtx_lock'>
+  return thrd_status(pthread_mutex_lock(mutex))
+end
+
+local function mtx_timedlock(mutex: *PthreadMutex, deadline: *Timespec): cint
+    <cexport, codename 'mtx_timedlock'>
+  return thrd_status(pthread_mutex_timedlock(mutex, deadline))
+end
+
+local function mtx_trylock(mutex: *PthreadMutex): cint <cexport, codename 'mtx_trylock'>
+  local error = pthread_mutex_trylock(mutex)
+  if error == 16 then return THRD_BUSY end -- EBUSY
+  return thrd_status(error)
+end
+
+local function mtx_unlock(mutex: *PthreadMutex): cint <cexport, codename 'mtx_unlock'>
+  return thrd_status(pthread_mutex_unlock(mutex))
+end
+
+local function cnd_init(cond: *PthreadCond): cint <cexport, codename 'cnd_init'>
+  return thrd_status(pthread_cond_init(cond, nilptr))
+end
+
+local function cnd_destroy(cond: *PthreadCond): void <cexport, codename 'cnd_destroy'>
+  pthread_cond_destroy(cond)
+end
+
+local function cnd_broadcast(cond: *PthreadCond): cint <cexport, codename 'cnd_broadcast'>
+  return thrd_status(pthread_cond_broadcast(cond))
+end
+
+local function cnd_signal(cond: *PthreadCond): cint <cexport, codename 'cnd_signal'>
+  return thrd_status(pthread_cond_signal(cond))
+end
+
+local function cnd_wait(cond: *PthreadCond, mutex: *PthreadMutex): cint <cexport, codename 'cnd_wait'>
+  return thrd_status(pthread_cond_wait(cond, mutex))
+end
+
+local function cnd_timedwait(cond: *PthreadCond, mutex: *PthreadMutex,
+    deadline: *Timespec): cint <cexport, codename 'cnd_timedwait'>
+  return thrd_status(pthread_cond_timedwait(cond, mutex, deadline))
+end
+
+local function call_once(flag: *[0]cint, init: function(): void): void <cexport, codename 'call_once'>
+  pthread_once(flag, init)
+end
+
+local function tss_create(key: *[0]cuint, destructor: pointer): cint <cexport, codename 'tss_create'>
+  return thrd_status(pthread_key_create(key, destructor))
+end
+
+local function tss_delete(key: cuint): void <cexport, codename 'tss_delete'>
+  pthread_key_delete(key)
+end
+
+local function tss_get(key: cuint): pointer <cexport, codename 'tss_get'>
+  return pthread_getspecific(key)
+end
+
+local function tss_set(key: cuint, value: pointer): cint <cexport, codename 'tss_set'>
+  return thrd_status(pthread_setspecific(key, value))
 end

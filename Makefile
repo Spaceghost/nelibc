@@ -673,13 +673,19 @@ $(OUT)/libnelibc-standalone-aarch64-gcc.a: $(OUT)/boot-linux-aarch64-standalone.
 	mv $@.tmp $@
 
 $(OUT)/auxv-aarch64-gcc: tools/auxv_smoke.c include/sys/auxv.h
+$(OUT)/threads-aarch64-gcc: tools/threads_smoke.c include/threads.h
 $(OUT)/dirent-aarch64-gcc: tools/dirent_aarch64_smoke.c
 $(OUT)/binary128-stdio-aarch64-gcc: tools/binary128_stdio_smoke.c
-$(OUT)/binary128-stdio-aarch64-gcc $(OUT)/dirent-aarch64-gcc $(OUT)/auxv-aarch64-gcc: $(OUT)/libnelibc-standalone-aarch64-gcc.a
+$(OUT)/binary128-stdio-aarch64-gcc $(OUT)/dirent-aarch64-gcc $(OUT)/auxv-aarch64-gcc \
+	$(OUT)/threads-aarch64-gcc: $(OUT)/libnelibc-standalone-aarch64-gcc.a
 	$(AARCH64_CC) -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -no-pie \
 		-DNELIBC_STANDALONE -Iinclude -nostdlib -static -Wl,-u,_start,-e,_start,--gc-sections $(filter %.c,$^) $(filter %.a,$^) -lgcc -o $@
 
-.PHONY: smoke-auxv-aarch64-gcc smoke-dirent-aarch64-gcc
+.PHONY: smoke-auxv-aarch64-gcc smoke-dirent-aarch64-gcc smoke-threads-aarch64-gcc
+smoke-threads-aarch64-gcc: $(OUT)/threads-aarch64-gcc
+	@test -z "$$($(NM) -u $<)"
+	$(AARCH64_RUN) $<
+
 smoke-auxv-aarch64-gcc: $(OUT)/auxv-aarch64-gcc
 	@undefined=$$($(NM) -u $<) && test -z "$$undefined"
 	$(AARCH64_RUN) $<
