@@ -67,7 +67,7 @@ local function nelibc_grouping_separator_length(): cint <cimport> end
 local function nelibc_grouping_separator_byte(index: cint): cint <cimport> end
 local function openat(dirfd: cint, pathname: *const void, flags: cint, mode: cuint): cint <cimport> end
 local function unlinkat(dirfd: cint, pathname: *const void, flags: cint): cint <cimport> end
-local function getpid(): cint <cimport> end
+local function nelibc_tmpfile_fd(): cint <cimport> end
 local function nelibc_raw_fcntl(fd: cint, command: cint, argument: culong): cint <cimport> end
 local function close(fd: cint): cint <cimport> end
 -- Two allocators on purpose. Memory that crosses the API boundary (FILE
@@ -148,7 +148,6 @@ local all_streams: *FILE = &stdin_FILE
 local stream_list_lock_word: cint = 0
 local stream_list_lock_owner: cint = 0
 local stream_list_lock_depth: cint = 0
-local tmpfile_sequence: culonglong = 0
 
 local STREAM_EOF: cuint <comptime> = 1
 local STREAM_ERROR: cuint <comptime> = 2
@@ -3024,76 +3023,15 @@ local function fileno(stream: *FILE): cint <cexport, codename 'fileno'>
 end
 
 local function tmpfile(): *FILE <cexport, codename 'tmpfile'>
-  local prefix: *[0]byte = (@*[0]byte)('/tmp/nelibc-tmp-'_cstring)
-  local prefix_length: csize = 0
-  while prefix[prefix_length] ~= 0 do prefix_length = prefix_length + 1 end
-  local attempt: cint = 0
-  while attempt < 128 do
-    stream_list_lock()
-    tmpfile_sequence = tmpfile_sequence + 1
-    if tmpfile_sequence == 0 then tmpfile_sequence = 1 end
-    local sequence: culonglong = tmpfile_sequence
-    stream_list_unlock()
-
-    local pathname: [64]byte
-    local path_length: csize = 0
-    memcpy((@pointer)(&pathname[0]), (@pointer)(prefix), prefix_length)
-    path_length = prefix_length
-    local pid_digits: [16]byte
-    local pid_count: csize = 0
-    local pid_value: cuint = (@cuint)(getpid())
-    repeat
-      pid_digits[pid_count] = (@byte)(48 + pid_value % 10)
-      pid_count = pid_count + 1
-      pid_value = pid_value // 10
-    until pid_value == 0
-    while pid_count > 0 do
-      pid_count = pid_count - 1
-      pathname[path_length] = pid_digits[pid_count]
-      path_length = path_length + 1
-    end
-    pathname[path_length] = 45
-    path_length = path_length + 1
-    local sequence_digits: [24]byte
-    local sequence_count: csize = 0
-    repeat
-      sequence_digits[sequence_count] = (@byte)(48 + sequence % 10)
-      sequence_count = sequence_count + 1
-      sequence = sequence // 10
-    until sequence == 0
-    while sequence_count > 0 do
-      sequence_count = sequence_count - 1
-      pathname[path_length] = sequence_digits[sequence_count]
-      path_length = path_length + 1
-    end
-    pathname[path_length] = 0
-
-    local stream: *FILE = fopen((@*[0]cchar)(&pathname[0]), 'w+xe'_cstring)
-    if stream ~= nilptr then
-      if unlinkat(-100, (@pointer)(&pathname[0]), 0) == 0 then return stream end
-      local saved_errno: cint = nelibc_errno_location()[0]
-      close(stream.fd)
-      stream_list_lock()
-      if all_streams == stream then
-        all_streams = stream.next
-      else
-        local previous: *FILE = all_streams
-        while previous ~= nilptr and previous.next ~= stream do previous = previous.next end
-        if previous ~= nilptr then previous.next = stream.next end
-      end
-      stream_list_unlock()
-      free((@pointer)(stream))
-      nelibc_errno_location()[0] = saved_errno
-      return nilptr
-    end
-    if nelibc_errno_location()[0] ~= 17 then
-      unlinkat(-100, (@pointer)(&pathname[0]), 0)
-      return nilptr
-    end -- EEXIST
-    attempt = attempt + 1
+  local fd = nelibc_tmpfile_fd()
+  if fd < 0 then return nilptr end
+  local stream = fdopen(fd, 'w+'_cstring)
+  if stream == nilptr then
+    local saved = nelibc_errno_location()[0]
+    close(fd)
+    nelibc_errno_location()[0] = saved
   end
-  nelibc_errno_location()[0] = 17 -- EEXIST
-  return nilptr
+  return stream
 end
 
 local function close_stream(stream: *FILE, release_stream: boolean): cint

@@ -128,3 +128,14 @@ smoke-socket: $(addprefix $(CHECK_DIR)/socket_smoke-,$(CHECK_PROFILES))
 	done
 
 smoke-matrix: smoke-socket
+
+.PHONY: smoke-tmpfile
+$(CHECK_DIR)/tmpfile_smoke-standalone-%: private CHECK_FLAGS += \
+	-DNELIBC_TMPFILE_FAULTS -Wl,--wrap=nelibc_cancellable_sys6,--wrap=nelibc_sys3
+smoke-tmpfile: $(addprefix $(CHECK_DIR)/tmpfile_smoke-,$(CHECK_PROFILES))
+	@set -e; for exe in $^; do \
+		$(NM) -g --defined-only "$$exe" | grep -q ' T tmpfile$$'; \
+		echo "Running $$exe"; "$$exe"; \
+	done
+
+smoke-matrix: smoke-tmpfile

@@ -56,6 +56,12 @@ static int lookup_service(int reverse)
 }
 #endif
 
+static int temporary(void)
+{
+  FILE *stream = tmpfile();
+  return stream && !fclose(stream);
+}
+
 static int terminal_session(void)
 {
   int master, status;
@@ -79,6 +85,7 @@ int main(void)
 
   int sock = socket(AF_INET, SOCK_STREAM, 0);
   if (sock < 0) return 8;
+  MEASURE("tmpfile_close", 512, temporary(), 1);
   MEASURE("sockatmark", 100000, sockatmark(sock), 0);
   if (close(sock)) return 9;
 

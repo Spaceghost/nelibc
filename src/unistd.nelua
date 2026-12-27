@@ -4876,10 +4876,14 @@ local function pipe2(pipefd: *[0]cint, flags: cint): cint <cexport, codename 'pi
   )))
 end
 
+local O_DIRECTORY: cint <comptime> = #[ccinfo.is_arm64 and 0x4000 or 0x10000]#
+local O_CLOEXEC: cint <comptime> = 0x80000
+local O_TMPFILE: cint <comptime> = 0x400000 | O_DIRECTORY
+
 -- POSIX openat; mode is consumed only when flags request file creation.
 local function openat(dirfd: cint, pathname: *const void, flags: cint, mode: cuint): cint <cexport, codename 'openat'>
   local create_mode: cuint = 0
-  if (flags & 0x40) ~= 0 or (flags & 0x410000) == 0x410000 then
+  if (flags & 0x40) ~= 0 or (flags & O_TMPFILE) == O_TMPFILE then
     create_mode = mode
   end
   local raw_result = nelibc_cancellable_sys6(
@@ -5041,6 +5045,31 @@ end
 
 local function mkostemps(template: *[0]cchar, suffix_length: cint, flags: cint): cint <cexport, codename 'mkostemps'>
   return mkostemps_impl(template, suffix_length, flags)
+end
+
+-- Both stdio profiles use the same private descriptor. Prefer an unnamed
+-- inode, falling back to exclusive creation on older kernels/filesystems.
+local function nelibc_tmpfile_fd(): cint <cexport, codename 'nelibc_tmpfile_fd'>
+  local saved = nelibc_errno_location()[0]
+  local fd = openat(-100, (@pointer)('/tmp'_cstring),
+      O_TMPFILE | O_CLOEXEC | 0x82, 0x180_cuint) -- O_RDWR | O_EXCL, 0600
+  if fd >= 0 then return fd end
+  local err = nelibc_errno_location()[0]
+  -- EOPNOTSUPP, EISDIR, EINVAL, ENOENT or ENOSYS
+  if err ~= 95 and err ~= 21 and err ~= 22 and err ~= 2 and err ~= 38 then return -1 end
+
+  local path: [19]cchar
+  memcpy((@pointer)(&path[0]), (@pointer)('/tmp/nelibc-XXXXXX'_cstring), (@csize)(#path))
+  fd = mkostemp((@*[0]cchar)(&path[0]), O_CLOEXEC)
+  if fd < 0 then return -1 end
+  if unlinkat(-100, (@pointer)(&path[0]), 0) < 0 then
+    err = nelibc_errno_location()[0]
+    close(fd)
+    nelibc_errno_location()[0] = err
+    return -1
+  end
+  nelibc_errno_location()[0] = saved
+  return fd
 end
 
 local function mkdtemp(template: *[0]cchar): *[0]cchar <cexport, codename 'mkdtemp'>
@@ -6126,9 +6155,6 @@ local function fdopendir(fd: cint): pointer <cexport, codename 'fdopendir'>
   end
   return nelibc_dir_stream_create(fd)
 end
-
-local O_DIRECTORY: cint <comptime> = #[ccinfo.is_arm64 and 0x4000 or 0x10000]#
-local O_CLOEXEC: cint <comptime> = 0x80000
 
 local function opendir(pathname: *const [0]cchar): pointer <cexport, codename 'opendir'>
   local pathname: *[0]cchar = (@*[0]cchar)(pathname)
