@@ -503,6 +503,7 @@ int getopt(int argc, char *const argv[], const char *option_string);
 #ifdef __cplusplus
 extern "C" {
 #endif
+char *ttyname(int fd);
 int ttyname_r(int fd, char *name, size_t size);
 #ifdef __cplusplus
 }

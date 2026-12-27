@@ -164,6 +164,24 @@ working-directory changes, and synchronous child setup errors on Zig/glibc,
 GCC/glibc, Zig/musl, and TinyCC/glibc. It avoids standalone validation details
 that differ between host libcs.
 
+### Run a child on a pseudo-terminal
+
+Use `openpty` or `forkpty` from `<pty.h>` on Linux. In the parent, `forkpty`
+returns the child PID and writes the master descriptor. The child returns
+zero with the slave as its controlling terminal on descriptors 0, 1 and 2.
+Nelibc waits for child setup before returning success. Setup failure returns
+`-1` in the parent with the failing `errno`, without publishing a master or
+slave name. Hybrid profiles call the host's `fork` and run its atfork handlers.
+
+`login_tty` from `<utmp.h>` attaches an existing slave to a session.
+Standalone `<utmp.h>` provides this helper only. `ttyname` returns a path
+in static storage. Use `ttyname_r` for caller-owned storage. Both rely on
+`/proc/self/fd` and verify that the path names the open terminal.
+
+Run `make smoke-pty-session pty-helper-diff pty-bridge-diff` for session
+setup, failure cleanup and host comparisons. `make extension-shootout`
+measures `ttyname` and a `forkpty` cycle including child checks and reaping.
+
 ### Resolve a hostname with standalone Nelibc
 
 Use `getaddrinfo`, `freeaddrinfo`, `getnameinfo`, and `gai_strerror` from `<netdb.h>`.

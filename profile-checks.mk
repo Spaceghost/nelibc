@@ -67,3 +67,15 @@ extension-shootout: $(EXTENSION_BINS) tools/profile_shootout.py
 		$(foreach p,$(EXTENSION_PROFILES),$(p)=$(CHECK_DIR)/extension_bench-$(p))
 
 shootout-matrix: extension-shootout
+
+.PHONY: smoke-pty-session
+$(CHECK_DIR)/pty_session_smoke-%: private CHECK_FLAGS += -Wl,--wrap=fork,--wrap=setsid,--wrap=dup2
+smoke-pty-session: $(addprefix $(CHECK_DIR)/pty_session_smoke-,$(CHECK_PROFILES))
+	@set -e; for exe in $^; do \
+		for name in ttyname login_tty forkpty; do \
+			$(NM) -g --defined-only "$$exe" | grep -q " T $$name\$$"; \
+		done; \
+		echo "Running $$exe"; "$$exe"; \
+	done
+
+smoke-matrix: smoke-pty-session

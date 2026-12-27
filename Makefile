@@ -185,13 +185,13 @@ $(OUT)/pty-zig-musl.o: src/termios_standalone.nelua | $(OUT)
 $(OUT)/pty-tcc.o: src/termios_standalone.nelua | $(OUT)
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -D NELIBC_GLIBC_PTY=true -o $@ $<
 
-$(OUT)/pty-lib-zig.o: src/pty_standalone.c include/pty.h | $(OUT)
+$(OUT)/pty-lib-zig.o: src/pty_standalone.c include/pty.h include/utmp.h include/unistd.h | $(OUT)
 	$(ZIG) cc $(ZIGFLAGS) -O2 -fno-builtin -DNELIBC_GLIBC_PTY_BRIDGE -Iinclude -c $< -o $@
-$(OUT)/pty-lib-gcc.o: src/pty_standalone.c include/pty.h | $(OUT)
+$(OUT)/pty-lib-gcc.o: src/pty_standalone.c include/pty.h include/utmp.h include/unistd.h | $(OUT)
 	gcc -O2 -fno-builtin -DNELIBC_GLIBC_PTY_BRIDGE -Iinclude -c $< -o $@
-$(OUT)/pty-lib-zig-musl.o: src/pty_standalone.c include/pty.h | $(OUT)
+$(OUT)/pty-lib-zig-musl.o: src/pty_standalone.c include/pty.h include/utmp.h include/unistd.h | $(OUT)
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -O2 -fno-builtin -Iinclude -c $< -o $@
-$(OUT)/pty-lib-tcc.o: src/pty_standalone.c include/pty.h | $(OUT)
+$(OUT)/pty-lib-tcc.o: src/pty_standalone.c include/pty.h include/utmp.h include/unistd.h | $(OUT)
 	$(TCC) -O2 -fno-builtin -DNELIBC_GLIBC_PTY_BRIDGE -Iinclude -c $< -o $@
 
 # Standalone and hybrid resolv.h share a small object with no stdio dependencies.
@@ -647,7 +647,7 @@ $(OUT)/netif-aarch64-gcc.o: include/net/if.h
 $(OUT)/ifaddrs-aarch64-gcc.o: include/ifaddrs.h include/net/if.h
 $(OUT)/inet_globals-aarch64-gcc.o: include/netinet/in.h
 $(OUT)/dl_standalone-aarch64-gcc.o: include/dlfcn.h
-$(OUT)/pty_standalone-aarch64-gcc.o: include/pty.h
+$(OUT)/pty_standalone-aarch64-gcc.o: include/pty.h include/utmp.h include/unistd.h
 
 $(AARCH64_STDIO_ADAPTERS) $(AARCH64_LIBC_ADAPTERS): $(OUT)/%-aarch64-gcc.o: src/%.c Makefile | $(OUT)
 	$(AARCH64_CC) -O2 $(AARCH64_NELUA_FLAGS) -DNELIBC_STANDALONE -mno-outline-atomics -Iinclude -c $< -o $@
@@ -3442,7 +3442,7 @@ abort-smoke-matrix: abort-smoke-zig abort-smoke-gcc abort-smoke-zig-musl abort-s
 
 standalone-adapters = $(addprefix $(OUT)/,$(addsuffix -standalone-$(1).o,$(STANDALONE_ADAPTERS)))
 STANDALONE_ADAPTER_DEPS := Makefile src/netdb_internal.h include/netdb.h include/net/if.h \
-	include/ifaddrs.h include/netinet/in.h include/pty.h
+	include/ifaddrs.h include/netinet/in.h include/pty.h include/utmp.h include/unistd.h
 STANDALONE_ADAPTER_FLAGS := -O2 -DNELIBC_STANDALONE -ffreestanding -fno-builtin \
 	-fno-stack-protector -fno-sanitize=all -Iinclude
 

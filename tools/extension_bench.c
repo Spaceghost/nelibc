@@ -3,11 +3,14 @@
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <netdb.h>
+#include <pty.h>
 #include <resolv.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/auxv.h>
+#include <sys/wait.h>
 #include <time.h>
+#include <unistd.h>
 
 static unsigned long long now_ns(void)
 {
@@ -36,6 +39,16 @@ static int lookup_service(int reverse)
 }
 #endif
 
+static int terminal_session(void)
+{
+  int master, status;
+  pid_t child = forkpty(&master, NULL, NULL, NULL);
+  if (child < 0) return 0;
+  if (!child) _exit(tcgetsid(0) != getpid() || !isatty(1) || !isatty(2));
+  int ok = waitpid(child, &status, 0) == child && status == 0;
+  return !close(master) && ok;
+}
+
 int main(void)
 {
   static const unsigned char msg[] = {
@@ -46,6 +59,12 @@ int main(void)
   MEASURE("dn_expand", 500000, dn_expand(msg, end, msg+13, name, sizeof name), 6);
   if (strcmp(name, "www.example.com")) return 1;
   MEASURE("dn_skipname", 2000000, dn_skipname(msg+13, end), 6);
+
+  int master, slave;
+  if (openpty(&master, &slave, name, NULL, NULL)) return 6;
+  MEASURE("ttyname", 5000, ttyname(slave) != NULL, 1);
+  if (strcmp(name, ttyname(slave)) || close(slave) || close(master)) return 7;
+  MEASURE("forkpty_wait", 64, terminal_session(), 1);
 
 #if defined(NELIBC_STANDALONE) || defined(NELIBC_REFERENCE)
   MEASURE("getservbyname_r", 2000, lookup_service(0), 80);
