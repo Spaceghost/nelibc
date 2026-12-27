@@ -3,6 +3,7 @@
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <stdio_ext.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
@@ -97,6 +98,27 @@ int main(void)
   CHECK(fgets_unlocked(out, sizeof out, s) == out && !memcmp(out, "z\0w\n", 5));
   CHECK(fgets_unlocked(out, sizeof out, s) == out && !strcmp(out, "last"));
   CHECK(feof_unlocked(s) && !fgets_unlocked(out, sizeof out, s) && !fclose(s));
+
+  s = tmpfile();
+  CHECK(s && __fsetlocking(s, FSETLOCKING_QUERY) == FSETLOCKING_INTERNAL);
+  CHECK(__fsetlocking(s, FSETLOCKING_BYCALLER) == FSETLOCKING_INTERNAL);
+  CHECK(__fsetlocking(s, FSETLOCKING_QUERY) == FSETLOCKING_BYCALLER);
+  counting = 1;
+  flockfile(s);
+  CHECK(locks == 1 && s->lock_depth == 1 && !ftrylockfile(s));
+  CHECK(fputc('x', s) == 'x' && !fflush(s) && !fseek(s, 0, SEEK_SET));
+  CHECK(fgetc(s) == 'x' && locks == 1 && s->lock_depth == 2);
+  counting = 0;
+  CHECK(freopen("/dev/null", "w", s) == s && s->lock_depth == 2);
+  CHECK(__fsetlocking(s, FSETLOCKING_INTERNAL) == FSETLOCKING_BYCALLER);
+  funlockfile(s);
+  funlockfile(s);
+  CHECK(s->lock_depth == 0);
+  counting = 1;
+  CHECK(fputc('y', s) == 'y' && locks == 2);
+  counting = 0;
+  CHECK(!fclose(s));
+  locks = 0;
 
   shared = tmpfile();
   CHECK(shared && !setvbuf(shared, data, _IOFBF, sizeof data));

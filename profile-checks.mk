@@ -45,6 +45,12 @@ smoke-standalone-api: $(addprefix $(CHECK_DIR)/standalone_api_smoke-,$(CHECK_STA
 
 smoke-matrix: smoke-standalone-api
 
+.PHONY: smoke-stdio-ext
+smoke-stdio-ext: $(addprefix $(CHECK_DIR)/stdio_ext_smoke-,host-gcc host-musl $(CHECK_STATIC))
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+smoke-matrix: smoke-stdio-ext
+
 .PHONY: smoke-stdio-unlocked
 $(CHECK_DIR)/stdio_unlocked_smoke-%: private CHECK_FLAGS += -Wl,--wrap=nelibc_stdio_lock
 smoke-stdio-unlocked: $(addprefix $(CHECK_DIR)/stdio_unlocked_smoke-,$(CHECK_STATIC))

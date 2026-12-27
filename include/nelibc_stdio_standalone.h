@@ -22,6 +22,7 @@ struct nelibc_FILE {
   int lock_word;
   int lock_owner;
   int lock_depth;
+  int caller_locking;
   size_t buffer_size;
   unsigned char *user_buffer;
   struct nelibc_FILE *next;

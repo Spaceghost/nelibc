@@ -6,6 +6,7 @@
 #include <pty.h>
 #include <resolv.h>
 #include <stdio.h>
+#include <stdio_ext.h>
 #include <string.h>
 #include <sys/auxv.h>
 #include <sys/wait.h>
@@ -117,6 +118,14 @@ int main(void)
   char line[65];
   MEASURE("fgets_64", BYTES / 64, fgets(line, sizeof line, f) == line && line[63] == 'x', 1);
   funlockfile(f);
+#if defined(NELIBC_STANDALONE) || defined(__GLIBC__)
+  if (__fsetlocking(f, FSETLOCKING_BYCALLER) != FSETLOCKING_INTERNAL) return 10;
+  rewind(f);
+  MEASURE("fputc_bycaller", BYTES, fputc('d', f), 'd');
+  rewind(f);
+  MEASURE("fgetc_bycaller", BYTES, fgetc(f), 'd');
+  if (__fsetlocking(f, FSETLOCKING_INTERNAL) != FSETLOCKING_BYCALLER) return 11;
+#endif
   if (ferror(f) || fclose(f)) return 4;
   for (size_t i = 0; i < sizeof data; ++i) if (data[i] != 'x') return 5;
 #endif

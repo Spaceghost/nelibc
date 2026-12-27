@@ -90,7 +90,20 @@ host libc's wide formatted I/O.
 Standalone `open_wmemstream` grows and publishes a wide-character buffer on
 flush and close; the caller owns the final buffer. Hybrid builds delegate it
 to the host libc.
-Hybrid builds use the selected host libc's stdio implementation.
+Standalone `<stdio_ext.h>` exposes buffer sizes, direction, pending output
+and readable byte spans. Hold `flockfile` across `__freadptr` and
+`__freadptrinc` on a shared stream. Advance only by the reported span.
+`__freadahead` counts all unread bytes including pushback. Wide-oriented
+streams expose no byte spans. `__fpurge` discards buffered data without
+seeking or clearing error indicators. Memory streams write directly into
+their backing store, so purging cannot undo those writes.
+
+`fflush(NULL)` flushes output streams. `_flushlbf` limits that operation to
+line-buffered output. Set `__fsetlocking(stream, FSETLOCKING_BYCALLER)`
+under exclusive access to disable implicit locking on one stream.
+Explicit `flockfile`, `ftrylockfile` and `funlockfile` remain available.
+Run `make smoke-stdio-ext smoke-stdio-unlocked` for the buffer and locking
+checks. Hybrid builds use the selected host's `<stdio_ext.h>`.
 
 To link your own program against the default glibc hybrid archive:
 

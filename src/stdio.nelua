@@ -119,6 +119,7 @@ local FILE: type = @record{
   lock_word: cint,
   lock_owner: cint,
   lock_depth: cint,
+  caller_locking: cint,
   buffer_size: csize,
   user_buffer: *byte,
   next: *FILE,
@@ -164,11 +165,11 @@ local WIDE_FORMAT: cuint <comptime> = 1024
 local FORMAT_COUNT_ONLY: cuint <comptime> = 2048
 local function lseek(fd: cint, offset: clong, whence: cint): clong <cimport> end
 local function stream_lock(stream: *FILE): void <inline>
-  if stream.fd == -2 or stream.fd == -3 or stream.fd == -6 then return end
+  if stream.fd == -2 or stream.fd == -3 or stream.fd == -6 or stream.caller_locking ~= 0 then return end
   nelibc_stdio_lock(&stream.lock_word, &stream.lock_owner, &stream.lock_depth)
 end
 local function stream_unlock(stream: *FILE): void <inline>
-  if stream.fd == -2 or stream.fd == -3 or stream.fd == -6 then return end
+  if stream.fd == -2 or stream.fd == -3 or stream.fd == -6 or stream.caller_locking ~= 0 then return end
   nelibc_stdio_unlock(&stream.lock_word, &stream.lock_owner, &stream.lock_depth)
 end
 local function stream_list_lock(): void <inline>
@@ -181,14 +182,14 @@ local function nelibc_stdio_fork_prepare(): void <cexport, codename 'nelibc_stdi
   stream_list_lock()
   local stream = all_streams
   while stream ~= nilptr do
-    stream_lock(stream)
+    nelibc_stdio_lock(&stream.lock_word, &stream.lock_owner, &stream.lock_depth)
     stream = stream.next
   end
 end
 local function nelibc_stdio_fork_parent(): void <cexport, codename 'nelibc_stdio_fork_parent'>
   local stream = all_streams
   while stream ~= nilptr do
-    stream_unlock(stream)
+    nelibc_stdio_unlock(&stream.lock_word, &stream.lock_owner, &stream.lock_depth)
     stream = stream.next
   end
   stream_list_unlock()
@@ -2586,14 +2587,121 @@ local function clearerr(stream: *FILE): void <cexport, codename 'clearerr'>
   stream_unlock(stream)
 end
 
+-- Explicit locking stays active even when the caller owns synchronization.
 local function flockfile(stream: *FILE): void <cexport, codename 'flockfile'>
-  stream_lock(stream)
+  nelibc_stdio_lock(&stream.lock_word, &stream.lock_owner, &stream.lock_depth)
 end
 local function ftrylockfile(stream: *FILE): cint <cexport, codename 'ftrylockfile'>
   return nelibc_stdio_trylock(&stream.lock_word, &stream.lock_owner, &stream.lock_depth)
 end
 local function funlockfile(stream: *FILE): void <cexport, codename 'funlockfile'>
+  nelibc_stdio_unlock(&stream.lock_word, &stream.lock_owner, &stream.lock_depth)
+end
+
+-- <stdio_ext.h> queries expose the current buffer without taking a lock.
+-- Callers synchronize changes to the locking policy and pointer lifetimes.
+local function fsetlocking(stream: *FILE, mode: cint): cint <cexport, codename '__fsetlocking'>
+  local previous = 1_cint -- FSETLOCKING_INTERNAL
+  if stream.caller_locking ~= 0 then previous = 2 end
+  if mode == 1 or mode == 2 then stream.caller_locking = mode - 1 end
+  return previous
+end
+
+local function freadable(stream: *FILE): cint <cexport, codename '__freadable'>
+  if (stream.flags & READABLE) ~= 0 then return 1 end
+  return 0
+end
+
+local function fwritable(stream: *FILE): cint <cexport, codename '__fwritable'>
+  if (stream.flags & WRITABLE) ~= 0 then return 1 end
+  return 0
+end
+
+local function freading(stream: *FILE): cint <cexport, codename '__freading'>
+  if (stream.flags & (READABLE | WRITABLE)) == READABLE or
+      (stream.flags & LAST_READ) ~= 0 then return 1 end
+  return 0
+end
+
+local function fwriting(stream: *FILE): cint <cexport, codename '__fwriting'>
+  if (stream.flags & (READABLE | WRITABLE)) == WRITABLE or
+      (stream.flags & LAST_WRITE) ~= 0 then return 1 end
+  return 0
+end
+
+local function flbf(stream: *FILE): cint <cexport, codename '__flbf'>
+  if (stream.flags & LINE_BUFFERED) ~= 0 then return 1 end
+  return 0
+end
+
+local function fbufsize(stream: *FILE): csize <cexport, codename '__fbufsize'>
+  return stream.buffer_size
+end
+
+local function fpending(stream: *FILE): csize <cexport, codename '__fpending'>
+  return stream.write_length
+end
+
+local function fseterr(stream: *FILE): void <cexport, codename '__fseterr'>
+  stream.flags = stream.flags | STREAM_ERROR
+end
+
+local function fpurge(stream: *FILE): cint <cexport, codename '__fpurge'>
+  stream_lock(stream)
+  stream.write_length = 0
+  if (stream.flags & LAST_READ) ~= 0 and stream.read_position < stream.read_length then
+    stream.read_position = stream.read_length
+  end
+  stream.has_pushback = 0
+  stream.scan_pushback_length = 0
+  reset_wide_stream_state(stream)
   stream_unlock(stream)
+  return 0
+end
+
+local function freadahead(stream: *FILE): csize <cexport, codename '__freadahead'>
+  if stream.orientation > 0 or (stream.flags & LAST_READ) == 0 then return 0 end
+  local total = (@csize)(stream.scan_pushback_length + stream.has_pushback)
+  if stream.read_position < stream.read_length then
+    total = total + (stream.read_length - stream.read_position)
+  end
+  return total
+end
+
+-- Return one contiguous span in read_bytes order. The low byte of the
+-- pushback slot is at its base on our little-endian standalone targets.
+local function freadptr(stream: *FILE, available: *[0]csize): *const [0]cchar
+    <cexport, codename '__freadptr'>
+  available[0] = 0
+  if stream.orientation > 0 or (stream.flags & LAST_READ) == 0 then return nilptr end
+  if stream.scan_pushback_length > 0 then
+    available[0] = (@csize)(stream.scan_pushback_length)
+    return (@*const [0]cchar)(&stream.scan_pushback[0])
+  end
+  if stream.has_pushback ~= 0 then
+    available[0] = 1
+    return (@*const [0]cchar)(&stream.pushback_value)
+  end
+  if stream.read_position >= stream.read_length then return nilptr end
+  available[0] = stream.read_length - stream.read_position
+  return (@*const [0]cchar)((@usize)(stream_buffer(stream)) + stream.read_position)
+end
+
+local function freadptrinc(stream: *FILE, count: csize): void <cexport, codename '__freadptrinc'>
+  if count == 0 or stream.orientation > 0 or (stream.flags & LAST_READ) == 0 then return end
+  if stream.scan_pushback_length > 0 then
+    if count > (@csize)(stream.scan_pushback_length) then return end
+    stream.scan_pushback_length = stream.scan_pushback_length - (@cint)(count)
+    if stream.scan_pushback_length > 0 then
+      memmove((@pointer)(&stream.scan_pushback[0]), (@pointer)(&stream.scan_pushback[count]),
+          (@csize)(stream.scan_pushback_length))
+    end
+  elseif stream.has_pushback ~= 0 then
+    if count == 1 then stream.has_pushback = 0 end
+  elseif stream.read_position < stream.read_length and
+      count <= stream.read_length - stream.read_position then
+    stream.read_position = stream.read_position + count
+  end
 end
 
 local function remove(pathname: *const [0]cchar): cint <cexport, codename 'remove'>
@@ -2673,7 +2781,6 @@ local function fopen(pathname: *const [0]cchar, mode: *const [0]cchar): *FILE <c
     nelibc_errno_location()[0] = saved_errno
     return nilptr
   end
-  stream.fd = fd
   memset((@pointer)(stream), 0, (@csize)(#FILE))
   stream.fd = fd
   stream.flags = WRITABLE
@@ -3158,7 +3265,7 @@ local function freopen(pathname: *const [0]cchar, mode: *const [0]cchar, stream:
   end
 
   stream_list_lock()
-  stream_lock(stream)
+  flockfile(stream)
   stream_lock(replacement)
   local previous: *FILE = nilptr
   local cursor: *FILE = all_streams
@@ -3170,17 +3277,16 @@ local function freopen(pathname: *const [0]cchar, mode: *const [0]cchar, stream:
     if previous == nilptr then all_streams = replacement.next
     else previous.next = replacement.next end
   end
+  -- Keep the live lock, its depth and the caller's locking policy.
+  -- Never overwrite a lock word another thread may be waiting on.
+  local before = (@usize)(&stream.lock_word) - (@usize)(stream)
+  local after = (@usize)(&stream.buffer_size) - (@usize)(stream)
   local old_next: *FILE = stream.next
-  local old_lock_word: cint = stream.lock_word
-  local old_lock_owner: cint = stream.lock_owner
-  local old_lock_depth: cint = stream.lock_depth
-  memcpy((@pointer)(stream), (@pointer)(replacement), (@csize)(#FILE))
+  memcpy((@pointer)(stream), (@pointer)(replacement), before)
+  memcpy((@pointer)(&stream.buffer_size), (@pointer)(&replacement.buffer_size), (@csize)(#FILE) - after)
   stream.next = old_next
-  stream.lock_word = old_lock_word
-  stream.lock_owner = old_lock_owner
-  stream.lock_depth = old_lock_depth
   stream_unlock(replacement)
-  nelibc_stdio_unlock(&stream.lock_word, &stream.lock_owner, &stream.lock_depth)
+  funlockfile(stream)
   free((@pointer)(replacement))
   stream_list_unlock()
   return stream
@@ -4871,21 +4977,32 @@ local function flush_stream(stream: *FILE): cint <inline>
   return 0
 end
 
-local function fflush_unlocked(stream: *FILE): cint <cexport, codename 'fflush_unlocked'>
-  if stream == nilptr then
-    -- The global traversal owns the list and each stream it visits.
-    stream_list_lock()
-    local cursor = all_streams
-    local status: cint = 0
-    while cursor ~= nilptr do
-      stream_lock(cursor)
-      if flush_stream(cursor) < 0 then status = -1 end
-      stream_unlock(cursor)
-      cursor = cursor.next
+-- Global flushes visit output streams only. Seeking unread input back to
+-- its logical position is specific to an explicit fflush(input).
+local function flush_outputs(lines_only: boolean): cint
+  stream_list_lock()
+  local cursor = all_streams
+  local status: cint = 0
+  while cursor ~= nilptr do
+    stream_lock(cursor)
+    if (cursor.flags & WRITABLE) ~= 0 and
+        (not lines_only or (cursor.flags & LINE_BUFFERED) ~= 0) and
+        (cursor.fd == -5 or cursor.fd == -7 or (cursor.flags & LAST_WRITE) ~= 0) then
+      if flush_write_buffer(cursor) < 0 then status = -1 end
     end
-    stream_list_unlock()
-    return status
+    stream_unlock(cursor)
+    cursor = cursor.next
   end
+  stream_list_unlock()
+  return status
+end
+
+local function _flushlbf(): void <cexport, codename '_flushlbf'>
+  flush_outputs(true)
+end
+
+local function fflush_unlocked(stream: *FILE): cint <cexport, codename 'fflush_unlocked'>
+  if stream == nilptr then return flush_outputs(false) end
   if stream.fd < 0 and stream.fd ~= -4 and stream.fd ~= -5 and stream.fd ~= -7 then
     nelibc_errno_location()[0] = 9 -- EBADF
     return -1

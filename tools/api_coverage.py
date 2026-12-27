@@ -35,6 +35,8 @@ HOST_DELEGATED = {
         "setservent", "endservent", "getservent", "getservbyname", "getservbyport",
         "getservbyname_r", "getservbyport_r",
         "wctrans", "wctrans_l", "towctrans", "towctrans_l",
+        "_flushlbf", "__fsetlocking", "__freading", "__fwriting", "__freadable",
+        "__fwritable", "__flbf", "__fbufsize", "__fpending", "__fpurge",
         "fgetc_unlocked", "fputc_unlocked", "fread_unlocked", "fwrite_unlocked",
         "fflush_unlocked", "fileno_unlocked", "feof_unlocked", "ferror_unlocked",
         "clearerr_unlocked",
@@ -136,6 +138,8 @@ for name in (
     "pthread_mutex_getprioceiling", "pthread_mutex_setprioceiling",
 ):
     HOST_DELEGATED[name] = {"zig_glibc", "gcc_glibc", "tcc_glibc"}
+for name in ("__freadahead", "__freadptr", "__freadptrinc", "__fseterr"):
+    HOST_DELEGATED[name] = {"zig_musl"}
 SMOKE_GLOBS = ("tools/*_smoke.c", "tools/*_diff.c", "tools/*_smoke.nelua",
                "tools/*_probe.c", "tools/*_checks.h")
 
