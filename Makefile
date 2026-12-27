@@ -547,7 +547,7 @@ $(OUT)/stdlib-exit-aarch64-gcc.o: src/stdlib_exit_standalone.nelua Makefile | $(
 $(OUT)/startup-aarch64-gcc: tools/startup_aarch64_smoke.c $(OUT)/start-linux-aarch64.o \
 	$(OUT)/boot-linux-aarch64-standalone.o $(OUT)/auxv_linux-aarch64-gcc.o $(OUT)/linux-aarch64-raw-syscall.o \
 	$(OUT)/linux-aarch64-ops.o $(OUT)/stat-linux-aarch64.o \
-	$(OUT)/unistd-aarch64-gcc.o $(OUT)/stdlib-exit-aarch64-gcc.o include/nelibc_sys.h
+	$(OUT)/unistd-aarch64-gcc.o $(OUT)/stdlib-exit-aarch64-gcc.o $(OUT)/environment_adapter-aarch64-gcc.o include/nelibc_sys.h
 	$(AARCH64_CC) -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector \
 		-fno-pie -no-pie -DNELIBC_STANDALONE -Iinclude -nostdlib -static \
 		-Wl,-e,_start,--gc-sections $(filter-out %.h,$^) -o $@
@@ -682,17 +682,18 @@ $(OUT)/dns-name-aarch64-gcc: tools/dns_name_smoke.c include/resolv.h
 $(OUT)/socket-aarch64-gcc: tools/socket_smoke.c include/sys/socket.h
 $(OUT)/stdio-ext-aarch64-gcc: tools/stdio_ext_smoke.c include/stdio_ext.h
 $(OUT)/tmpfile-aarch64-gcc: tools/tmpfile_smoke.c
+$(OUT)/quick-exit-aarch64-gcc: tools/quick_exit_smoke.c
 $(OUT)/uchar-aarch64-gcc: tools/uchar_smoke.c include/uchar.h include/nelibc_mbstate.h
 $(OUT)/dirent-aarch64-gcc: tools/dirent_aarch64_smoke.c
 $(OUT)/binary128-stdio-aarch64-gcc: tools/binary128_stdio_smoke.c
 $(OUT)/binary128-stdio-aarch64-gcc $(OUT)/dirent-aarch64-gcc $(OUT)/auxv-aarch64-gcc \
 	$(OUT)/integer-aarch64-gcc $(OUT)/dns-name-aarch64-gcc $(OUT)/socket-aarch64-gcc \
 	$(OUT)/threads-aarch64-gcc $(OUT)/stdio-ext-aarch64-gcc $(OUT)/tmpfile-aarch64-gcc \
-	$(OUT)/uchar-aarch64-gcc: $(OUT)/libnelibc-standalone-aarch64-gcc.a
+	$(OUT)/uchar-aarch64-gcc $(OUT)/quick-exit-aarch64-gcc: $(OUT)/libnelibc-standalone-aarch64-gcc.a
 	$(AARCH64_CC) -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -no-pie \
 		-DNELIBC_STANDALONE -Iinclude -nostdlib -static -Wl,-u,_start,-e,_start,--gc-sections $(filter %.c,$^) $(filter %.a,$^) -lgcc -o $@
 
-AARCH64_ARCHIVE_SMOKES := $(addsuffix -aarch64-gcc,auxv dirent threads integer dns-name socket stdio-ext tmpfile uchar)
+AARCH64_ARCHIVE_SMOKES := $(addsuffix -aarch64-gcc,auxv dirent threads integer dns-name socket stdio-ext tmpfile uchar quick-exit)
 .PHONY: $(addprefix smoke-,$(AARCH64_ARCHIVE_SMOKES))
 $(addprefix smoke-,$(AARCH64_ARCHIVE_SMOKES)): smoke-%: $(OUT)/%
 	@undefined=$$($(NM) -u $<) && test -z "$$undefined"

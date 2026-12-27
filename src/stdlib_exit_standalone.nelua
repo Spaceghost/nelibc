@@ -3,31 +3,66 @@
 
 local function _exit(status: cint): void <cimport> end
 local function fflush(stream: pointer): cint <cimport> end
--- Set by the standalone _start to its .fini_array walker; profiles without
--- that _start (the host profile) leave it empty.
-local nelibc_exit_fini_hook: function(): void <cexport, codename 'nelibc_exit_fini_hook'>
+local function nelibc_exit_lock(): void <cimport> end
+local function nelibc_exit_unlock(): void <cimport> end
 
-local exit_handlers: [32]function(): void = {}
-local exit_handler_count: csize = 0
+-- The Linux startup code installs its .fini_array walker here.
+local Handler: type = @function(): void
+local nelibc_exit_fini_hook: Handler <cexport, codename 'nelibc_exit_fini_hook'>
+
+-- Separate C11 minimum capacities, including before the allocator is usable.
+local Handlers: type = @record{count: csize, entries: [32]Handler}
+local normal: Handlers = {}
+local quick: Handlers = {}
 local exit_started: boolean = false
 
-local function atexit(handler: function(): void): cint <cexport, codename 'atexit'>
-  if handler == nilptr or exit_handler_count == 32 then return 1 end
-  exit_handlers[exit_handler_count] = handler
-  exit_handler_count = exit_handler_count + 1
+local function register(handlers: *Handlers, handler: Handler): cint
+  if handler == nilptr then return 1 end
+  nelibc_exit_lock()
+  if handlers.count == #handlers.entries then
+    nelibc_exit_unlock()
+    return 1
+  end
+  handlers.entries[handlers.count] = handler
+  handlers.count = handlers.count + 1
+  nelibc_exit_unlock()
   return 0
 end
 
-local function exit(status: cint): void <cexport, codename 'exit'>
-  if exit_started then _exit(status) end
-  exit_started = true
-  while exit_handler_count > 0 do
-    exit_handler_count = exit_handler_count - 1
-    local handler: function(): void = exit_handlers[exit_handler_count]
-    exit_handlers[exit_handler_count] = nilptr
-    handler()
+local function atexit(handler: Handler): cint <cexport, codename 'atexit'>
+  return register(&normal, handler)
+end
+
+local function at_quick_exit(handler: Handler): cint <cexport, codename 'at_quick_exit'>
+  return register(&quick, handler)
+end
+
+local function run_handlers(handlers: *Handlers, status: cint): void
+  nelibc_exit_lock()
+  if exit_started then
+    nelibc_exit_unlock()
+    _exit(status)
   end
-  -- static destructors after the atexit handlers, as glibc orders them
+  exit_started = true
+  while handlers.count > 0 do
+    handlers.count = handlers.count - 1
+    local handler = handlers.entries[handlers.count]
+    handlers.entries[handlers.count] = nilptr
+    -- A callback may register another function or terminate immediately.
+    nelibc_exit_unlock()
+    handler()
+    nelibc_exit_lock()
+  end
+  nelibc_exit_unlock()
+end
+
+local function quick_exit(status: cint): void <cexport, codename 'quick_exit'>
+  run_handlers(&quick, status)
+  _exit(status)
+end
+
+local function exit(status: cint): void <cexport, codename 'exit'>
+  run_handlers(&normal, status)
   if nelibc_exit_fini_hook ~= nilptr then nelibc_exit_fini_hook() end
   fflush(nilptr)
   _exit(status)

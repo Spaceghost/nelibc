@@ -18,6 +18,8 @@ typedef struct { long long quot; long long rem; } lldiv_t;
 size_t __ctype_get_mb_cur_max(void);
 #define MB_CUR_MAX (__ctype_get_mb_cur_max())
 
+int at_quick_exit(void (*handler)(void));
+NELIBC_NORETURN void quick_exit(int status);
 char *secure_getenv(const char *name);
 void *malloc(size_t size);
 void *calloc(size_t count, size_t size);

@@ -65,6 +65,20 @@ void nelibc_thread_slots_fork_parent(void);
 void nelibc_thread_slots_fork_child(void);
 
 #ifdef NELIBC_STANDALONE
+/* No I/O, allocation or user callbacks while this lock is held. Both
+ * fork paths take a consistent copy of the two handler stacks. */
+static int exit_lock;
+
+void nelibc_exit_lock(void) {
+  if (nelibc_pthread_cancel_defer_begin) nelibc_pthread_cancel_defer_begin();
+  while (!nelibc_private_lock_try(&exit_lock)) {}
+}
+
+void nelibc_exit_unlock(void) {
+  nelibc_private_lock_reset(&exit_lock);
+  if (nelibc_pthread_cancel_defer_end) nelibc_pthread_cancel_defer_end();
+}
+
 /* Each standalone thread or host lane starts with a zeroed TLS image.
  * Both fork entry points repair the inherited owner ID before taking locks. */
 static _Thread_local int cached_tid __attribute__((tls_model("local-exec")));
@@ -86,9 +100,15 @@ void nelibc_fork_prepare(void) {
   if (nelibc_thread_fork_prepare != NULL) nelibc_thread_fork_prepare();
   nelibc_thread_slots_fork_prepare();
   if (nelibc_allocator_lock != NULL) nelibc_allocator_lock();
+#ifdef NELIBC_STANDALONE
+  nelibc_exit_lock();
+#endif
 }
 
 void nelibc_fork_parent(void) {
+#ifdef NELIBC_STANDALONE
+  nelibc_exit_unlock();
+#endif
   if (nelibc_allocator_unlock != NULL) nelibc_allocator_unlock();
   nelibc_thread_slots_fork_parent();
   if (nelibc_thread_fork_parent != NULL) nelibc_thread_fork_parent();
@@ -97,6 +117,9 @@ void nelibc_fork_parent(void) {
 
 void nelibc_fork_child(void) {
   nelibc_thread_slots_fork_child();
+#ifdef NELIBC_STANDALONE
+  nelibc_exit_unlock();
+#endif
   if (nelibc_allocator_unlock != NULL) nelibc_allocator_unlock();
   if (nelibc_thread_fork_child != NULL) nelibc_thread_fork_child();
   if (nelibc_stdio_fork_child != NULL) nelibc_stdio_fork_child();
