@@ -48,7 +48,19 @@ static int input(void)
   FILE *stream = fdopen(pair[0], "r");
   CHECK(stream && __freadable(stream) && !__fwritable(stream));
   CHECK(fgetc(stream) == 'a');
-  CHECK(!fflush(NULL) && !ferror(stream) && fgetc(stream) == 'b');
+#ifdef NELIBC_STANDALONE
+  FILE *file = tmpfile();
+  CHECK(file && fputs("abc", file) >= 0 && !fseek(file, 0, SEEK_SET));
+  CHECK(fgetc(file) == 'a' && __freadahead(file) == 2);
+  CHECK(ungetc('Z', stream) == 'Z');
+  errno = EDOM;
+  CHECK(!fflush(NULL) && errno == EDOM && !ferror(stream));
+  CHECK(!__freadahead(file) && lseek(fileno(file), 0, SEEK_CUR) == 1);
+  CHECK(fgetc(file) == 'b' && !fclose(file) && fgetc(stream) == 'Z');
+#else
+  CHECK(!fflush(NULL) && !ferror(stream));
+#endif
+  CHECK(fgetc(stream) == 'b');
   __fpurge(stream);
   CHECK(fgetc(stream) == EOF && !ferror(stream) && !fclose(stream));
   return 0;

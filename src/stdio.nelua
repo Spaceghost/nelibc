@@ -3230,7 +3230,7 @@ local function freopen(pathname: *const [0]cchar, mode: *const [0]cchar, stream:
   return stream
 end
 
-local function discard_read_buffer(stream: *FILE): cint <inline>
+local function discard_read_buffer(stream: *FILE, global_flush: boolean): cint <inline>
   if stream.fd == -4 or stream.fd == -5 or stream.fd == -7 then
     stream.has_pushback = 0
     stream.scan_pushback_length = 0
@@ -3241,9 +3241,19 @@ local function discard_read_buffer(stream: *FILE): cint <inline>
   local unread: csize = stream.read_length - stream.read_position
   if stream.has_pushback ~= 0 then unread = unread + 1 end
   unread = unread + (@csize)(stream.scan_pushback_length)
-  if unread ~= 0 and lseek(stream.fd, -(@clong)(unread), 1) < 0 then
-    stream.flags = stream.flags | STREAM_ERROR
-    return -1
+  if unread ~= 0 then
+    local saved: cint = 0
+    if global_flush then saved = nelibc_errno_location()[0] end
+    if lseek(stream.fd, -(@clong)(unread), 1) < 0 then
+      -- A global flush cannot return pipe or socket input to the kernel.
+      -- Leave the unread bytes, pushback and error flag intact.
+      if global_flush and nelibc_errno_location()[0] == 29 then -- ESPIPE
+        nelibc_errno_location()[0] = saved
+        return 0
+      end
+      stream.flags = stream.flags | STREAM_ERROR
+      return -1
+    end
   end
   stream.read_position = 0
   stream.read_length = 0
@@ -3268,7 +3278,7 @@ local function setvbuf(stream: *FILE, buffer: pointer, mode: cint, size: csize):
   elseif (stream.flags & LAST_READ) ~= 0 or stream.has_pushback ~= 0 or
       stream.scan_pushback_length ~= 0 or
       stream.has_wide_pushback ~= 0 then
-    if discard_read_buffer(stream) < 0 then stream_unlock(stream); return 1 end
+    if discard_read_buffer(stream, false) < 0 then stream_unlock(stream); return 1 end
   end
   stream.flags = stream.flags & ~(LINE_BUFFERED | UNBUFFERED)
   if mode == 2 then
@@ -4910,14 +4920,14 @@ local function flush_stream(stream: *FILE): cint <inline>
     return flush_write_buffer(stream)
   elseif (stream.flags & LAST_READ) ~= 0 or stream.has_pushback ~= 0 or
       stream.scan_pushback_length ~= 0 or stream.has_wide_pushback ~= 0 then
-    return discard_read_buffer(stream)
+    return discard_read_buffer(stream, false)
   end
   return 0
 end
 
--- Global flushes visit output streams only. Seeking unread input back to
--- its logical position is specific to an explicit fflush(input).
-local function flush_outputs(lines_only: boolean): cint
+-- _flushlbf visits line-buffered output only. fflush(NULL) also restores
+-- the logical file position on seekable input streams.
+local function flush_all(lines_only: boolean): cint
   stream_list_lock()
   local cursor = all_streams
   local status: cint = 0
@@ -4927,6 +4937,8 @@ local function flush_outputs(lines_only: boolean): cint
         (not lines_only or (cursor.flags & LINE_BUFFERED) ~= 0) and
         (cursor.fd == -5 or cursor.fd == -7 or (cursor.flags & LAST_WRITE) ~= 0) then
       if flush_write_buffer(cursor) < 0 then status = -1 end
+    elseif not lines_only and cursor.fd >= 0 and (cursor.flags & LAST_READ) ~= 0 then
+      if discard_read_buffer(cursor, true) < 0 then status = -1 end
     end
     stream_unlock(cursor)
     cursor = cursor.next
@@ -4936,11 +4948,11 @@ local function flush_outputs(lines_only: boolean): cint
 end
 
 local function _flushlbf(): void <cexport, codename '_flushlbf'>
-  flush_outputs(true)
+  flush_all(true)
 end
 
 local function fflush_unlocked(stream: *FILE): cint <cexport, codename 'fflush_unlocked'>
-  if stream == nilptr then return flush_outputs(false) end
+  if stream == nilptr then return flush_all(false) end
   if stream.fd < 0 and stream.fd ~= -4 and stream.fd ~= -5 and stream.fd ~= -7 then
     nelibc_errno_location()[0] = 9 -- EBADF
     return -1
