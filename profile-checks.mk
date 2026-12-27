@@ -1,0 +1,39 @@
+# Compile the same consumer against each x86-64 archive. Use Zig to link
+# TinyCC objects, as in lib-consumer-standalone-tcc.
+CHECK_DIR := $(OUT)/checks
+CHECK_HYBRID := gcc zig zig-musl tcc
+CHECK_STATIC := standalone-gcc standalone-zig standalone-tcc
+CHECK_PROFILES := $(CHECK_HYBRID) $(CHECK_STATIC)
+CHECK_FLAGS := -O2 -fno-builtin -fno-sanitize=all
+CHECK_STANDALONE := -DNELIBC_STANDALONE -ffreestanding -fno-stack-protector \
+	-nostdlib -static -no-pie -fno-pie -Wl,-e,_start
+CHECK_ZIG = $(ZIG) cc $(ZIGFLAGS)
+CHECK_MUSL = $(CHECK_ZIG) -target x86_64-linux-musl -static
+
+$(CHECK_DIR):
+	mkdir -p $@
+
+$(CHECK_DIR)/%-gcc: tools/%.c $(OUT)/libnelibc-gcc.a | $(CHECK_DIR)
+	gcc $(CHECK_FLAGS) -Iinclude $(filter %.c %.a,$^) -o $@
+$(CHECK_DIR)/%-zig: tools/%.c $(OUT)/libnelibc-zig.a | $(CHECK_DIR)
+	$(CHECK_ZIG) $(CHECK_FLAGS) -Iinclude $(filter %.c %.a,$^) -o $@
+$(CHECK_DIR)/%-zig-musl: tools/%.c $(OUT)/libnelibc-zig-musl.a | $(CHECK_DIR)
+	$(CHECK_MUSL) $(CHECK_FLAGS) -Iinclude $(MUSL_STDIO_WRAP_FLAGS) $(filter %.c %.a,$^) -o $@
+$(CHECK_DIR)/%-tcc: tools/%.c $(OUT)/libnelibc-tcc.a | $(CHECK_DIR)
+	$(CHECK_ZIG) $(CHECK_FLAGS) -Iinclude $(filter %.c %.a,$^) -o $@
+$(CHECK_DIR)/%-standalone-gcc: tools/%.c $(OUT)/libnelibc-standalone-gcc.a | $(CHECK_DIR)
+	gcc $(CHECK_FLAGS) $(CHECK_STANDALONE) -Iinclude $< -Wl,--whole-archive $(filter %.a,$^) -Wl,--no-whole-archive -o $@
+$(CHECK_DIR)/%-standalone-zig: tools/%.c $(OUT)/libnelibc-standalone-zig.a | $(CHECK_DIR)
+	$(CHECK_ZIG) $(CHECK_FLAGS) $(CHECK_STANDALONE) -Iinclude $< -Wl,--whole-archive $(filter %.a,$^) -Wl,--no-whole-archive -o $@
+$(CHECK_DIR)/%-standalone-tcc: tools/%.c $(OUT)/libnelibc-standalone-tcc.a | $(CHECK_DIR)
+	$(CHECK_ZIG) $(CHECK_FLAGS) $(CHECK_STANDALONE) -Iinclude $< -Wl,--whole-archive $(filter %.a,$^) -Wl,--no-whole-archive -o $@
+
+.PHONY: smoke-dns-name
+smoke-dns-name: $(addprefix $(CHECK_DIR)/dns_name_smoke-,$(CHECK_PROFILES))
+	@set -e; for exe in $^; do \
+		$(NM) -g --defined-only "$$exe" | grep -q ' T dn_expand$$'; \
+		$(NM) -g --defined-only "$$exe" | grep -q ' T dn_skipname$$'; \
+		echo "Running $$exe"; "$$exe"; \
+	done
+
+smoke-matrix: smoke-dns-name

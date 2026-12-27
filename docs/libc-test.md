@@ -773,10 +773,16 @@ failing, all expected.
 under `/dev/shm`, named by musl's `__shm_mapname` rules (leading slashes
 skipped; empty, `.`, `..` or an inner `/` is EINVAL; longer than `NAME_MAX`
 is ENAMETOOLONG), opened with `O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK` and with
-cancellation disabled around the `open`, as musl does. `<resolv.h>` in the
-standalone profile declares only `dn_expand` and `dn_skipname` (after musl;
-a compression-pointer loop is detected by an iteration bound); there is no
-resolver. `<tgmath.h>` with GCC defines the C11 type-generic macros over
+cancellation disabled around the `open`, as musl does. The public `dn_expand` and
+`dn_skipname` functions now live in `src/dns_name.c` and are shared across
+hybrid and standalone archives. The standalone resolver in `src/netdb_dns.c`
+uses stricter packet validation. `make smoke-dns-name` checks both symbols
+and covers one-byte roots, compression, invalid labels, loops, exact output
+sizes and the 255-byte wire limit. Glibc hybrids escape special characters
+and non-printable bytes. Musl and standalone preserve literal label bytes.
+Both hybrid libc-test runs now pass the two `dn_expand` regressions.
+
+`<tgmath.h>` with GCC defines the C11 type-generic macros over
 `__builtin_tgmath`, including the complex functions and `fabs` of a complex
 argument as `cabs`; with Clang the compiler's own header is used.
 `functional/pthread_cancel-points`, `functional/tgmath`,

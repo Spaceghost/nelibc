@@ -2,7 +2,7 @@
 #define NELIBC_RESOLV_WRAPPER_H
 
 /* Standalone hostname lookup is exposed through <netdb.h>. This header
- * exposes the DNS name helpers implemented in src/stdio_extras_adapter.c. */
+ * exposes the DNS name helpers implemented in src/dns_name.c. */
 #ifdef NELIBC_STANDALONE
 
 #ifdef __cplusplus

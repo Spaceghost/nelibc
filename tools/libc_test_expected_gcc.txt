@@ -22,8 +22,6 @@ functional/sscanf
 functional/swprintf
 functional/wordexp
 regression/daemon-failure
-regression/dn_expand-empty
-regression/dn_expand-ptr-0
 regression/raise-race
 regression/regex-ere-backref
 regression/regex-escaped-high-byte
