@@ -3,9 +3,12 @@
  * Linux syscalls. Linked by `make host-smoke-*` with tools/host_linux.c as
  * the host. Each failure returns a distinct status. */
 #define _GNU_SOURCE
+#include <arpa/inet.h>
+#include <dlfcn.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <math.h>
+#include <netdb.h>
 #include <pthread.h>
 #include <sched.h>
 #include <signal.h>
@@ -142,6 +145,18 @@ int main(int argc, char **argv, char **envp) {
   /* Environment supplied by the host table. */
   if (getenv("BENDRTS") == NULL || strcmp(getenv("BENDRTS"), "--threads 1 --gpu off") != 0) return 4;
   if (getenv("MISSING") != NULL) return 5;
+
+  /* Numeric lookup uses the host allocator without files or networking. */
+  struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM,
+                           .ai_flags = AI_NUMERICHOST | AI_NUMERICSERV};
+  struct addrinfo *addresses = NULL;
+  if (getaddrinfo("192.0.2.1", "443", &hints, &addresses) || !addresses ||
+      addresses->ai_next || addresses->ai_family != AF_INET ||
+      addresses->ai_addrlen != sizeof(struct sockaddr_in)) return 81;
+  const struct sockaddr_in *in = (const struct sockaddr_in *)addresses->ai_addr;
+  if (ntohs(in->sin_port) != 443 || ntohl(in->sin_addr.s_addr) != 0xc0000201U) return 82;
+  freeaddrinfo(addresses);
+  if (dlopen("missing.so", RTLD_NOW) || !dlerror() || dlerror()) return 83;
 
   /* Allocator over memory_reserve, including a growth path through mremap. */
   block = malloc(100);

@@ -56,9 +56,11 @@ done
 
 for c in stdio_varargs fcntl_adapter credential_adapter exec_adapter ipc_adapter dns_name stdio_extras_adapter stdio_lock_standalone \
     stdio_startup_stub environment_adapter semaphore_adapter mqueue_adapter \
-    complex_abi; do
+    complex_abi dl_standalone netdb netdb_dns netdb_files netdb_legacy netif \
+    ifaddrs inet_globals pty_standalone; do
   cp "src/$c.c" "$OUT/src/$c.c"
 done
+cp src/netdb_internal.h "$OUT/src/netdb_internal.h"
 cp src/alloc/standalone_exports.c "$OUT/src/alloc_exports.c"
 cp src/host/syscall_host.c "$OUT/src/syscall_host.c"
 cp src/host/boot_host.c "$OUT/src/boot_host.c"
@@ -88,6 +90,7 @@ CFLAGS_BASE := -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protec
 GCC_ONLY := $(shell $(CC) --version 2>/dev/null | head -1 | grep -q -i 'gcc' && echo -fno-tree-loop-distribute-patterns)
 CFLAGS_stdlib := -ftls-model=local-exec
 CFLAGS_errno := -ftls-model=local-exec
+CFLAGS_dl_standalone := -ftls-model=local-exec
 CFLAGS_stdio_varargs := -std=c11
 CFLAGS_syscall_host := -std=c11
 CFLAGS_boot_host := -std=c11
@@ -95,11 +98,9 @@ CFLAGS_boot_host := -std=c11
 CLANG_ONLY := $(shell $(CC) --version 2>/dev/null | head -1 | grep -q -i 'clang' && echo -fno-addrsig)
 CFLAGS_environment_adapter := -g0 -ffunction-sections -fno-asynchronous-unwind-tables -fno-unwind-tables $(CLANG_ONLY)
 
-C_OBJECTS := string_locale string inet memory ctype stdlib locale stdlib_exit search regex pwd termios wordexp crypt extras iconv \
-  stdlib_float sys_linux_x86_64 errno thread alloc alloc_exports spawn unistd \
-  stdio math_core fenv stdio_varargs fcntl_adapter credential_adapter exec_adapter ipc_adapter dns_name stdio_extras_adapter \
-  stdio_lock_standalone stdio_startup_stub \
-  semaphore_adapter mqueue_adapter complex_abi syscall_host boot_host
+# The generator owns src/. Every copied or generated C source belongs
+# in the archive. Only environment_adapter needs post-processing.
+C_OBJECTS := $(filter-out environment_adapter,$(basename $(notdir $(wildcard src/*.c))))
 OBJECTS := $(addprefix $(O)/,$(addsuffix .o,$(C_OBJECTS))) \
   $(O)/environment_adapter_host.o \
   $(O)/linux_x86_64_host.o $(O)/memory_x86_64.o $(O)/math_core_x86_64.o $(O)/setjmp_x86_64.o
@@ -113,6 +114,7 @@ $(O)/libnelibc-host.a: $(OBJECTS)
 	rm -f $@
 	$(AR) rcs $@ $(OBJECTS)
 
+$(addprefix $(O)/,netdb.o netdb_dns.o netdb_files.o netdb_legacy.o): src/netdb_internal.h
 $(O)/%.o: src/%.c | $(O)
 	$(CC) $(CFLAGS_BASE) $(GCC_ONLY) $(CFLAGS_$*) -c $< -o $@
 

@@ -43,9 +43,10 @@ $(OUT)/sys-linux-x86_64-host-gcc-asm.o: src/sys/linux_x86_64.S | $(OUT)
 # the Linux operation backend (src/sys/linux_x86_64_ops.c) removed, and the
 # syscall assembly object and environment adapter swapped for the
 # host-compiled ones above. The dispatcher defines nelibc_sys3/6 itself.
+# Linux startup owns the initial auxiliary vector. A callback host has none.
 define host-archive
 	cp $< $@
-	$(AR) d $@ start-linux-x86_64-standalone-$(1).o sys-linux-x86_64-standalone-$(1)-asm.o sys-ops-standalone-$(1).o environment-adapter-standalone-$(1).o syscall-adapter-standalone-$(1).o
+	$(AR) d $@ start-linux-x86_64-standalone-$(1).o sys-linux-x86_64-standalone-$(1)-asm.o sys-ops-standalone-$(1).o environment-adapter-standalone-$(1).o syscall-adapter-standalone-$(1).o auxv_linux-standalone-$(1).o
 	$(AR) rs $@ $(OUT)/sys-linux-x86_64-host-$(1)-asm.o $(OUT)/environment-adapter-host-$(1).o $(OUT)/host-syscall-$(1).o $(OUT)/host-boot-$(1).o
 endef
 
@@ -157,3 +158,16 @@ host-snapshot-check-gcc: host-snapshot tools/host_smoke.c tools/host_linux.c
 	$(call host-snapshot-check,gcc,gcc,-fno-tree-loop-distribute-patterns)
 
 host-snapshot-matrix: host-snapshot-check-zig host-snapshot-check-gcc
+
+# Check the complete symbol sets separately from rebuilding the snapshot.
+# A missing adapter can leave a self-contained archive with fewer APIs.
+.PHONY: host-exports-matrix
+host-exports-matrix: host-check-gcc host-check-zig host-snapshot-matrix
+	@set -e; for cc in gcc zig; do \
+		for base in host host-snapshot; do \
+			$(NM) -g --defined-only $(OUT)/$$base-linked-$$cc.o > $(OUT)/$$base-$$cc.nm; \
+			awk '{print $$2, $$3}' $(OUT)/$$base-$$cc.nm | LC_ALL=C sort > $(OUT)/$$base-$$cc.exports; \
+		done; \
+		diff -u $(OUT)/host-$$cc.exports $(OUT)/host-snapshot-$$cc.exports; \
+		echo "host snapshot ($$cc) matches the host archive exports"; \
+	done

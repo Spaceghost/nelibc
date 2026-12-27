@@ -254,21 +254,25 @@ work, and are tracked in Writ's freestanding runtime tasks.
 module of the host archive to C with the pinned Nelua (`nelua -c -r`) and
 writes `build/host-snapshot/` with those files, the C and assembly sources
 the archive links with, a copy of `include/`, a `SNAPSHOT` provenance line
-(Nelibc commit, Nelua version, time), and a plain `Makefile`. From the
-snapshot a consumer needs a C compiler, `ar`, and `objcopy` only:
+(Nelibc commit, Nelua version, time), and a plain `Makefile`. A snapshot
+consumer needs a C compiler with Linux UAPI headers, `ar` and `objcopy`.
 
 ```sh
 make -C build/host-snapshot CC='zig cc -mcpu=x86_64' O=obj-zig
 make -C build/host-snapshot CC=gcc O=obj-gcc
 ```
 
-`make host-snapshot-matrix` builds the archive from the snapshot with Zig and
-with GCC, links each whole with `-r` and requires `nm -u` to be empty, then
-links and runs the hosted smoke against it. Recorded on 2026-11-04 in the
-same container as the evidence above (main `f1c716c` plus the `.quad`
-spelling of the fenv constants): both compilers pass. The snapshot is a
-build artifact, not checked in; regenerate it from the commit you want to
-ship.
+`make host-snapshot-matrix` builds the archive from generated C with Zig and
+GCC, links each whole with `-r`, checks unresolved symbols and raw system
+calls, then runs the hosted consumer. The consumer checks numeric address
+lookup without network access and verifies the no-loader error path.
+
+`make host-exports-matrix` also compares the names and kinds of all global
+definitions with a fresh host archive from each compiler. Both sides exclude
+the Linux auxiliary vector adapter since callback hosts have no Linux
+initial stack. The snapshot includes the network database, interface, PTY
+and dynamic-loading adapters. Their presence does not add devices, a
+filesystem or a dynamic loader to the host table.
 
 ## Not done
 
