@@ -1,4 +1,4 @@
--- Narrow integer conversions for LP64. Linux builds also use these parsers
+-- Narrow integer conversions for ILP32 and LP64. Linux builds also use these parsers
 -- in locale wrappers. Cosmopolitan can link this module on its own.
 ## pragmas.nogc = true
 ## pragmas.noentrypoint = true
@@ -15,7 +15,7 @@ local function digit_value(character: cchar): cint <inline>
 end
 
 local function parse_integer(text: *[0]cchar <const>, end_text: **cchar, base: cint,
-    c23: boolean, signed: boolean, negative_result: *cint): culonglong <inline>
+    c23: boolean, signed: boolean, maximum: culonglong, negative_result: *cint): culonglong <inline>
   local end_pointer: *[0]*cchar = (@*[0]*cchar)(end_text)
   local negative_pointer: *[0]cint = (@*[0]cint)(negative_result)
   negative_pointer[0] = 0
@@ -54,10 +54,12 @@ local function parse_integer(text: *[0]cchar <const>, end_text: **cchar, base: c
     cursor = cursor + 2
   end
   local first = cursor
-  local limit: culonglong = 0xFFFFFFFFFFFFFFFF_culonglong
+  -- Saturate at the destination width, before narrowing or applying the
+  -- sign. On ILP32 a value can overflow long and still fit in long long.
+  local limit = maximum
   if signed then
-    if negative then limit = 0x8000000000000000_culonglong
-    else limit = 0x7FFFFFFFFFFFFFFF_culonglong end
+    limit = maximum >> 1
+    if negative then limit = limit + 1 end
   end
   local magnitude: culonglong = 0
   local overflow: boolean = false
@@ -140,9 +142,9 @@ local function parse_integer(text: *[0]cchar <const>, end_text: **cchar, base: c
 end
 
 function nelibc_integer.parse_long(text: *[0]cchar <const>, end_text: **cchar, base: cint,
-    c23: boolean): clonglong <inline>
+    c23: boolean, maximum: culonglong): clonglong <inline>
   local negative: cint = 0
-  local magnitude = parse_integer(text, end_text, base, c23, true, &negative)
+  local magnitude = parse_integer(text, end_text, base, c23, true, maximum, &negative)
   if negative ~= 0 then
     if magnitude == 0x8000000000000000_culonglong then return -0x7FFFFFFFFFFFFFFF_clonglong - 1 end
     return -(@clonglong)(magnitude)
@@ -151,86 +153,92 @@ function nelibc_integer.parse_long(text: *[0]cchar <const>, end_text: **cchar, b
 end
 
 function nelibc_integer.parse_ulong(text: *[0]cchar <const>, end_text: **cchar, base: cint,
-    c23: boolean): culonglong <inline>
+    c23: boolean, maximum: culonglong): culonglong <inline>
   local negative: cint = 0
-  local magnitude = parse_integer(text, end_text, base, c23, false, &negative)
+  local magnitude = parse_integer(text, end_text, base, c23, false, maximum, &negative)
   if negative ~= 0 then return 0_culonglong - magnitude end
   return magnitude
 end
 
 local function strtol(text: *const [0]cchar, end_text: **cchar, base: cint): clong <cexport, codename 'strtol'>
   local text: *[0]cchar = (@*[0]cchar)(text)
-  return (@clong)(nelibc_integer.parse_long(text, end_text, base, false))
+  return (@clong)(nelibc_integer.parse_long(text, end_text, base, false, ~0_culong))
 end
 
 local function isoc23_strtol(text: *const [0]cchar, end_text: **cchar, base: cint): clong <cexport, codename '__isoc23_strtol'>
   local text: *[0]cchar = (@*[0]cchar)(text)
-  return (@clong)(nelibc_integer.parse_long(text, end_text, base, true))
+  return (@clong)(nelibc_integer.parse_long(text, end_text, base, true, ~0_culong))
 end
 
 local function strtoll(text: *const [0]cchar, end_text: **cchar, base: cint): clonglong <cexport, codename 'strtoll'>
   local text: *[0]cchar = (@*[0]cchar)(text)
-  return nelibc_integer.parse_long(text, end_text, base, false)
+  return nelibc_integer.parse_long(text, end_text, base, false, ~0_culonglong)
 end
 
 local function isoc23_strtoll(text: *const [0]cchar, end_text: **cchar, base: cint): clonglong <cexport, codename '__isoc23_strtoll'>
   local text: *[0]cchar = (@*[0]cchar)(text)
-  return nelibc_integer.parse_long(text, end_text, base, true)
+  return nelibc_integer.parse_long(text, end_text, base, true, ~0_culonglong)
 end
 
 local function strtoul(text: *const [0]cchar, end_text: **cchar, base: cint): culong <cexport, codename 'strtoul'>
   local text: *[0]cchar = (@*[0]cchar)(text)
-  return (@culong)(nelibc_integer.parse_ulong(text, end_text, base, false))
+  return (@culong)(nelibc_integer.parse_ulong(text, end_text, base, false, ~0_culong))
 end
 
 local function isoc23_strtoul(text: *const [0]cchar, end_text: **cchar, base: cint): culong <cexport, codename '__isoc23_strtoul'>
   local text: *[0]cchar = (@*[0]cchar)(text)
-  return (@culong)(nelibc_integer.parse_ulong(text, end_text, base, true))
+  return (@culong)(nelibc_integer.parse_ulong(text, end_text, base, true, ~0_culong))
 end
 
 local function strtoull(text: *const [0]cchar, end_text: **cchar, base: cint): culonglong <cexport, codename 'strtoull'>
   local text: *[0]cchar = (@*[0]cchar)(text)
-  return nelibc_integer.parse_ulong(text, end_text, base, false)
+  return nelibc_integer.parse_ulong(text, end_text, base, false, ~0_culonglong)
 end
 
--- intmax_t is long on these LP64 targets. Keep these aliases in
--- Nelua so inttypes consumers can replace the host conversion symbols too.
-local function strtoimax(text: *const [0]cchar, end_text: **cchar, base: cint): clong <cexport, codename 'strtoimax'>
+-- Use the C ABI of intmax_t, including the two-register return on armhf.
+## if ccinfo.sizeof_long == 4 then
+local IntMax: type = @clonglong
+local UIntMax: type = @culonglong
+## else
+local IntMax: type = @clong
+local UIntMax: type = @culong
+## end
+local function strtoimax(text: *const [0]cchar, end_text: **cchar, base: cint): IntMax <cexport, codename 'strtoimax'>
   local text: *[0]cchar = (@*[0]cchar)(text)
-  return (@clong)(nelibc_integer.parse_long(text, end_text, base, false))
+  return (@IntMax)(nelibc_integer.parse_long(text, end_text, base, false, ~0_culonglong))
 end
 
-local function strtoumax(text: *const [0]cchar, end_text: **cchar, base: cint): culong <cexport, codename 'strtoumax'>
+local function strtoumax(text: *const [0]cchar, end_text: **cchar, base: cint): UIntMax <cexport, codename 'strtoumax'>
   local text: *[0]cchar = (@*[0]cchar)(text)
-  return (@culong)(nelibc_integer.parse_ulong(text, end_text, base, false))
+  return (@UIntMax)(nelibc_integer.parse_ulong(text, end_text, base, false, ~0_culonglong))
 end
 
-local function isoc23_strtoimax(text: *[0]cchar <const>, end_text: **cchar, base: cint): clong
+local function isoc23_strtoimax(text: *[0]cchar <const>, end_text: **cchar, base: cint): IntMax
     <cexport, codename '__isoc23_strtoimax'>
-  return (@clong)(nelibc_integer.parse_long(text, end_text, base, true))
+  return (@IntMax)(nelibc_integer.parse_long(text, end_text, base, true, ~0_culonglong))
 end
 
-local function isoc23_strtoumax(text: *[0]cchar <const>, end_text: **cchar, base: cint): culong
+local function isoc23_strtoumax(text: *[0]cchar <const>, end_text: **cchar, base: cint): UIntMax
     <cexport, codename '__isoc23_strtoumax'>
-  return (@culong)(nelibc_integer.parse_ulong(text, end_text, base, true))
+  return (@UIntMax)(nelibc_integer.parse_ulong(text, end_text, base, true, ~0_culonglong))
 end
 
 local function isoc23_strtoull(text: *const [0]cchar, end_text: **cchar, base: cint): culonglong <cexport, codename '__isoc23_strtoull'>
   local text: *[0]cchar = (@*[0]cchar)(text)
-  return nelibc_integer.parse_ulong(text, end_text, base, true)
+  return nelibc_integer.parse_ulong(text, end_text, base, true, ~0_culonglong)
 end
 
 local function atoi(text: *const [0]cchar): cint <cexport, codename 'atoi'>
   local text: *[0]cchar = (@*[0]cchar)(text)
-  return (@cint)(nelibc_integer.parse_long(text, nilptr, 10, false))
+  return (@cint)(nelibc_integer.parse_long(text, nilptr, 10, false, ~0_culong))
 end
 
 local function atol(text: *const [0]cchar): clong <cexport, codename 'atol'>
   local text: *[0]cchar = (@*[0]cchar)(text)
-  return (@clong)(nelibc_integer.parse_long(text, nilptr, 10, false))
+  return (@clong)(nelibc_integer.parse_long(text, nilptr, 10, false, ~0_culong))
 end
 
 local function atoll(text: *const [0]cchar): clonglong <cexport, codename 'atoll'>
   local text: *[0]cchar = (@*[0]cchar)(text)
-  return nelibc_integer.parse_long(text, nilptr, 10, false)
+  return nelibc_integer.parse_long(text, nilptr, 10, false, ~0_culonglong)
 end

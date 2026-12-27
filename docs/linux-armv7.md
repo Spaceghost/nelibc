@@ -22,7 +22,10 @@ For native builds set `ARMV7_CC=gcc` and omit `ARMV7_RUN`. The smoke target
 rejects undefined symbols before execution. It checks argument and environment
 handoff, initialized and zero-initialized TLS, 64-byte alignment, the auxiliary
 vector, errno, byte copies, strings, the monotonic clock, descriptor I/O and a
-Unix socket pair. To build only the archive use `make lib-standalone-armv7-gcc`.
+Unix socket pair. Separate consumers exercise DNS wire names and integer
+conversion at every base from 2 through 36, including 32-bit `long` and
+64-bit `intmax_t` overflow boundaries. To build only the archive use
+`make lib-standalone-armv7-gcc`.
 
 ## Link a consumer
 
@@ -30,21 +33,27 @@ Unix socket pair. To build only the archive use `make lib-standalone-armv7-gcc`.
 arm-linux-gnueabihf-gcc -O2 -DNELIBC_STANDALONE -Iinclude \
   -ffreestanding -fno-builtin -fno-stack-protector -fno-pie \
   -static -nostdlib -no-pie -Wl,-u,_start,-e,_start,--gc-sections \
-  app.c build/libnelibc-standalone-armv7-gcc.a -lgcc -o app
+  app.c -Wl,--start-group build/libnelibc-standalone-armv7-gcc.a -lgcc \
+  -Wl,--end-group -o app
 ```
 
 Use the standalone headers for every C object. The compiler support archive
-supplies arithmetic helpers. Keep section garbage collection enabled so the
-linker can discard unrelated functions with dependencies outside this subset.
+supplies arithmetic helpers. The group lets the linker resolve `raise`
+from Nelibc when a division helper in `libgcc` requires it. Keep section
+garbage collection enabled so the linker can discard unrelated functions
+with dependencies outside this subset.
 
 ## Boundaries
 
 - The ELF32 entry initializes one TLS module, calls `main` and passes the
   returned status to `exit_group`. No dynamic loader, constructors, destructors,
   exit handlers or additional threads are supported.
-- `src/memory.nelua` and `src/string.nelua` supply byte and string primitives.
-  Functions that need heap allocation, locale or wide-character services are
-  outside this profile. There is no general allocator or stdio implementation.
+- The shared Nelua modules provide byte and string primitives, C-locale
+  character classification, narrow integer conversions, network byte order
+  and IPv4/IPv6 address conversions. `dn_expand` and `dn_skipname` handle DNS
+  wire names. There is no resolver, general allocator or stdio implementation.
+  Functions that need heap allocation, locale objects or wide-character
+  services are outside this profile.
 - The ARM adapters supply `getauxval`, `getenv`, thread-local errno, `read`,
   `write`, `close`, `socket`, `socketpair`, `connect`, `send`, `recv`, `raise`
   for GCC's divide-by-zero helper, and `clock_gettime`. The clock uses the

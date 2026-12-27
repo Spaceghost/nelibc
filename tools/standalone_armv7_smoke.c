@@ -1,4 +1,8 @@
+#include <arpa/inet.h>
+#include <ctype.h>
 #include <errno.h>
+#include <inttypes.h>
+#include <netinet/in.h>
 #include <limits.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -12,6 +16,8 @@
 _Static_assert(sizeof(void *) == 4 && sizeof(long) == 4, "ARM ILP32");
 _Static_assert(LONG_BIT == 32, "ARM long width");
 _Static_assert(LONG_MAX == 2147483647L && ULONG_MAX == 4294967295UL, "ARM limits");
+_Static_assert(sizeof(struct sockaddr_storage) == 128, "Linux storage size");
+_Static_assert(sizeof(struct sockaddr_in) == 16 && sizeof(struct sockaddr_in6) == 28, "IP addresses");
 _Static_assert(sizeof(struct sockaddr_un) == 110, "Linux Unix-domain address");
 
 static _Thread_local volatile uint32_t seed __attribute__((aligned(64))) = 123;
@@ -48,5 +54,21 @@ int main(int argc, char **argv, char **envp) {
       strcmp(buf, "ok")) return 13;
   if (close(pair[0]) || close(pair[1])) return 14;
   if (seed != 123 || counter != 124) return 15;
+  if (!isdigit('1') || !isalpha('z') || isalnum(-1) || tolower('A') != 'a' ||
+      toupper('b') != 'B' || !isspace(9)) return 16;
+  if (strcmp(PRId64, "lld") || strcmp(SCNx64, "llx") || strcmp(PRIuPTR, "u") ||
+      strcmp(SCNdFAST32, "d") || strcmp(PRIuMAX, "llu")) return 17;
+  struct in_addr v4;
+  if (inet_aton("4294967296", &v4) || inet_aton("0x100000000", &v4) ||
+      !inet_aton("0xffffffff", &v4) || v4.s_addr != INADDR_BROADCAST) return 18;
+  v4 = inet_makeaddr(0xc00002, 7);
+  if (v4.s_addr != htonl(0xc0000207) || inet_netof(v4) != 0xc00002 ||
+      inet_lnaof(v4) != 7 || strcmp(inet_ntoa(v4), "192.0.2.7")) return 19;
+  struct in6_addr v6;
+  if (!IN6_IS_ADDR_LOOPBACK(&in6addr_loopback) ||
+      inet_pton(AF_INET6, "2001:db8::7", &v6) != 1 ||
+      inet_ntop(AF_INET6, &v6, buf, sizeof buf) != buf || strcmp(buf, "2001:db8::7")) return 20;
+  errno = 0;
+  if (inet_ntop(AF_INET6, &v6, buf, 2) || errno != ENOSPC) return 21;
   return 0;
 }

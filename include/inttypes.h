@@ -9,8 +9,14 @@
  * <stdint.h> supplies the types; the format macros are spelled here. */
 #include <stdint.h>
 typedef struct { intmax_t quot, rem; } imaxdiv_t;
-/* Length modifiers that match the compiler's <stdint.h> types. */
-#if __INT_FAST8_MAX__ == __LONG_MAX__
+/* Linux armhf uses int for intptr_t and long long for int64_t.
+ * On LP64 targets both are long. */
+#if defined(__SIZEOF_LONG__) && __SIZEOF_LONG__ == 4
+#define NELIBC_INTTYPES_64 "ll"
+#else
+#define NELIBC_INTTYPES_64 "l"
+#endif
+#if __INT_FAST8_MAX__ == __LONG_MAX__ && __LONG_MAX__ != __INT_MAX__
 #define NELIBC_INTTYPES_FAST8 "l"
 #elif __INT_FAST8_MAX__ == __LONG_LONG_MAX__
 #define NELIBC_INTTYPES_FAST8 "ll"
@@ -21,7 +27,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #else
 #define NELIBC_INTTYPES_FAST8 "hh"
 #endif
-#if __INT_FAST16_MAX__ == __LONG_MAX__
+#if __INT_FAST16_MAX__ == __LONG_MAX__ && __LONG_MAX__ != __INT_MAX__
 #define NELIBC_INTTYPES_FAST16 "l"
 #elif __INT_FAST16_MAX__ == __LONG_LONG_MAX__
 #define NELIBC_INTTYPES_FAST16 "ll"
@@ -32,7 +38,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #else
 #define NELIBC_INTTYPES_FAST16 "hh"
 #endif
-#if __INT_FAST32_MAX__ == __LONG_MAX__
+#if __INT_FAST32_MAX__ == __LONG_MAX__ && __LONG_MAX__ != __INT_MAX__
 #define NELIBC_INTTYPES_FAST32 "l"
 #elif __INT_FAST32_MAX__ == __LONG_LONG_MAX__
 #define NELIBC_INTTYPES_FAST32 "ll"
@@ -43,7 +49,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #else
 #define NELIBC_INTTYPES_FAST32 "hh"
 #endif
-#if __INT_FAST64_MAX__ == __LONG_MAX__
+#if __INT_FAST64_MAX__ == __LONG_MAX__ && __LONG_MAX__ != __INT_MAX__
 #define NELIBC_INTTYPES_FAST64 "l"
 #elif __INT_FAST64_MAX__ == __LONG_LONG_MAX__
 #define NELIBC_INTTYPES_FAST64 "ll"
@@ -65,7 +71,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #else
 #define NELIBC_INTTYPES_MAX "hh"
 #endif
-#if __INTPTR_MAX__ == __LONG_MAX__
+#if __INTPTR_MAX__ == __LONG_MAX__ && __LONG_MAX__ != __INT_MAX__
 #define NELIBC_INTTYPES_PTR "l"
 #elif __INTPTR_MAX__ == __LONG_LONG_MAX__
 #define NELIBC_INTTYPES_PTR "ll"
@@ -85,7 +91,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #define PRId32 "d"
 #define PRIdLEAST32 PRId32
 #define PRIdFAST32 NELIBC_INTTYPES_FAST32 "d"
-#define PRId64 "ld"
+#define PRId64 NELIBC_INTTYPES_64 "d"
 #define PRIdLEAST64 PRId64
 #define PRIdFAST64 NELIBC_INTTYPES_FAST64 "d"
 #define PRIdMAX NELIBC_INTTYPES_MAX "d"
@@ -99,7 +105,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #define PRIi32 "i"
 #define PRIiLEAST32 PRIi32
 #define PRIiFAST32 NELIBC_INTTYPES_FAST32 "i"
-#define PRIi64 "li"
+#define PRIi64 NELIBC_INTTYPES_64 "i"
 #define PRIiLEAST64 PRIi64
 #define PRIiFAST64 NELIBC_INTTYPES_FAST64 "i"
 #define PRIiMAX NELIBC_INTTYPES_MAX "i"
@@ -113,7 +119,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #define PRIo32 "o"
 #define PRIoLEAST32 PRIo32
 #define PRIoFAST32 NELIBC_INTTYPES_FAST32 "o"
-#define PRIo64 "lo"
+#define PRIo64 NELIBC_INTTYPES_64 "o"
 #define PRIoLEAST64 PRIo64
 #define PRIoFAST64 NELIBC_INTTYPES_FAST64 "o"
 #define PRIoMAX NELIBC_INTTYPES_MAX "o"
@@ -127,7 +133,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #define PRIu32 "u"
 #define PRIuLEAST32 PRIu32
 #define PRIuFAST32 NELIBC_INTTYPES_FAST32 "u"
-#define PRIu64 "lu"
+#define PRIu64 NELIBC_INTTYPES_64 "u"
 #define PRIuLEAST64 PRIu64
 #define PRIuFAST64 NELIBC_INTTYPES_FAST64 "u"
 #define PRIuMAX NELIBC_INTTYPES_MAX "u"
@@ -141,7 +147,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #define PRIx32 "x"
 #define PRIxLEAST32 PRIx32
 #define PRIxFAST32 NELIBC_INTTYPES_FAST32 "x"
-#define PRIx64 "lx"
+#define PRIx64 NELIBC_INTTYPES_64 "x"
 #define PRIxLEAST64 PRIx64
 #define PRIxFAST64 NELIBC_INTTYPES_FAST64 "x"
 #define PRIxMAX NELIBC_INTTYPES_MAX "x"
@@ -155,7 +161,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #define PRIX32 "X"
 #define PRIXLEAST32 PRIX32
 #define PRIXFAST32 NELIBC_INTTYPES_FAST32 "X"
-#define PRIX64 "lX"
+#define PRIX64 NELIBC_INTTYPES_64 "X"
 #define PRIXLEAST64 PRIX64
 #define PRIXFAST64 NELIBC_INTTYPES_FAST64 "X"
 #define PRIXMAX NELIBC_INTTYPES_MAX "X"
@@ -169,7 +175,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #define SCNd32 "d"
 #define SCNdLEAST32 SCNd32
 #define SCNdFAST32 NELIBC_INTTYPES_FAST32 "d"
-#define SCNd64 "ld"
+#define SCNd64 NELIBC_INTTYPES_64 "d"
 #define SCNdLEAST64 SCNd64
 #define SCNdFAST64 NELIBC_INTTYPES_FAST64 "d"
 #define SCNdMAX NELIBC_INTTYPES_MAX "d"
@@ -183,7 +189,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #define SCNi32 "i"
 #define SCNiLEAST32 SCNi32
 #define SCNiFAST32 NELIBC_INTTYPES_FAST32 "i"
-#define SCNi64 "li"
+#define SCNi64 NELIBC_INTTYPES_64 "i"
 #define SCNiLEAST64 SCNi64
 #define SCNiFAST64 NELIBC_INTTYPES_FAST64 "i"
 #define SCNiMAX NELIBC_INTTYPES_MAX "i"
@@ -197,7 +203,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #define SCNo32 "o"
 #define SCNoLEAST32 SCNo32
 #define SCNoFAST32 NELIBC_INTTYPES_FAST32 "o"
-#define SCNo64 "lo"
+#define SCNo64 NELIBC_INTTYPES_64 "o"
 #define SCNoLEAST64 SCNo64
 #define SCNoFAST64 NELIBC_INTTYPES_FAST64 "o"
 #define SCNoMAX NELIBC_INTTYPES_MAX "o"
@@ -211,7 +217,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #define SCNu32 "u"
 #define SCNuLEAST32 SCNu32
 #define SCNuFAST32 NELIBC_INTTYPES_FAST32 "u"
-#define SCNu64 "lu"
+#define SCNu64 NELIBC_INTTYPES_64 "u"
 #define SCNuLEAST64 SCNu64
 #define SCNuFAST64 NELIBC_INTTYPES_FAST64 "u"
 #define SCNuMAX NELIBC_INTTYPES_MAX "u"
@@ -225,7 +231,7 @@ typedef struct { intmax_t quot, rem; } imaxdiv_t;
 #define SCNx32 "x"
 #define SCNxLEAST32 SCNx32
 #define SCNxFAST32 NELIBC_INTTYPES_FAST32 "x"
-#define SCNx64 "lx"
+#define SCNx64 NELIBC_INTTYPES_64 "x"
 #define SCNxLEAST64 SCNx64
 #define SCNxFAST64 NELIBC_INTTYPES_FAST64 "x"
 #define SCNxMAX NELIBC_INTTYPES_MAX "x"

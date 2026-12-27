@@ -208,7 +208,8 @@ $(OUT)/dns-name-zig.o $(OUT)/dns-name-standalone-zig.o: private DNS_CC = $(ZIG) 
 $(OUT)/dns-name-zig-musl.o: private DNS_CC = $(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl
 $(OUT)/dns-name-tcc.o $(OUT)/dns-name-standalone-tcc.o: private DNS_CC = $(TCC)
 $(OUT)/dns-name-standalone-%.o: private DNS_FLAGS = -DNELIBC_STANDALONE -ffreestanding -fno-stack-protector
-$(OUT)/dns-name-%.o: src/dns_name.c include/resolv.h | $(OUT)
+DNS_OBJECTS := $(addprefix $(OUT)/dns-name-,$(addsuffix .o,gcc zig zig-musl tcc standalone-gcc standalone-zig standalone-tcc))
+$(DNS_OBJECTS): src/dns_name.c include/resolv.h | $(OUT)
 	$(DNS_CC) -O2 -fno-builtin -fno-sanitize=all $(DNS_FLAGS) -Iinclude -c $< -o $@
 
 # Allocation-free search.h helpers for hybrid archives.
@@ -674,23 +675,19 @@ $(OUT)/libnelibc-standalone-aarch64-gcc.a: $(OUT)/boot-linux-aarch64-standalone.
 
 $(OUT)/auxv-aarch64-gcc: tools/auxv_smoke.c include/sys/auxv.h
 $(OUT)/threads-aarch64-gcc: tools/threads_smoke.c include/threads.h
+$(OUT)/integer-aarch64-gcc: tools/integer_smoke.c tools/integer_checks.h
+$(OUT)/dns-name-aarch64-gcc: tools/dns_name_smoke.c include/resolv.h
 $(OUT)/dirent-aarch64-gcc: tools/dirent_aarch64_smoke.c
 $(OUT)/binary128-stdio-aarch64-gcc: tools/binary128_stdio_smoke.c
 $(OUT)/binary128-stdio-aarch64-gcc $(OUT)/dirent-aarch64-gcc $(OUT)/auxv-aarch64-gcc \
-	$(OUT)/threads-aarch64-gcc: $(OUT)/libnelibc-standalone-aarch64-gcc.a
+	$(OUT)/integer-aarch64-gcc $(OUT)/dns-name-aarch64-gcc $(OUT)/threads-aarch64-gcc: $(OUT)/libnelibc-standalone-aarch64-gcc.a
 	$(AARCH64_CC) -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -no-pie \
 		-DNELIBC_STANDALONE -Iinclude -nostdlib -static -Wl,-u,_start,-e,_start,--gc-sections $(filter %.c,$^) $(filter %.a,$^) -lgcc -o $@
 
-.PHONY: smoke-auxv-aarch64-gcc smoke-dirent-aarch64-gcc smoke-threads-aarch64-gcc
-smoke-threads-aarch64-gcc: $(OUT)/threads-aarch64-gcc
-	@test -z "$$($(NM) -u $<)"
-	$(AARCH64_RUN) $<
-
-smoke-auxv-aarch64-gcc: $(OUT)/auxv-aarch64-gcc
+AARCH64_ARCHIVE_SMOKES := $(addsuffix -aarch64-gcc,auxv dirent threads integer dns-name)
+.PHONY: $(addprefix smoke-,$(AARCH64_ARCHIVE_SMOKES))
+$(addprefix smoke-,$(AARCH64_ARCHIVE_SMOKES)): smoke-%: $(OUT)/%
 	@undefined=$$($(NM) -u $<) && test -z "$$undefined"
-	$(AARCH64_RUN) $<
-
-smoke-dirent-aarch64-gcc: $(OUT)/dirent-aarch64-gcc
 	$(AARCH64_RUN) $<
 
 $(OUT)/binary128-stdio-reference-aarch64-gcc: tools/binary128_stdio_smoke.c | $(OUT)

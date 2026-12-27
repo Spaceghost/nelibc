@@ -91,15 +91,17 @@ with an x87 argument fix; see [the compiler patch and reproducer](tools/toolchai
 
 The experimental [ARMv7-A subset](docs/linux-armv7.md) starts single-threaded
 static executables with their initial TLS image. It provides byte and string
-routines, environment lookup, a clock and basic descriptor and socket I/O.
+routines, integer conversion, DNS name and IP address helpers, environment
+lookup, a clock and basic descriptor and socket I/O.
 Run `make smoke-standalone-armv7-gcc ARMV7_RUN=qemu-arm-static` with an armhf
 cross compiler and Nelua installed.
 
 AArch64 targets default to native GCC. To cross-build and run the standalone
-startup and auxiliary vector checks on a Linux host, use
+startup, auxiliary vector, integer and DNS checks on a Linux host, use
 
 ```sh
 make smoke-startup-aarch64-gcc smoke-auxv-aarch64-gcc \
+  smoke-integer-aarch64-gcc smoke-dns-name-aarch64-gcc \
   AARCH64_CC=aarch64-linux-gnu-gcc AR=aarch64-linux-gnu-ar \
   NM=aarch64-linux-gnu-nm AARCH64_RUN=qemu-aarch64-static
 ```

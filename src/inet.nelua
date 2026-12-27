@@ -5,7 +5,7 @@
 -- string.nelua so the string objects carry no errno dependency.
 local function nelibc_errno_location(): *[0]cint <cimport> end
 
--- Linux x86-64 is little-endian; the network byte-order API uses big-endian.
+-- The supported Linux targets are little-endian; the network byte-order API uses big-endian.
 local function htonl(hostlong: cuint): cuint <cexport, codename 'htonl'>
   return ((hostlong & 0x000000ff_cuint) << 24) |
       ((hostlong & 0x0000ff00_cuint) << 8) |
@@ -281,7 +281,8 @@ local function nelibc_parse_classic_ipv4(source: *const [0]cchar, output: *cuint
         base = 8
       end
     end
-    local value: culong = 0
+    -- Keep an extra digit of headroom for the overflow check on ILP32.
+    local value: culonglong = 0
     local digits: csize = 0
     while true do
       local ch = (@byte)(source[index])
@@ -292,12 +293,12 @@ local function nelibc_parse_classic_ipv4(source: *const [0]cchar, output: *cuint
       else break end
       if digit >= base then break end
       value = value * base + digit
-      if value > 0xffffffff_culong then return false end
+      if value > 0xffffffff_culonglong then return false end
       digits = digits + 1
       index = index + 1
     end
     if digits == 0 then return false end
-    parts[count] = value
+    parts[count] = (@culong)(value)
     count = count + 1
     local separator = (@byte)(source[index])
     if separator == 0 then break end

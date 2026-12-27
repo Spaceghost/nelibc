@@ -2024,7 +2024,7 @@ local function parse_long_locale(text: *[0]cchar <const>, end_text: **cchar,
     nelibc_errno_location()[0] = 22 -- EINVAL
     return 0_clonglong
   end
-  local result: clonglong = nelibc_integer.parse_long(text, end_text, base, c23)
+  local result: clonglong = nelibc_integer.parse_long(text, end_text, base, c23, ~0_culonglong)
   uselocale(previous)
   return result
 end
@@ -2037,7 +2037,7 @@ local function parse_ulong_locale(text: *[0]cchar <const>, end_text: **cchar,
     nelibc_errno_location()[0] = 22 -- EINVAL
     return 0_culonglong
   end
-  local result: culonglong = nelibc_integer.parse_ulong(text, end_text, base, c23)
+  local result: culonglong = nelibc_integer.parse_ulong(text, end_text, base, c23, ~0_culonglong)
   uselocale(previous)
   return result
 end
