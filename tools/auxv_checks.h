@@ -10,6 +10,14 @@ static int check_secure_env(const char *name, const nelibc_auxv_t *original)
   const char *value = getenv(name);
   if (!value || issetugid() || secure_getenv(name) != value) return 31;
   if (__errno_location() != &errno) return 32;
+  char *entries[] = { "", "A", "ABC", "AB=prefix", "ABC=first", "ABC=second", "D=", NULL };
+  char **saved = environ;
+  environ = entries;
+  int valid = !getenv("") && !getenv("=") && !getenv("A") && !getenv("ABC=f") &&
+              !getenv("ABC=") && getenv("AB") == entries[3] + 3 &&
+              getenv("ABC") == entries[4] + 4 && secure_getenv("D") == entries[6] + 2;
+  environ = saved;
+  if (!valid) return 40;
   nelibc_auxv_t vector[] = {
     { AT_UID, { 101 } }, { AT_EUID, { 101 } },
     { AT_GID, { 102 } }, { AT_EGID, { 102 } },

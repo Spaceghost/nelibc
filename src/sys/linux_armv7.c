@@ -133,12 +133,4 @@ int raise(int sig) {
   return call(__NR_kill, pid, sig, 0, 0);
 }
 
-char *getenv(const char *name) {
-  if (!*name || !environ) return NULL;
-  for (char **p = environ; *p; ++p) {
-    size_t n = 0;
-    while (name[n] && name[n] != '=' && name[n] == (*p)[n]) ++n;
-    if (!name[n] && (*p)[n] == '=') return *p + n + 1;
-  }
-  return NULL;
-}
+char **nelibc_environment_vector(void) { return environ; }
