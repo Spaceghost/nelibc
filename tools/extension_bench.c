@@ -76,6 +76,11 @@ int main(void)
   if (strcmp(name, "www.example.com")) return 1;
   MEASURE("dn_skipname", 2000000, dn_skipname(msg+13, end), 6);
 
+  int sock = socket(AF_INET, SOCK_STREAM, 0);
+  if (sock < 0) return 8;
+  MEASURE("sockatmark", 100000, sockatmark(sock), 0);
+  if (close(sock)) return 9;
+
   int master, slave;
   if (openpty(&master, &slave, name, NULL, NULL)) return 6;
   MEASURE("ttyname", 5000, ttyname(slave) != NULL, 1);

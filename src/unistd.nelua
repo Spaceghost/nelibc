@@ -364,7 +364,7 @@ local function syscall_result(result: clong): clong <inline>
   return result
 end
 
--- Linux x86_64 provides a distinct syscall for each socket operation.
+-- The Linux backends provide separate socket operations.
 local function socket(domain: cint, socket_type: cint, protocol: cint): cint <cexport, codename 'socket'>
   return (@cint)(syscall_result(nelibc_sys3(
     SYS_SOCKET, (@culong)(domain), (@culong)(socket_type), (@culong)(protocol)
@@ -496,12 +496,19 @@ local function isatty(fd: cint): cint <cexport, codename 'isatty'>
   return 0
 end
 
--- ioctl forwards its variadic third argument as the x86_64 syscall ABI word.
+-- ioctl forwards its variadic third argument as a syscall ABI word.
 local function ioctl(fd: cint, request: culong, argument: pointer): cint <cexport, codename 'ioctl'>
   return (@cint)(syscall_result(nelibc_sys6(
     SYS_IOCTL, (@culong)(fd), request, (@culong)((@usize)(argument)),
     0_culong, 0_culong, 0_culong
   )))
+end
+
+-- Linux SIOCATMARK writes a flag and returns zero on success.
+local function sockatmark(fd: cint): cint <cexport, codename 'sockatmark'>
+  local mark: cint = 0
+  if ioctl(fd, 0x8905_culong, (@pointer)(&mark)) < 0 then return -1 end
+  return mark
 end
 
 -- Linux libc implements tcdrain with TCSBRK and a nonzero argument.

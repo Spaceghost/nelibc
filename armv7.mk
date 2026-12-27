@@ -30,10 +30,11 @@ $(ARMV7_LIB): $(ARMV7_OBJS)
 	$(AR) rcsD $@.tmp $^
 	mv $@.tmp $@
 
-ARMV7_SMOKES := $(addprefix $(OUT)/,$(addsuffix -armv7-gcc,standalone integer dns-name))
+ARMV7_SMOKES := $(addprefix $(OUT)/,$(addsuffix -armv7-gcc,standalone integer dns-name socket))
 $(OUT)/standalone-armv7-gcc: tools/standalone_armv7_smoke.c
 $(OUT)/integer-armv7-gcc: tools/integer_smoke.c
 $(OUT)/dns-name-armv7-gcc: tools/dns_name_smoke.c
+$(OUT)/socket-armv7-gcc: tools/socket_smoke.c
 $(ARMV7_SMOKES): $(ARMV7_LIB) armv7.mk
 	$(ARMV7_CC) $(ARMV7_CFLAGS) -MMD -MP -nostdlib -static -no-pie \
 		-Wl,-u,_start,-e,_start,--gc-sections $(filter %.c,$^) \

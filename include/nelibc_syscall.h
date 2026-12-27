@@ -341,7 +341,7 @@ int execveat(int dirfd, const char *pathname, char *const argv[], char *const en
 #endif
 NELIBC_NORETURN void _exit(int status);
 
-/* POSIX socket interfaces implemented with Linux x86_64 syscalls. */
+/* POSIX sockets over Linux syscalls. */
 int socket(int domain, int type, int protocol);
 int socketpair(int domain, int type, int protocol, int sockets[2]);
 int bind(int socket, const struct sockaddr *address, socklen_t address_length);
@@ -358,6 +358,7 @@ ssize_t recvfrom(int socket, void *buffer, size_t length, int flags,
 ssize_t sendmsg(int socket, const struct msghdr *message, int flags);
 ssize_t recvmsg(int socket, struct msghdr *message, int flags);
 int shutdown(int socket, int how);
+int sockatmark(int socket);
 int getsockname(int socket, struct sockaddr *address, socklen_t *address_length);
 int getpeername(int socket, struct sockaddr *address, socklen_t *address_length);
 int setsockopt(int socket, int level, int option_name, const void *option_value,

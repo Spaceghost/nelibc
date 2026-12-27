@@ -199,6 +199,12 @@ measures `ttyname` and a `forkpty` cycle including child checks and reaping.
 
 ### Resolve a hostname with standalone Nelibc
 
+`make smoke-socket` runs the same TCP and UDP loopback consumer on the
+seven x86-64 profiles. It checks urgent data with `sockatmark`, both
+`accept` variants, socket options and message batches. Use
+`make smoke-socket-aarch64-gcc` or `make smoke-standalone-armv7-gcc` for
+the corresponding static ARM binaries.
+
 Use `getaddrinfo`, `freeaddrinfo`, `getnameinfo`, and `gai_strerror` from `<netdb.h>`.
 Standalone builds handle numeric IPv4 and IPv6 addresses, consult
 `/etc/hosts` and `/etc/services`, and use the servers and search domains in

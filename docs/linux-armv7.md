@@ -24,7 +24,10 @@ handoff, initialized and zero-initialized TLS, 64-byte alignment, the auxiliary
 vector, errno, byte copies, strings, the monotonic clock, descriptor I/O and a
 Unix socket pair. Separate consumers exercise DNS wire names and integer
 conversion at every base from 2 through 36, including 32-bit `long` and
-64-bit `intmax_t` overflow boundaries. To build only the archive use
+64-bit `intmax_t` overflow boundaries. The socket consumer uses loopback
+TCP and UDP with kernel-assigned ports. It checks urgent data, socket
+options, address lengths, scatter/gather I/O and batched messages.
+To build only the archive use
 `make lib-standalone-armv7-gcc`.
 
 ## Link a consumer
@@ -55,9 +58,9 @@ with dependencies outside this subset.
   Functions that need heap allocation, locale objects or wide-character
   services are outside this profile.
 - The ARM adapters supply `getauxval`, `getenv`, thread-local errno, `read`,
-  `write`, `close`, `socket`, `socketpair`, `connect`, `send`, `recv`, `raise`
-  for GCC's divide-by-zero helper, and `clock_gettime`. The clock uses the
-  kernel time32 ABI. Dates past January 2038 need a time64 port.
+  `write`, `close`, the socket calls declared in `<sys/socket.h>` including
+  `sockatmark`, `raise` for GCC's divide-by-zero helper, and `clock_gettime`.
+  The clock uses the kernel time32 ABI. Dates past January 2038 need a time64 port.
 - This is a Linux ABI. It does not provide an Android native library or
   general compatibility with the x86-64 standalone headers. In particular,
   do not assume other POSIX structure layouts or constants are correct on ARM.
