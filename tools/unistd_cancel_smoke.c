@@ -587,12 +587,16 @@ int main(void) {
 
   listen_fd = socket(AF_UNIX, SOCK_STREAM, 0);
   if (listen_fd < 0) return 12;
-  struct sockaddr_un address = {0};
-  address.sun_family = AF_UNIX;
-  const char name[] = "nelibc-cancel-accept";
-  memcpy(address.sun_path + 1, name, sizeof name);
-  socklen_t address_length = (socklen_t)(offsetof(struct sockaddr_un, sun_path) + sizeof name);
-  if (bind(listen_fd, (struct sockaddr *)&address, address_length) != 0 || listen(listen_fd, 1) != 0)
+  /* A family-only bind lets Linux assign a distinct abstract address to
+     each concurrent profile. Reuse the exact bytes for the connect test. */
+  struct sockaddr_un address = {.sun_family = AF_UNIX};
+  const socklen_t family_length = offsetof(struct sockaddr_un, sun_path);
+  connect_address_length = sizeof connect_address;
+  if (bind(listen_fd, (struct sockaddr *)&address, family_length) != 0 ||
+      getsockname(listen_fd, (struct sockaddr *)&connect_address,
+                  &connect_address_length) != 0 ||
+      connect_address_length <= family_length ||
+      connect_address_length > sizeof connect_address || listen(listen_fd, 1) != 0)
     return 13;
   pthread_t acceptor;
   if (pthread_create(&acceptor, NULL, blocked_acceptor, NULL) != 0) return 14;
@@ -615,8 +619,6 @@ int main(void) {
 
   /* A Unix listener with backlog 1 accepts two queued connections on Linux;
      a third blocking connect remains inside syscall 42 until queue space opens. */
-  connect_address = address;
-  connect_address_length = address_length;
   int queued_clients[2];
   for (int i = 0; i < 2; ++i) {
     queued_clients[i] = socket(AF_UNIX, SOCK_STREAM, 0);
