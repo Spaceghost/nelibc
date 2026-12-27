@@ -19,6 +19,10 @@ NELUA_COMMAND := $(NELUA)
 NELUA_PARALLEL_CACHE ?= $(abspath $(OUT))/nelua-cache
 override NELUA = $(NELUA_COMMAND)$(if $(and $@,$(filter-out -j1,$(filter -j%,$(MAKEFLAGS)))), --cache-dir $(NELUA_PARALLEL_CACHE)/$(@F))
 
+# thread.nelua imports exit, so Nelua emits <stdlib.h>. On newer glibc
+# that header declares call_once with the host's incompatible once_flag.
+THREAD_NELUA_CPPFLAGS := -DNELIBC_STANDALONE -Iinclude
+
 PATHCONF_PATHS ?= . /proc /dev/shm /boot
 SOURCE := src/string.nelua
 COLLATION_LOCALE ?= C
@@ -588,6 +592,10 @@ AARCH64_PTHREAD_ADAPTERS := $(OUT)/environment_adapter-aarch64-gcc.o $(OUT)/cred
 
 $(AARCH64_PTHREAD_NELUA_OBJECTS): $(OUT)/%-aarch64-gcc.o: src/%.nelua Makefile | $(OUT)
 	$(NELUA) -B -r --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS) -mno-outline-atomics' -o $@ $<
+
+$(OUT)/thread-aarch64-gcc.o: private AARCH64_NELUA_FLAGS += $(THREAD_NELUA_CPPFLAGS)
+$(OUT)/thread-aarch64-gcc.o: include/stdlib.h include/string.h include/locale.h \
+	include/nelibc_stdlib.h include/nelibc_attributes.h include/nelibc_wait_status.h
 
 $(AARCH64_PTHREAD_ADAPTERS): $(OUT)/%-aarch64-gcc.o: src/%.c src/sys/thread_linux_aarch64.h Makefile | $(OUT)
 	$(AARCH64_CC) -O2 $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -DNELIBC_STANDALONE -Iinclude -c $< -o $@
@@ -3314,7 +3322,7 @@ standalone-zig: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/setjmp-x86_64.o $(OUT)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector -ftls-model=local-exec' -o $(OUT)/errno-standalone-zig.o src/errno/standalone.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector -ftls-model=local-exec' -o $(OUT)/tls-fixture-standalone-zig.o tools/tls_fixture.nelua
 	$(ZIG) cc $(ZIGFLAGS) -c -std=c11 -ffreestanding -fno-stack-protector -fno-builtin -fno-sanitize=all -ftls-model=local-exec tools/tls_alignment_fixture.c -o $(OUT)/tls-alignment-fixture-standalone-zig.o
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/thread-standalone-zig.o src/thread.nelua
+	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector $(THREAD_NELUA_CPPFLAGS)' -o $(OUT)/thread-standalone-zig.o src/thread.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/alloc-standalone-zig.o src/alloc.nelua
 	$(ZIG) cc $(ZIGFLAGS) -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c src/alloc/standalone_exports.c -o $(OUT)/alloc-exports-standalone-zig.o
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/spawn-standalone-zig.o src/spawn_standalone.nelua
@@ -3353,7 +3361,7 @@ standalone-gcc: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/setjmp-x86_64.o $(OUT)
 	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -ftls-model=local-exec' -o $(OUT)/errno-standalone-gcc.o src/errno/standalone.nelua
 	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -ftls-model=local-exec' -o $(OUT)/tls-fixture-standalone-gcc.o tools/tls_fixture.nelua
 	gcc -c -std=c11 -ffreestanding -fno-stack-protector -fno-builtin -fno-sanitize=all -ftls-model=local-exec tools/tls_alignment_fixture.c -o $(OUT)/tls-alignment-fixture-standalone-gcc.o
-	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/thread-standalone-gcc.o src/thread.nelua
+	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector $(THREAD_NELUA_CPPFLAGS)' -o $(OUT)/thread-standalone-gcc.o src/thread.nelua
 	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns' -o $(OUT)/alloc-standalone-gcc.o src/alloc.nelua
 	gcc -U_FORTIFY_SOURCE -ffreestanding -fno-builtin -fno-stack-protector -fno-tree-loop-distribute-patterns -c src/alloc/standalone_exports.c -o $(OUT)/alloc-exports-standalone-gcc.o
 	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns' -o $(OUT)/spawn-standalone-gcc.o src/spawn_standalone.nelua
@@ -3397,7 +3405,7 @@ standalone-tcc: $(OUT) $(OUT)/memory-tcc-simd.o $(OUT)/setjmp-x86_64.o $(OUT)/dn
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector -ftls-model=local-exec' -o $(OUT)/tls-fixture-standalone-tcc.o tools/tls_fixture.nelua
 	# TinyCC does not parse C TLS declarations; use Zig cc for the TLS alignment fixture.
 	$(ZIG) cc $(ZIGFLAGS) -c -std=c11 -ffreestanding -fno-stack-protector -fno-builtin -fno-sanitize=all -ftls-model=local-exec tools/tls_alignment_fixture.c -o $(OUT)/tls-alignment-fixture-standalone-tcc.o
-	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/thread-standalone-tcc.o src/thread.nelua
+	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector $(THREAD_NELUA_CPPFLAGS)' -o $(OUT)/thread-standalone-tcc.o src/thread.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/alloc-standalone-tcc.o src/alloc.nelua
 	$(TCC) -ffreestanding -fno-builtin -fno-stack-protector -c src/alloc/standalone_exports.c -o $(OUT)/alloc-exports-standalone-tcc.o
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/spawn-standalone-tcc.o src/spawn_standalone.nelua
