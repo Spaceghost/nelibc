@@ -446,12 +446,15 @@ smoke-gcc: gcc
 	$(OUT)/memory-diff-gcc
 	$(OUT)/abi-smoke-gcc
 
+AARCH64_CC ?= gcc
+AARCH64_RUN ?=
+
 .PHONY: lib-memory-aarch64-gcc memory-diff-aarch64-gcc
 
 $(OUT)/memory-aarch64-gcc.o: src/memory.nelua Makefile | $(OUT)
-	@case "$$(gcc -dumpmachine)" in aarch64*-linux*) ;; \
+	@case "$$($(AARCH64_CC) -dumpmachine)" in aarch64*-linux*) ;; \
 		*) echo 'Nelibc AArch64 memory requires Linux AArch64 GCC' >&2; exit 1 ;; esac
-	$(NELUA) -B -r --cc gcc --cflags='-fno-builtin -fno-tree-loop-distribute-patterns' -o $@ $<
+	$(NELUA) -B -r --cc '$(AARCH64_CC)' --cflags='-fno-builtin -fno-tree-loop-distribute-patterns' -o $@ $<
 
 $(OUT)/libnelibc-memory-aarch64-gcc.a: $(OUT)/memory-aarch64-gcc.o
 	$(AR) rcs $@ $<
@@ -459,39 +462,39 @@ $(OUT)/libnelibc-memory-aarch64-gcc.a: $(OUT)/memory-aarch64-gcc.o
 lib-memory-aarch64-gcc: $(OUT)/libnelibc-memory-aarch64-gcc.a
 
 $(OUT)/memory-diff-aarch64-gcc: tools/memory_diff.c include/string.h $(OUT)/libnelibc-memory-aarch64-gcc.a
-	gcc -O2 -Iinclude -fno-builtin $< $(OUT)/libnelibc-memory-aarch64-gcc.a -o $@
+	$(AARCH64_CC) -O2 -Iinclude -fno-builtin $< $(OUT)/libnelibc-memory-aarch64-gcc.a -o $@
 
 memory-diff-aarch64-gcc: $(OUT)/memory-diff-aarch64-gcc
-	$<
+	$(AARCH64_RUN) $<
 
 .PHONY: smoke-freestanding-aarch64-gcc
 
 $(OUT)/linux-aarch64-raw-syscall.o: src/sys/linux_aarch64.S | $(OUT)
-	gcc -c $< -o $@
+	$(AARCH64_CC) -c $< -o $@
 
 $(OUT)/start-linux-aarch64.o: src/sys/start_linux_aarch64.S | $(OUT)
-	gcc -c $< -o $@
+	$(AARCH64_CC) -c $< -o $@
 
 $(OUT)/boot-linux-aarch64-standalone.o: private ARM_BOOT_FLAGS = -DNELIBC_STANDALONE
 
 $(OUT)/boot-linux-aarch64.o $(OUT)/boot-linux-aarch64-standalone.o: src/sys/boot_linux_aarch64.c src/sys/thread_linux_aarch64.h | $(OUT)
-	gcc -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector \
+	$(AARCH64_CC) -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector \
 		-fno-tree-loop-distribute-patterns -fno-pie $(ARM_BOOT_FLAGS) -c $< -o $@
 
 $(OUT)/clone-linux-aarch64.o: src/sys/clone_linux_aarch64.S | $(OUT)
-	gcc -c $< -o $@
+	$(AARCH64_CC) -c $< -o $@
 
 $(OUT)/stat-linux-aarch64.o: src/sys/stat_linux_aarch64.c include/sys/stat.h | $(OUT)
-	gcc -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector \
+	$(AARCH64_CC) -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector \
 		-fno-pie -DNELIBC_STANDALONE -Iinclude -c $< -o $@
 
 $(OUT)/linux-aarch64-ops.o: src/sys/linux_aarch64_ops.c src/sys/linux_aarch64_ops.h include/nelibc_sys.h | $(OUT)
-	gcc -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -fno-pie -c $< -o $@
+	$(AARCH64_CC) -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector -fno-pie -c $< -o $@
 
 $(OUT)/freestanding-aarch64-tls-gcc: private ARM_STARTUP_FIXTURE = -DNELIBC_ARM_TEST_TLS
 
 $(OUT)/freestanding-aarch64-gcc $(OUT)/freestanding-aarch64-tls-gcc: tools/freestanding_aarch64_smoke.c $(OUT)/start-linux-aarch64.o $(OUT)/boot-linux-aarch64.o $(OUT)/clone-linux-aarch64.o $(OUT)/linux-aarch64-raw-syscall.o $(OUT)/linux-aarch64-ops.o $(OUT)/stat-linux-aarch64.o include/nelibc_sys.h src/sys/thread_linux_aarch64.h include/sys/stat.h include/sys/epoll.h include/sys/select.h include/sys/time.h
-	gcc -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector \
+	$(AARCH64_CC) -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector \
 		-fno-pie -no-pie -ftls-model=local-exec -DNELIBC_STANDALONE -Iinclude -nostdlib -static -Wl,-e,_start \
 		$(ARM_STARTUP_FIXTURE) $(filter-out %.h,$^) -o $@
 
@@ -500,9 +503,9 @@ smoke-freestanding-aarch64-gcc: $(OUT)/freestanding-aarch64-gcc $(OUT)/freestand
 	ln -s . "$$fixture/link"; \
 	for binary in $(abspath $^); do \
 		undefined=$$($(NM) -u "$$binary"); test -z "$$undefined"; \
-		(cd "$$fixture" && NELIBC_ARM_SMOKE=present "$$binary" a); \
+		(cd "$$fixture" && NELIBC_ARM_SMOKE=present $(AARCH64_RUN) "$$binary" a); \
 	done
-	@if NELIBC_ARM_SMOKE=present $<; then exit 1; else test "$$?" -eq 1; fi
+	@if NELIBC_ARM_SMOKE=present $(AARCH64_RUN) $<; then exit 1; else test "$$?" -eq 1; fi
 
 .PHONY: smoke-signal-aarch64-gcc
 
@@ -511,64 +514,64 @@ AARCH64_NELUA_FLAGS = -U_FORTIFY_SOURCE -fno-builtin -ffreestanding \
 	-fdata-sections -fno-pie -ftls-model=local-exec
 
 $(OUT)/memory-standalone-aarch64-gcc.o: src/memory.nelua Makefile | $(OUT)
-	$(NELUA) -B -r --cc gcc --cflags='$(AARCH64_NELUA_FLAGS) -mno-outline-atomics' -o $@ $<
+	$(NELUA) -B -r --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS) -mno-outline-atomics' -o $@ $<
 
 $(OUT)/unistd-aarch64-gcc.o: src/unistd.nelua Makefile | $(OUT)
-	$(NELUA) -B -r --cc gcc --cflags='$(AARCH64_NELUA_FLAGS)' -o $@ $<
+	$(NELUA) -B -r --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS)' -o $@ $<
 
 $(OUT)/errno-aarch64-gcc.o: src/errno/standalone.nelua Makefile | $(OUT)
-	$(NELUA) -B -r --cc gcc --cflags='$(AARCH64_NELUA_FLAGS)' -o $@ $<
+	$(NELUA) -B -r --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS)' -o $@ $<
 
 $(OUT)/stdlib-exit-aarch64-gcc.o: src/stdlib_exit_standalone.nelua Makefile | $(OUT)
-	$(NELUA) -B -r --cc gcc --cflags='$(AARCH64_NELUA_FLAGS)' -o $@ $<
+	$(NELUA) -B -r --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS)' -o $@ $<
 
 $(OUT)/startup-aarch64-gcc: tools/startup_aarch64_smoke.c $(OUT)/start-linux-aarch64.o \
 	$(OUT)/boot-linux-aarch64-standalone.o $(OUT)/linux-aarch64-raw-syscall.o \
 	$(OUT)/linux-aarch64-ops.o $(OUT)/stat-linux-aarch64.o \
 	$(OUT)/unistd-aarch64-gcc.o $(OUT)/stdlib-exit-aarch64-gcc.o include/nelibc_sys.h
-	gcc -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector \
+	$(AARCH64_CC) -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector \
 		-fno-pie -no-pie -DNELIBC_STANDALONE -Iinclude -nostdlib -static \
 		-Wl,-e,_start,--gc-sections $(filter-out %.h,$^) -o $@
 
 .PHONY: smoke-startup-aarch64-gcc
 smoke-startup-aarch64-gcc: $(OUT)/startup-aarch64-gcc
 	@undefined=$$($(NM) -u $<) && test -z "$$undefined"
-	@status=0; output=$$($<) || status=$$?; \
+	@status=0; output=$$($(AARCH64_RUN) $<) || status=$$?; \
 		test "$$status" -eq 42 && test "$$output" = 'SICMBAYXF' || { \
 			printf 'Startup order: %s, exit status: %s\n' "$$output" "$$status" >&2; exit 1; \
 		}
 	@echo 'Nelibc AArch64 standalone startup and exit passed'
 
 $(OUT)/setjmp-aarch64.o: src/setjmp_aarch64.S | $(OUT)
-	gcc -c $< -o $@
+	$(AARCH64_CC) -c $< -o $@
 
 $(OUT)/signal-aarch64-gcc: tools/signal_aarch64_smoke.c $(OUT)/start-linux-aarch64.o \
 	$(OUT)/boot-linux-aarch64.o $(OUT)/linux-aarch64-raw-syscall.o \
 	$(OUT)/linux-aarch64-ops.o $(OUT)/stat-linux-aarch64.o \
 	$(OUT)/unistd-aarch64-gcc.o $(OUT)/errno-aarch64-gcc.o $(OUT)/setjmp-aarch64.o \
 	include/signal.h include/setjmp.h
-	gcc -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector \
+	$(AARCH64_CC) -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector \
 		-fno-pie -no-pie -DNELIBC_STANDALONE -Iinclude -nostdlib -static \
 		-Wl,-e,_start,--gc-sections $(filter-out %.h,$^) -o $@
 
 smoke-signal-aarch64-gcc: $(OUT)/signal-aarch64-gcc
 	@undefined=$$($(NM) -u $<) && test -z "$$undefined"
-	$<
+	$(AARCH64_RUN) $<
 
 AARCH64_PTHREAD_NELUA_OBJECTS := $(OUT)/thread-aarch64-gcc.o $(OUT)/alloc-aarch64-gcc.o
 AARCH64_PTHREAD_ADAPTERS := $(OUT)/environment_adapter-aarch64-gcc.o $(OUT)/credential_adapter-aarch64-gcc.o
 
 $(AARCH64_PTHREAD_NELUA_OBJECTS): $(OUT)/%-aarch64-gcc.o: src/%.nelua Makefile | $(OUT)
-	$(NELUA) -B -r --cc gcc --cflags='$(AARCH64_NELUA_FLAGS) -mno-outline-atomics' -o $@ $<
+	$(NELUA) -B -r --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS) -mno-outline-atomics' -o $@ $<
 
 $(AARCH64_PTHREAD_ADAPTERS): $(OUT)/%-aarch64-gcc.o: src/%.c src/sys/thread_linux_aarch64.h Makefile | $(OUT)
-	gcc -O2 $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -DNELIBC_STANDALONE -Iinclude -c $< -o $@
+	$(AARCH64_CC) -O2 $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -DNELIBC_STANDALONE -Iinclude -c $< -o $@
 
 $(OUT)/alloc-exports-aarch64-gcc.o: src/alloc/standalone_exports.c Makefile | $(OUT)
-	gcc -O2 $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -DNELIBC_STANDALONE -Iinclude -c $< -o $@
+	$(AARCH64_CC) -O2 $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -DNELIBC_STANDALONE -Iinclude -c $< -o $@
 
 $(OUT)/allocator-linux-aarch64.o: src/sys/allocator_linux_aarch64.c | $(OUT)
-	gcc -O2 $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -c $< -o $@
+	$(AARCH64_CC) -O2 $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -c $< -o $@
 
 AARCH64_RUNTIME_OBJECTS := $(OUT)/start-linux-aarch64.o \
 	$(OUT)/clone-linux-aarch64.o $(OUT)/linux-aarch64-raw-syscall.o \
@@ -579,37 +582,37 @@ AARCH64_RUNTIME_OBJECTS := $(OUT)/start-linux-aarch64.o \
 
 $(OUT)/pthread-aarch64-gcc: tools/pthread_aarch64_smoke.c $(OUT)/boot-linux-aarch64.o \
 	$(AARCH64_RUNTIME_OBJECTS) include/pthread.h
-	gcc -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -no-pie \
+	$(AARCH64_CC) -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -no-pie \
 		-DNELIBC_STANDALONE -Iinclude -nostdlib -static -Wl,-e,_start,--gc-sections \
 		$(filter-out %.h,$^) -o $@
 
 .PHONY: smoke-pthread-aarch64-gcc
 smoke-pthread-aarch64-gcc: $(OUT)/pthread-aarch64-gcc
 	@undefined=$$($(NM) -u $<) && test -z "$$undefined"
-	$<
+	$(AARCH64_RUN) $<
 
 $(OUT)/math-core-aarch64.o: src/math_core_aarch64.c | $(OUT)
-	gcc -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -c $< -o $@
+	$(AARCH64_CC) -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -c $< -o $@
 
 $(OUT)/math-primitives-aarch64-gcc: tools/math_primitives_aarch64_smoke.c $(OUT)/math-core-aarch64.o
-	gcc -O2 -Wall -Wextra -Werror -fno-builtin -no-pie $^ -lm -o $@
+	$(AARCH64_CC) -O2 -Wall -Wextra -Werror -fno-builtin -no-pie $^ -lm -o $@
 
 $(OUT)/fenv-linux-aarch64.o: src/sys/fenv_linux_aarch64.c include/fenv.h | $(OUT)
-	gcc -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -DNELIBC_STANDALONE -Iinclude -c $< -o $@
+	$(AARCH64_CC) -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -DNELIBC_STANDALONE -Iinclude -c $< -o $@
 
 $(OUT)/fenv-aarch64-gcc: tools/fenv_aarch64_smoke.c $(OUT)/fenv-linux-aarch64.o \
 	$(OUT)/start-linux-aarch64.o $(OUT)/boot-linux-aarch64.o $(OUT)/linux-aarch64-raw-syscall.o include/fenv.h
-	gcc -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -frounding-math -no-pie \
+	$(AARCH64_CC) -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -frounding-math -no-pie \
 		-DNELIBC_STANDALONE -Iinclude -nostdlib -static -Wl,-e,_start \
 		$(filter-out %.h,$^) -o $@
 
 .PHONY: smoke-math-primitives-aarch64-gcc smoke-fenv-aarch64-gcc
 smoke-math-primitives-aarch64-gcc: $(OUT)/math-primitives-aarch64-gcc
-	$<
+	$(AARCH64_RUN) $<
 
 smoke-fenv-aarch64-gcc: $(OUT)/fenv-aarch64-gcc
 	@undefined=$$($(NM) -u $<) && test -z "$$undefined"
-	$<
+	$(AARCH64_RUN) $<
 
 AARCH64_STDIO_NELUA_OBJECTS := $(addprefix $(OUT)/,$(addsuffix -aarch64-gcc.o,\
 	ctype locale_standalone math_core stdio stdlib stdlib_float string))
@@ -625,7 +628,7 @@ AARCH64_LIBC_ADAPTERS := $(addprefix $(OUT)/,$(addsuffix -aarch64-gcc.o,\
 	stdio_extras_adapter syscall_adapter netdb netdb_dns netif ifaddrs inet_globals dl_standalone pty_standalone))
 
 $(AARCH64_STDIO_NELUA_OBJECTS) $(AARCH64_LIBC_NELUA_OBJECTS): $(OUT)/%-aarch64-gcc.o: src/%.nelua Makefile | $(OUT)
-	$(NELUA) -B -r --cc gcc --cflags='$(AARCH64_NELUA_FLAGS) -DNELIBC_STANDALONE -mno-outline-atomics' -o $@ $<
+	$(NELUA) -B -r --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS) -DNELIBC_STANDALONE -mno-outline-atomics' -o $@ $<
 
 $(OUT)/netdb-aarch64-gcc.o $(OUT)/netdb_dns-aarch64-gcc.o: src/netdb_internal.h include/netdb.h include/net/if.h
 $(OUT)/netif-aarch64-gcc.o: include/net/if.h
@@ -635,7 +638,7 @@ $(OUT)/dl_standalone-aarch64-gcc.o: include/dlfcn.h
 $(OUT)/pty_standalone-aarch64-gcc.o: include/pty.h
 
 $(AARCH64_STDIO_ADAPTERS) $(AARCH64_LIBC_ADAPTERS): $(OUT)/%-aarch64-gcc.o: src/%.c Makefile | $(OUT)
-	gcc -O2 $(AARCH64_NELUA_FLAGS) -DNELIBC_STANDALONE -mno-outline-atomics -Iinclude -c $< -o $@
+	$(AARCH64_CC) -O2 $(AARCH64_NELUA_FLAGS) -DNELIBC_STANDALONE -mno-outline-atomics -Iinclude -c $< -o $@
 
 .PHONY: lib-standalone-aarch64-gcc
 lib-standalone-aarch64-gcc: $(OUT)/libnelibc-standalone-aarch64-gcc.a
@@ -648,25 +651,30 @@ $(OUT)/libnelibc-standalone-aarch64-gcc.a: $(OUT)/boot-linux-aarch64-standalone.
 	$(AR) rcsD $@.tmp $^
 	mv $@.tmp $@
 
+$(OUT)/auxv-aarch64-gcc: tools/auxv_smoke.c include/sys/auxv.h
 $(OUT)/dirent-aarch64-gcc: tools/dirent_aarch64_smoke.c
 $(OUT)/binary128-stdio-aarch64-gcc: tools/binary128_stdio_smoke.c
-$(OUT)/binary128-stdio-aarch64-gcc $(OUT)/dirent-aarch64-gcc: $(OUT)/libnelibc-standalone-aarch64-gcc.a
-	gcc -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -no-pie \
+$(OUT)/binary128-stdio-aarch64-gcc $(OUT)/dirent-aarch64-gcc $(OUT)/auxv-aarch64-gcc: $(OUT)/libnelibc-standalone-aarch64-gcc.a
+	$(AARCH64_CC) -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -no-pie \
 		-DNELIBC_STANDALONE -Iinclude -nostdlib -static -Wl,-u,_start,-e,_start,--gc-sections $(filter %.c,$^) $(filter %.a,$^) -lgcc -o $@
 
-.PHONY: smoke-dirent-aarch64-gcc
+.PHONY: smoke-auxv-aarch64-gcc smoke-dirent-aarch64-gcc
+smoke-auxv-aarch64-gcc: $(OUT)/auxv-aarch64-gcc
+	@undefined=$$($(NM) -u $<) && test -z "$$undefined"
+	$(AARCH64_RUN) $<
+
 smoke-dirent-aarch64-gcc: $(OUT)/dirent-aarch64-gcc
-	$<
+	$(AARCH64_RUN) $<
 
 $(OUT)/binary128-stdio-reference-aarch64-gcc: tools/binary128_stdio_smoke.c | $(OUT)
-	gcc -O2 -Wall -Wextra -Werror -fno-builtin $< -o $@
+	$(AARCH64_CC) -O2 -Wall -Wextra -Werror -fno-builtin $< -o $@
 
 .PHONY: diff-binary128-stdio-aarch64-gcc
 diff-binary128-stdio-aarch64-gcc: $(OUT)/binary128-stdio-aarch64-gcc $(OUT)/binary128-stdio-reference-aarch64-gcc
 	@undefined=$$($(NM) -u $<) && test -z "$$undefined"
 	@set -e; fixture=$$(mktemp -d); trap 'rm -rf "$$fixture"' EXIT; \
-		LC_ALL=C $(OUT)/binary128-stdio-reference-aarch64-gcc > "$$fixture/reference"; \
-		LC_ALL=C $< > "$$fixture/nelibc"; \
+		LC_ALL=C $(AARCH64_RUN) $(OUT)/binary128-stdio-reference-aarch64-gcc > "$$fixture/reference"; \
+		LC_ALL=C $(AARCH64_RUN) $< > "$$fixture/nelibc"; \
 		cmp "$$fixture/reference" "$$fixture/nelibc"
 	@echo 'Nelibc AArch64 binary128 stdio matches the system libc'
 
