@@ -29,6 +29,22 @@ static unsigned long long now_ns(void)
 } while (0)
 
 #if defined(NELIBC_STANDALONE) || defined(NELIBC_REFERENCE)
+static int lookup_protocol(void)
+{
+  struct protoent *proto = getprotobyname("tcp");
+  return proto ? proto->p_proto : -1;
+}
+
+static int numeric_host(void)
+{
+  struct hostent entry, *result;
+  int error;
+  char buf[1024];
+  int rc = gethostbyname_r("192.0.2.1", &entry, buf, sizeof buf, &result, &error);
+  return !rc && result && result->h_addrtype == AF_INET && result->h_length == 4 &&
+         !memcmp(result->h_addr, "\xc0\x00\x02\x01", 4);
+}
+
 static int lookup_service(int reverse)
 {
   struct servent entry, *result;
@@ -67,6 +83,8 @@ int main(void)
   MEASURE("forkpty_wait", 64, terminal_session(), 1);
 
 #if defined(NELIBC_STANDALONE) || defined(NELIBC_REFERENCE)
+  MEASURE("gethostbyname_r_numeric", 50000, numeric_host(), 1);
+  MEASURE("getprotobyname", 2000, lookup_protocol(), IPPROTO_TCP);
   MEASURE("getservbyname_r", 2000, lookup_service(0), 80);
   MEASURE("getservbyport_r", 2000, lookup_service(1), 53);
   unsigned long page = getauxval(AT_PAGESZ);

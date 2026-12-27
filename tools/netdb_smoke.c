@@ -58,6 +58,8 @@ FILE *__wrap_fopen(const char *path, const char *mode)
 {
   if (!strcmp(path, "/etc/resolv.conf")) path = getenv("NELIBC_TEST_RESOLV");
   if (!strcmp(path, "/etc/hosts")) path = getenv("NELIBC_TEST_HOSTS");
+  if (!strcmp(path, "/etc/protocols")) path = getenv("NELIBC_TEST_PROTOCOLS");
+  if (!strcmp(path, "/etc/networks")) path = getenv("NELIBC_TEST_NETWORKS");
   if (!strcmp(path, "/etc/services")) path = getenv("NELIBC_TEST_SERVICES");
   return __real_fopen(path, mode);
 }
@@ -117,12 +119,18 @@ static int expect_error(const char *name, int family, int flags, int expected)
 static void *thread_lookup(void *unused)
 {
   (void)unused;
+  if (h_errno) return (void *)1;
+  h_errno = TRY_AGAIN;
   char buf[128];
   struct servent entry, *result;
   for (int i = 0; i < 20; ++i) {
     if (getservbyname_r("alt", i % 2 ? "tcp" : "udp", &entry, buf, sizeof buf, &result) ||
         result != &entry || entry.s_port != htons(i % 2 ? 1234 : 4321)) return (void *)1;
   }
+  struct hostent host, *answer;
+  int error;
+  if (gethostbyname_r("many", &host, buf, sizeof buf, &answer, &error) ||
+      answer != &host || error || !host.h_addr_list[1] || h_errno != TRY_AGAIN) return (void *)1;
   return expect_host("alias.fixture.test.", "443", AF_INET, AI_CANONNAME,
                      "192.0.2.11", 443, "target.fixture.test") ? NULL : (void *)1;
 }
@@ -279,10 +287,114 @@ static int expect_services(void)
   return 1;
 }
 
+static int expect_legacy_hosts(void)
+{
+  struct hostent entry, *result;
+  int error;
+  char buf[256];
+  memset(buf, '!', sizeof buf);
+  errno = EDOM;
+  h_errno = TRY_AGAIN;
+  CHECK(gethostbyname_r("many", &entry, buf+1, 2, &result, &error) == ERANGE);
+  CHECK(!result && error == NETDB_INTERNAL && errno == EDOM && h_errno == TRY_AGAIN);
+  CHECK(buf[1] == '!' && buf[2] == '!');
+  CHECK(!gethostbyname_r("MANY", &entry, buf+1, sizeof buf-2, &result, &error));
+  CHECK(result == &entry && !error && !strcmp(entry.h_name, "many.fixture.test"));
+  CHECK(entry.h_addrtype == AF_INET && entry.h_length == 4);
+  CHECK(!((uintptr_t)entry.h_aliases % _Alignof(char *)) &&
+        !((uintptr_t)entry.h_addr_list % _Alignof(char *)));
+  CHECK(!strcmp(entry.h_aliases[0], "many") && !strcmp(entry.h_aliases[1], "other"));
+  CHECK(!entry.h_aliases[2] && !entry.h_addr_list[2] && buf[0] == '!' && buf[sizeof buf-1] == '!');
+  CHECK(!memcmp(entry.h_addr, "\xc0\x00\x02\x06", 4));
+  CHECK(!memcmp(entry.h_addr_list[1], "\xc0\x00\x02\x07", 4));
+  struct in6_addr v6;
+  CHECK(inet_pton(AF_INET6, "2001:db8::6", &v6) == 1);
+  CHECK(!gethostbyname2_r("many", AF_INET6, &entry, buf, sizeof buf, &result, &error));
+  CHECK(result == &entry && entry.h_length == 16 && entry.h_addrtype == AF_INET6);
+  CHECK(!memcmp(entry.h_addr, &v6, 16) && !entry.h_addr_list[1]);
+  CHECK(gethostbyaddr_r(&v6, 4, AF_INET6, &entry, buf, sizeof buf, &result, &error) == EINVAL);
+  CHECK(!result && error == NO_RECOVERY);
+  CHECK(!gethostbyaddr_r(&v6, 16, AF_INET6, &entry, buf, sizeof buf, &result, &error));
+  CHECK(!strcmp(entry.h_name, "many.fixture.test") && !strcmp(entry.h_aliases[0], "many"));
+  CHECK(!gethostbyname2("many", AF_UNSPEC) && h_errno == NO_RECOVERY);
+  CHECK(!gethostbyname2("local-alias", AF_INET6) && h_errno == HOST_NOT_FOUND);
+  result = gethostbyname("127.1");
+  CHECK(result && !h_errno && !memcmp(result->h_addr, "\x7f\0\0\1", 4));
+  result = gethostbyname2("::1", AF_INET6);
+  CHECK(result && result->h_length == 16 && result->h_addr[15] == 1);
+  result = gethostbyname("alias.fixture.test.");
+  CHECK(result && !strcmp(result->h_name, "target.fixture.test"));
+  CHECK(result->h_aliases[0] && !strcmp(result->h_aliases[0], "alias.fixture.test."));
+  CHECK(!memcmp(result->h_addr, "\xc0\x00\x02\x0b", 4));
+  struct in_addr v4 = {.s_addr = inet_addr("192.0.2.10")};
+  result = gethostbyaddr(&v4, sizeof v4, AF_INET);
+  CHECK(result && !strcmp(result->h_name, "short.fixture.test"));
+  CHECK(!gethostbyname("missing.fixture.test.") && h_errno == HOST_NOT_FOUND);
+  CHECK(!gethostbyname("empty.fixture.test.") && h_errno == NO_DATA);
+  CHECK(!gethostbyname("bad.fixture.test.") && h_errno == NO_RECOVERY);
+  CHECK(strcmp(hstrerror(HOST_NOT_FOUND), hstrerror(TRY_AGAIN)));
+  return 1;
+}
+
+static int expect_databases(void)
+{
+  struct hostent host, *hp;
+  struct netent network, *np;
+  struct protoent protocol, *pp;
+  int error;
+  char buf[256];
+  sethostent(1);
+  setnetent(1);
+  setprotoent(1);
+  CHECK(gethostent_r(&host, buf, 1, &hp, &error) == ERANGE && !hp && error == NETDB_INTERNAL);
+  CHECK(getnetent_r(&network, buf, 1, &np, &error) == ERANGE && !np && error == NETDB_INTERNAL);
+  CHECK(getprotoent_r(&protocol, buf, 1, &pp) == ERANGE && !pp);
+  CHECK(!gethostent_r(&host, buf+1, sizeof buf-1, &hp, &error) && hp == &host && !error);
+  CHECK(!strcmp(host.h_name, "hosts.fixture.test") && !strcmp(host.h_aliases[0], "local-alias"));
+  CHECK(!getnetent_r(&network, buf+1, sizeof buf-1, &np, &error) && np == &network && !error);
+  CHECK(!strcmp(np->n_name, "fixture") && np->n_net == 0xc0000200 && np->n_addrtype == AF_INET);
+  CHECK(!strcmp(np->n_aliases[0], "example") && !strcmp(np->n_aliases[1], "documentation"));
+  CHECK(!np->n_aliases[2] && !((uintptr_t)np->n_aliases % _Alignof(char *)));
+  CHECK(!getprotoent_r(&protocol, buf+1, sizeof buf-1, &pp) && pp == &protocol);
+  CHECK(pp->p_proto == 6 && !strcmp(pp->p_name, "tcp"));
+  CHECK(!strcmp(pp->p_aliases[0], "TCP") && !strcmp(pp->p_aliases[1], "stream"));
+  CHECK(!pp->p_aliases[2] && !((uintptr_t)pp->p_aliases % _Alignof(char *)));
+  hp = gethostent();
+  np = getnetent();
+  pp = getprotoent();
+  CHECK(hp && !strcmp(hp->h_name, "many.fixture.test") && !hp->h_addr_list[1]);
+  CHECK(np && np->n_net == 0x0a000000 && !strcmp(np->n_name, "abbreviated"));
+  CHECK(pp && pp->p_proto == 17 && !strcmp(pp->p_name, "udp"));
+  CHECK(gethostent() && gethostent() && !gethostent());
+  CHECK(!getnetent() && !getnetent());
+  CHECK(getprotoent() && !getprotoent());
+  sethostent(0);
+  hp = gethostent();
+  CHECK(hp && !strcmp(hp->h_name, "hosts.fixture.test"));
+  endhostent();
+  endnetent();
+  endprotoent();
+
+  CHECK(!getnetbyname_r("example", &network, buf, sizeof buf, &np, &error));
+  CHECK(np && !error && np->n_net == 0xc0000200);
+  CHECK(!getnetbyaddr_r(0xc0000200, AF_INET, &network, buf, sizeof buf, &np, &error));
+  CHECK(np && !error && !strcmp(np->n_name, "fixture"));
+  CHECK(!getnetbyaddr(0xc0000200, AF_INET6) && h_errno == NO_RECOVERY);
+  CHECK(!getnetbyname("bad") && h_errno == HOST_NOT_FOUND);
+  CHECK(getnetbyaddr(0xc0000200, AF_INET) && getnetbyname("documentation"));
+  CHECK(!getprotobyname_r("stream", &protocol, buf, sizeof buf, &pp) && pp->p_proto == 6);
+  CHECK(!getprotobynumber_r(255, &protocol, buf, sizeof buf, &pp) && !strcmp(pp->p_name, "max"));
+  CHECK(!getprotobyname("bad") && !getprotobyname("Tcp") && !getprotobynumber(-1));
+  CHECK(getprotobyname("TCP") && getprotobynumber(17));
+  return 1;
+}
+
 int main(void)
 {
   if (!expect_configured()) return 10;
   if (!expect_services()) return 11;
+  if (!expect_legacy_hosts()) return 12;
+  if (!expect_databases()) return 13;
   struct in_addr classful = inet_makeaddr(0xc00002, 7);
   if (classful.s_addr != inet_addr("192.0.2.7") ||
       inet_netof(classful) != 0xc00002 || inet_lnaof(classful) != 7 ||
@@ -308,6 +420,7 @@ int main(void)
       !expect_error("short", AF_INET, 0x40000000, EAI_BADFLAGS))
     return 3;
 
+  h_errno = NO_RECOVERY;
   pthread_t threads[4];
   for (size_t i = 0; i < sizeof threads / sizeof threads[0]; ++i)
     if (pthread_create(&threads[i], NULL, thread_lookup, NULL)) return 4;
@@ -315,6 +428,7 @@ int main(void)
     void *result;
     if (pthread_join(threads[i], &result) || result) return 5;
   }
+  if (h_errno != NO_RECOVERY) return 14;
   if (!expect_scope()) return 6;
   if (!expect_interfaces()) return 7;
   if (!expect_reverse()) return 8;

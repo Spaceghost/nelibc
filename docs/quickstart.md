@@ -210,16 +210,25 @@ non-loopback addresses from an interface snapshot. On an IPv4-only machine
 A loopback-only snapshot yields `EAI_NONAME`. Use `NI_NUMERICSCOPE` to keep
 the interface index numeric in a scoped IPv6 result.
 
-`getservbyname`, `getservbyport` and `getservent` share the same
-`/etc/services` parser with `getaddrinfo` and `getnameinfo`. Ports in
-`struct servent` and the port lookup argument are in network byte order.
-Each non-reentrant call overwrites one static record. The `_r` forms copy
-names, protocol and aliases to caller storage and return `ENOENT` for a
-missing record. After `ERANGE`, retry `getservent_r` with a larger buffer
-to read the same record. `setservent` rewinds the process-wide cursor and
-`endservent` closes it. Each record must fit a 1024-byte buffer,
-including the newline and string terminator.
-Hybrid builds use the host's resolver and service database.
+`gethostbyname`, `gethostbyname2` and `gethostbyaddr` use the same hosts
+file and DNS paths. The first matching hosts record for the requested
+address family supplies the canonical name and aliases. Forward lookup
+can return up to 48 matching addresses. The legacy error code `h_errno`
+is thread-local.
+
+Use `getservbyname` and `getservbyport` for `/etc/services`, `getprotobyname`
+and `getprotobynumber` for `/etc/protocols`, and `getnetbyname` and
+`getnetbyaddr` for IPv4 networks in `/etc/networks`. Ports are in network
+byte order. Network numbers are in host byte order. Each database has its
+own process-wide cursor. For example, `setservent` rewinds the services
+cursor, `getservent` reads one record and `endservent` closes it. File
+records must fit a 1024-byte buffer including the newline and terminator.
+`gethostent` enumerates only `/etc/hosts`.
+
+Non-reentrant calls overwrite a static record for that database. The `_r`
+forms copy the result into caller storage and return `ENOENT` for a missing
+record. After `ERANGE`, retry the enumeration with a larger buffer to read
+the same record. Hybrid builds use the host's resolver and network databases.
 
 Run the smoke tests with:
 

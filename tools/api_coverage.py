@@ -27,6 +27,11 @@ HOST_DELEGATED = {
     for name in (
         "fork", "_Fork", "pthread_atfork", "getauxval",
         "getaddrinfo", "freeaddrinfo", "gai_strerror", "getnameinfo",
+        "__h_errno_location", "hstrerror", "herror",
+        "sethostent", "endhostent", "gethostent", "gethostbyname", "gethostbyname2",
+        "gethostbyaddr", "gethostbyname_r", "gethostbyname2_r", "gethostbyaddr_r",
+        "setnetent", "endnetent", "getnetent", "getnetbyname", "getnetbyaddr",
+        "setprotoent", "endprotoent", "getprotoent", "getprotobyname", "getprotobynumber",
         "setservent", "endservent", "getservent", "getservbyname", "getservbyport",
         "getservbyname_r", "getservbyport_r",
         "wctrans", "wctrans_l", "towctrans", "towctrans_l",
@@ -121,7 +126,9 @@ HOST_DELEGATED = {
     )
 }
 for name in (
-    "getservent_r", "pthread_cond_clockwait",
+    "gethostent_r", "getnetent_r", "getnetbyname_r", "getnetbyaddr_r",
+    "getprotoent_r", "getprotobyname_r", "getprotobynumber_r", "getservent_r",
+    "pthread_cond_clockwait",
     "pthread_mutex_clocklock",
     "pthread_rwlock_clockrdlock", "pthread_rwlock_clockwrlock",
     "pthread_rwlockattr_setkind_np", "pthread_rwlockattr_getkind_np",

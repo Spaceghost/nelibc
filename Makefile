@@ -641,7 +641,7 @@ AARCH64_LIBC_NELUA_OBJECTS := $(addprefix $(OUT)/,$(addsuffix -aarch64-gcc.o,\
 	string_locale_standalone inet search_standalone regex_standalone pwd_standalone \
 	termios_standalone wordexp_standalone crypt_standalone extras_standalone \
 	iconv_standalone spawn_standalone))
-STANDALONE_ADAPTERS := netdb netdb_dns netdb_services netif ifaddrs inet_globals pty_standalone
+STANDALONE_ADAPTERS := netdb netdb_dns netdb_files netdb_legacy netif ifaddrs inet_globals pty_standalone
 AARCH64_LIBC_ADAPTERS := $(addprefix $(OUT)/,$(addsuffix -aarch64-gcc.o,\
 	fcntl_adapter exec_adapter ipc_adapter mqueue_adapter semaphore_adapter \
 	stdio_extras_adapter syscall_adapter dns_name dl_standalone $(STANDALONE_ADAPTERS)))
@@ -650,7 +650,7 @@ $(AARCH64_STDIO_NELUA_OBJECTS) $(AARCH64_LIBC_NELUA_OBJECTS): $(OUT)/%-aarch64-g
 	$(NELUA) -B -r --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS) -DNELIBC_STANDALONE -mno-outline-atomics' -o $@ $<
 
 $(OUT)/stdlib-aarch64-gcc.o: src/stdlib_int.nelua
-$(OUT)/netdb-aarch64-gcc.o $(OUT)/netdb_dns-aarch64-gcc.o $(OUT)/netdb_services-aarch64-gcc.o: src/netdb_internal.h include/netdb.h include/net/if.h
+$(OUT)/netdb-aarch64-gcc.o $(OUT)/netdb_dns-aarch64-gcc.o $(OUT)/netdb_files-aarch64-gcc.o $(OUT)/netdb_legacy-aarch64-gcc.o: src/netdb_internal.h include/netdb.h include/net/if.h
 $(OUT)/dns_name-aarch64-gcc.o: include/resolv.h
 $(OUT)/netif-aarch64-gcc.o: include/net/if.h
 $(OUT)/ifaddrs-aarch64-gcc.o: include/ifaddrs.h include/net/if.h

@@ -13,8 +13,6 @@
 
 #include "netdb_internal.h"
 
-#define WORD_DELIMITERS " \t\r\n"
-
 int nelibc_address_parse(const char *text, struct nelibc_address *address)
 {
   *address = (struct nelibc_address){0};
@@ -47,7 +45,7 @@ int nelibc_address_parse(const char *text, struct nelibc_address *address)
 
 int nelibc_netdb_line(FILE *stream, char *line, size_t size)
 {
-  /* Callers own the file or hold the service enumeration lock. */
+  /* Callers own the file or hold the database cursor lock. */
   while (fgets_unlocked(line, size, stream)) {
     if (!strchr(line, '\n') && !feof_unlocked(stream)) {
       int character;
@@ -61,32 +59,6 @@ int nelibc_netdb_line(FILE *stream, char *line, size_t size)
     return 1;
   }
   return 0;
-}
-
-static int lookup_hosts(const char *node, int family, struct nelibc_host_result *result)
-{
-  FILE *file = fopen("/etc/hosts", "r");
-  if (!file) return 0;
-  int found = 0;
-  char line[1024];
-  while (result->count < NETDB_ADDRESS_LIMIT && nelibc_netdb_line(file, line, sizeof line)) {
-    char *rest;
-    char *ip = strtok_r(line, WORD_DELIMITERS, &rest);
-    char *canonical = strtok_r(NULL, WORD_DELIMITERS, &rest);
-    if (!ip || !canonical || strlen(canonical) >= NETDB_NAME_SIZE) continue;
-    char *name = canonical;
-    while (name && strcasecmp(node, name)) name = strtok_r(NULL, WORD_DELIMITERS, &rest);
-    if (!name) continue;
-
-    struct nelibc_address address;
-    if (!nelibc_address_parse(ip, &address)) continue;
-    found = 1;
-    if (family != AF_UNSPEC && family != address.family) continue;
-    if (!result->count) strcpy(result->canonical, canonical);
-    result->addresses[result->count++] = address;
-  }
-  fclose(file);
-  return found;
 }
 
 /* Select the native query families before making DNS requests or mapping
@@ -116,8 +88,8 @@ static int configured_family(int *family)
   return 0;
 }
 
-static int lookup_addresses(const char *node, int family, int flags,
-                            struct nelibc_host_result *result)
+int nelibc_lookup_addresses(const char *node, int family, int flags,
+                            struct nelibc_host_result *result, struct nelibc_aliases *aliases)
 {
   int mapped = family == AF_INET6 && (flags & AI_V4MAPPED);
   int lookup_family = mapped && node ? AF_UNSPEC : family;
@@ -149,7 +121,7 @@ static int lookup_addresses(const char *node, int family, int flags,
     result->addresses[result->count++] = address;
   } else if ((flags & AI_NUMERICHOST) || strchr(node, ':')) {
     return EAI_NONAME;
-  } else if (!lookup_hosts(node, lookup_family, result)) {
+  } else if (!nelibc_lookup_hosts(node, lookup_family, result, aliases)) {
     int error = nelibc_dns_lookup(node, lookup_family, result);
     if (error) return error;
   }
@@ -244,7 +216,7 @@ int getaddrinfo(const char *node, const char *service, const struct addrinfo *hi
   pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &cancel_state);
   int count = nelibc_lookup_services(service, services, hints ? hints->ai_socktype : 0,
                                      hints ? hints->ai_protocol : 0, flags);
-  int error = count < 0 ? count : lookup_addresses(node, family, flags, &host);
+  int error = count < 0 ? count : nelibc_lookup_addresses(node, family, flags, &host, NULL);
   int saved_errno = errno;
   pthread_setcancelstate(cancel_state, NULL);
   if (error) {
@@ -311,37 +283,13 @@ static void reverse_query_name(const struct nelibc_address *address, char query[
            (unsigned)bytes[2], (unsigned)bytes[1], (unsigned)bytes[0]);
 }
 
-static int reverse_hosts(const struct nelibc_address *address, char result[NETDB_NAME_SIZE])
-{
-  FILE *file = fopen("/etc/hosts", "r");
-  if (!file) return 0;
-  char line[1024];
-  int found = 0;
-  while (nelibc_netdb_line(file, line, sizeof line)) {
-    char *rest;
-    char *ip = strtok_r(line, WORD_DELIMITERS, &rest);
-    char *name = strtok_r(NULL, WORD_DELIMITERS, &rest);
-    if (!ip || !name || strlen(name) >= NETDB_NAME_SIZE) continue;
-    struct nelibc_address parsed;
-    if (nelibc_address_parse(ip, &parsed) && parsed.family == address->family &&
-        !memcmp(parsed.bytes, address->bytes, address->family == AF_INET ? 4 : 16) &&
-        (!parsed.scope || parsed.scope == address->scope)) {
-      strcpy(result, name);
-      found = 1;
-      break;
-    }
-  }
-  fclose(file);
-  return found;
-}
-
-static int public_hostname(const struct nelibc_address *address, int flags,
-                           char output[NETDB_NAME_SIZE])
+int nelibc_public_hostname(const struct nelibc_address *address, int flags,
+                           char output[NETDB_NAME_SIZE], struct nelibc_aliases *aliases)
 {
   if ((flags & (NI_NUMERICHOST | NI_NAMEREQD)) == (NI_NUMERICHOST | NI_NAMEREQD))
     return EAI_NONAME;
   if (!(flags & NI_NUMERICHOST)) {
-    if (reverse_hosts(address, output)) {
+    if (nelibc_reverse_hosts(address, output, aliases)) {
       if (flags & NI_NOFQDN) {
         char *suffix = strchr(output, '.');
         if (suffix) *suffix = 0;
@@ -396,7 +344,7 @@ int getnameinfo(const struct sockaddr *peer, socklen_t length,
   int error = 0;
   int state;
   pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &state);
-  if (host && host_length) error = public_hostname(&address, flags, hostname);
+  if (host && host_length) error = nelibc_public_hostname(&address, flags, hostname, NULL);
   if (!error && service && service_length) nelibc_reverse_service(port, flags, servicename);
   int saved = errno;
   pthread_setcancelstate(state, NULL);

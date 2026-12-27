@@ -12,3 +12,9 @@ end
 local function nelibc_errno_location(): *[0]cint <cexport, codename 'nelibc_errno_location'>
   return __errno_location()
 end
+
+-- Host database errors are independent of the syscall errno slot.
+local host_error: cint <threadlocal> = 0
+local function __h_errno_location(): *[0]cint <cexport, codename '__h_errno_location'>
+  return (@*[0]cint)(&host_error)
+end

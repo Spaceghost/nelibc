@@ -25,10 +25,10 @@ with `_GNU_SOURCE`. These checks cover declarations only. The
 runtime tests. New failures stop the gate. Per-file diagnostics are under
 `build/libc-test-api-<cc>/src/api/`.
 
-GCC compiles 66 files and Zig compiles 62. Zig rejects the boolean switch
+GCC compiles 67 files and Zig compiles 63. Zig rejects the boolean switch
 expressions in the `iso646`, `stdlib`, `sys_stat` and `sys_wait` probes with
-`-Wswitch-bool`. Shared gaps include optional headers, legacy network and
-signal APIs, the Linux socket length types, and `gets`, `tmpnam` and
+`-Wswitch-bool`. Shared gaps include optional headers, signal
+APIs, the Linux socket length types, and `gets`, `tmpnam` and
 `tempnam`. The smoke target `smoke-standalone-api` checks runtime behavior for
 the IPv6 predicates, unsigned priority IDs, wide character transforms and
 `readdir_r` in all three x86-64 standalone archives.

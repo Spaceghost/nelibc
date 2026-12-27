@@ -102,7 +102,21 @@ def main():
                 thread.start()
             try:
                 root = Path(tmp)
-                (root / "hosts").write_text("192.0.2.5 hosts.fixture.test local-alias\n")
+                (root / "hosts").write_text(
+                    "not-an-ip bad\n192.0.2.1\n" + "192.0.2.2 " + "x" * 1100 + " bad\n"
+                    "192.0.2.5 hosts.fixture.test local-alias\n"
+                    "192.0.2.6 many.fixture.test many\t  other # ignored\n"
+                    "192.0.2.7 many.fixture.test many\n"
+                    "2001:db8::6 many.fixture.test many"
+                )
+                (root / "networks").write_text(
+                    "bad 300.4.3.2\nfixture 192.0.2.0  example\t documentation\n"
+                    "abbreviated 10.0"
+                )
+                (root / "protocols").write_text(
+                    "bad -1\nbad 256\nbad 1a\n" + "x" * 1100 + " bad 123\n"
+                    "tcp 6 TCP\tstream # comment\nudp 17 UDP\nmax 255"
+                )
                 (root / "services").write_text(
                     "# ignored\nbad 65536/tcp\nbad 10/\nbad 9/tcp/udp\nbad -1/tcp\n"
                     + "x" * 1100 + " bad 123/tcp\n"
@@ -118,6 +132,8 @@ def main():
                     os.environ,
                     NELIBC_TEST_DNS_PORT=str(port),
                     NELIBC_TEST_HOSTS=str(root / "hosts"),
+                    NELIBC_TEST_PROTOCOLS=str(root / "protocols"),
+                    NELIBC_TEST_NETWORKS=str(root / "networks"),
                     NELIBC_TEST_SERVICES=str(root / "services"),
                     NELIBC_TEST_RESOLV=str(root / "resolv.conf"),
                 )
