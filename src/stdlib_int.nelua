@@ -15,22 +15,11 @@ local function digit_value(character: cchar): cint <inline>
 end
 
 local function parse_integer(text: *[0]cchar <const>, end_text: **cchar, base: cint,
-    c23: boolean,
-    positive_limit: culonglong, negative_limit: culonglong,
-    negative_result: *cint, overflow_result: *cint, digits_result: *cint): culonglong <inline>
+    c23: boolean, signed: boolean, negative_result: *cint): culonglong <inline>
   local end_pointer: *[0]*cchar = (@*[0]*cchar)(end_text)
   local negative_pointer: *[0]cint = (@*[0]cint)(negative_result)
-  local overflow_pointer: *[0]cint = (@*[0]cint)(overflow_result)
-  local digits_pointer: *[0]cint = (@*[0]cint)(digits_result)
   negative_pointer[0] = 0
-  overflow_pointer[0] = 0
-  digits_pointer[0] = 0
-  if text == nilptr then
-    nelibc_errno_location()[0] = 22 -- EINVAL
-    if end_text ~= nilptr then end_pointer[0] = text end
-    return 0
-  end
-  if base < 0 or base == 1 or base > 36 then
+  if text == nilptr or base < 0 or base == 1 or base > 36 then
     nelibc_errno_location()[0] = 22 -- EINVAL
     if end_text ~= nilptr then end_pointer[0] = text end
     return 0
@@ -64,8 +53,12 @@ local function parse_integer(text: *[0]cchar <const>, end_text: **cchar, base: c
       (text[cursor + 2] == 48 or text[cursor + 2] == 49) then
     cursor = cursor + 2
   end
-  local limit: culonglong = positive_limit
-  if negative then limit = negative_limit end
+  local first = cursor
+  local limit: culonglong = 0xFFFFFFFFFFFFFFFF_culonglong
+  if signed then
+    if negative then limit = 0x8000000000000000_culonglong
+    else limit = 0x7FFFFFFFFFFFFFFF_culonglong end
+  end
   local magnitude: culonglong = 0
   local overflow: boolean = false
   if actual_base == 10 then
@@ -77,15 +70,11 @@ local function parse_integer(text: *[0]cchar <const>, end_text: **cchar, base: c
       local character: cchar = text[cursor]
       local digit: cuint = (@cuint)(character) - 48
       if digit > 9 then break end
-      digits_pointer[0] = 1
-      if not overflow then
-        if magnitude > cutoff or (magnitude == cutoff and (@cint)(digit) > cutlim) then
-          overflow = true
-          magnitude = limit
-        else
-          magnitude = magnitude * 10_culonglong + (@culonglong)(digit)
-        end
+      if magnitude >= cutoff and (magnitude > cutoff or (@cint)(digit) > cutlim) then
+        overflow = true
+        break
       end
+      magnitude = magnitude * 10_culonglong + (@culonglong)(digit)
       cursor = cursor + 1
     end
   elseif actual_base == 8 then
@@ -95,15 +84,11 @@ local function parse_integer(text: *[0]cchar <const>, end_text: **cchar, base: c
       local character: cchar = text[cursor]
       local digit: cuint = (@cuint)(character) - 48
       if digit > 7 then break end
-      digits_pointer[0] = 1
-      if not overflow then
-        if magnitude > cutoff or (magnitude == cutoff and (@cint)(digit) > cutlim) then
-          overflow = true
-          magnitude = limit
-        else
-          magnitude = magnitude * 8_culonglong + (@culonglong)(digit)
-        end
+      if magnitude >= cutoff and (magnitude > cutoff or (@cint)(digit) > cutlim) then
+        overflow = true
+        break
       end
+      magnitude = magnitude * 8_culonglong + (@culonglong)(digit)
       cursor = cursor + 1
     end
   elseif actual_base == 16 then
@@ -118,15 +103,11 @@ local function parse_integer(text: *[0]cchar <const>, end_text: **cchar, base: c
         if letter > 5 then break end
         digit = letter + 10
       end
-      digits_pointer[0] = 1
-      if not overflow then
-        if magnitude > cutoff or (magnitude == cutoff and (@cint)(digit) > cutlim) then
-          overflow = true
-          magnitude = limit
-        else
-          magnitude = magnitude * 16_culonglong + (@culonglong)(digit)
-        end
+      if magnitude >= cutoff and (magnitude > cutoff or (@cint)(digit) > cutlim) then
+        overflow = true
+        break
       end
+      magnitude = magnitude * 16_culonglong + (@culonglong)(digit)
       cursor = cursor + 1
     end
   else
@@ -135,25 +116,24 @@ local function parse_integer(text: *[0]cchar <const>, end_text: **cchar, base: c
     while true do
       local digit: cint = digit_value(text[cursor])
       if digit >= actual_base then break end
-      digits_pointer[0] = 1
-      if not overflow then
-        if magnitude > cutoff or (magnitude == cutoff and digit > cutlim) then
-          overflow = true
-          magnitude = limit
-        else
-          magnitude = magnitude * (@culonglong)(actual_base) + (@culonglong)(digit)
-        end
+      if magnitude >= cutoff and (magnitude > cutoff or (@cint)(digit) > cutlim) then
+        overflow = true
+        break
       end
+      magnitude = magnitude * (@culonglong)(actual_base) + (@culonglong)(digit)
       cursor = cursor + 1
     end
   end
-  if digits_pointer[0] == 0 then
-    if end_text ~= nilptr then end_pointer[0] = text end
-    return 0
-  end
   if overflow then
-    overflow_pointer[0] = 1
+    -- Consume the entire subject sequence even after saturating. Keep
+    -- this scan off the normal accumulation path.
+    repeat cursor = cursor + 1 until digit_value(text[cursor]) >= actual_base
     nelibc_errno_location()[0] = 34 -- ERANGE
+    magnitude = limit
+    -- Unsigned overflow clamps to ULONG_MAX even with a minus sign.
+    if not signed then negative_pointer[0] = 0 end
+  elseif cursor == first then
+    cursor = 0
   end
   if end_text ~= nilptr then end_pointer[0] = &text[cursor] end
   return magnitude
@@ -162,16 +142,7 @@ end
 function nelibc_integer.parse_long(text: *[0]cchar <const>, end_text: **cchar, base: cint,
     c23: boolean): clonglong <inline>
   local negative: cint = 0
-  local overflow: cint = 0
-  local digits: cint = 0
-  local magnitude: culonglong = parse_integer(text, end_text, base, c23,
-    0x7FFFFFFFFFFFFFFF_culonglong, 0x8000000000000000_culonglong,
-    &negative, &overflow, &digits)
-  if digits == 0 then return 0 end
-  if overflow ~= 0 then
-    if negative ~= 0 then return -0x7FFFFFFFFFFFFFFF_clonglong - 1 end
-    return 0x7FFFFFFFFFFFFFFF_clonglong
-  end
+  local magnitude = parse_integer(text, end_text, base, c23, true, &negative)
   if negative ~= 0 then
     if magnitude == 0x8000000000000000_culonglong then return -0x7FFFFFFFFFFFFFFF_clonglong - 1 end
     return -(@clonglong)(magnitude)
@@ -182,12 +153,7 @@ end
 function nelibc_integer.parse_ulong(text: *[0]cchar <const>, end_text: **cchar, base: cint,
     c23: boolean): culonglong <inline>
   local negative: cint = 0
-  local overflow: cint = 0
-  local digits: cint = 0
-  local magnitude: culonglong = parse_integer(text, end_text, base, c23,
-    0xFFFFFFFFFFFFFFFF_culonglong, 0xFFFFFFFFFFFFFFFF_culonglong,
-    &negative, &overflow, &digits)
-  if overflow ~= 0 then return 0xFFFFFFFFFFFFFFFF_culonglong end
+  local magnitude = parse_integer(text, end_text, base, c23, false, &negative)
   if negative ~= 0 then return 0_culonglong - magnitude end
   return magnitude
 end
