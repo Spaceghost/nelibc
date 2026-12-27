@@ -1008,7 +1008,11 @@ sys-ops-check:
 	python3 tools/sys_ops.py --check
 	@echo 'sys-ops-check: include/nelibc_sys.h, the Linux syscall tables, and the module blocks match tools/sys_ops.py'
 
-api-coverage: $(OUT)/libnelibc-zig.a $(OUT)/libnelibc-gcc.a \
+.PHONY: api-scanner-check
+api-scanner-check:
+	MUSL_STDIO_WRAP_FLAGS='$(MUSL_STDIO_WRAP_FLAGS)' python3 -B tools/test_api_coverage.py
+
+api-coverage: api-scanner-check $(OUT)/libnelibc-zig.a $(OUT)/libnelibc-gcc.a \
 	$(OUT)/libnelibc-zig-musl.a $(OUT)/libnelibc-tcc.a \
 	$(OUT)/libnelibc-standalone-zig.a $(OUT)/libnelibc-standalone-gcc.a \
 	$(OUT)/libnelibc-standalone-tcc.a lib-private-test-symbols \

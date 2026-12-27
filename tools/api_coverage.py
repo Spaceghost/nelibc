@@ -26,6 +26,13 @@ HOST_DELEGATED = {
     name: {"zig_glibc", "gcc_glibc", "zig_musl", "tcc_glibc"}
     for name in (
         "fork", "_Fork", "pthread_atfork", "getauxval",
+        "getaddrinfo", "freeaddrinfo", "gai_strerror", "getnameinfo",
+        "setservent", "endservent", "getservent", "getservbyname", "getservbyport",
+        "getservbyname_r", "getservbyport_r",
+        "wctrans", "wctrans_l", "towctrans", "towctrans_l",
+        "fgetc_unlocked", "fputc_unlocked", "fread_unlocked", "fwrite_unlocked",
+        "fflush_unlocked", "fileno_unlocked", "feof_unlocked", "ferror_unlocked",
+        "clearerr_unlocked",
         "pthread_attr_init", "pthread_attr_destroy",
         "pthread_attr_setdetachstate", "pthread_attr_getdetachstate",
         "pthread_attr_setscope", "pthread_attr_getscope",
@@ -109,7 +116,7 @@ HOST_DELEGATED = {
     )
 }
 for name in (
-    "pthread_cond_clockwait",
+    "getservent_r", "pthread_cond_clockwait",
     "pthread_mutex_clocklock",
     "pthread_rwlock_clockrdlock", "pthread_rwlock_clockwrlock",
     "pthread_rwlockattr_setkind_np", "pthread_rwlockattr_getkind_np",
@@ -117,7 +124,15 @@ for name in (
     "pthread_mutex_getprioceiling", "pthread_mutex_setprioceiling",
 ):
     HOST_DELEGATED[name] = {"zig_glibc", "gcc_glibc", "tcc_glibc"}
-SMOKE_GLOBS = ("tools/*_smoke.c", "tools/*_diff.c", "tools/*_smoke.nelua")
+SMOKE_GLOBS = ("tools/*_smoke.c", "tools/*_diff.c", "tools/*_smoke.nelua",
+               "tools/*_probe.c", "tools/*_checks.h")
+
+# Only the wrappers selected by MUSL_STDIO_WRAP_FLAGS are public replacements.
+MUSL_WRAPPERS = frozenset("""
+    fread fwrite fflush fileno feof ferror clearerr ungetc freopen fgetpos
+    fsetpos fseek ftell fseeko ftello setvbuf flockfile ftrylockfile funlockfile
+    fclose localeconv setlocale atexit exit free realloc
+""".split())
 
 
 def remove_comments(text: str) -> str:
@@ -139,6 +154,11 @@ def declaration_names(text: str) -> set[str]:
     text = re.sub(r'\bextern\s+"C"\s*\{', " ", text)
     text = re.sub(r"^[ \t]*#.*$", " ", text, flags=re.M)
     text = re.sub(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', " ", text)
+
+    # Neither a struct attribute nor a helper-instantiation macro is a
+    # function declarator. Both may precede a real declaration in a chunk.
+    text = re.sub(r"\b__attribute__\s*\(\((?:[^()]|\([^()]*\))*\)\)", " ", text)
+    text = re.sub(r"(?m)^[ \t]*(?:__NELIBC_COMPARE|__ISREL_DEF)\([^\n]*$", "", text)
 
     output: list[str] = []
     depth = 0
@@ -168,38 +188,45 @@ def declaration_names(text: str) -> set[str]:
     return names
 
 
-def profile_exports(nm: list[str], archive: Path) -> set[str]:
-    output = subprocess.check_output(
-        [*nm, "-g", "--defined-only", str(archive)], text=True, cwd=ROOT
-    )
+def archive_exports(nm: list[str], archives: list[Path]) -> set[str]:
+    """Direct global functions. Do not silently turn __wrap_X into X."""
     exports = set()
-    for line in output.splitlines():
-        fields = line.split()
-        if len(fields) >= 3 and fields[-2] in {"T", "W"}:
-            name = fields[-1]
-            exports.add(name)
-            # Static musl's strong libc definitions cannot always be replaced
-            # directly; consumers use archive __wrap_* entry points with
-            # -Wl,--wrap=<symbol>. The allocator bridges dispatch free/realloc
-            # by ownership so host and Nelibc allocations can coexist.
-            if name in {
-                "__wrap_fread", "__wrap_fwrite", "__wrap_fflush",
-                "__wrap_fileno", "__wrap_feof", "__wrap_ferror",
-                "__wrap_clearerr", "__wrap_ungetc", "__wrap_freopen",
-                "__wrap_fgetpos", "__wrap_fsetpos", "__wrap_fseek",
-                "__wrap_ftell", "__wrap_fseeko", "__wrap_ftello",
-                "__wrap_setvbuf",
-                "__wrap_flockfile", "__wrap_ftrylockfile", "__wrap_funlockfile",
-                "__wrap_fclose",
-                "__wrap_localeconv",
-                "__wrap_setlocale",
-                "__wrap_atexit",
-                "__wrap_exit",
-                "__wrap_free",
-                "__wrap_realloc",
-            }:
-                exports.add(name.removeprefix("__wrap_"))
+    for path in archives:
+        output = subprocess.check_output(
+            [*nm, "-g", "--defined-only", str(path)], text=True, cwd=ROOT,
+            stderr=subprocess.DEVNULL,
+        )
+        for line in output.splitlines():
+            fields = line.split()
+            if len(fields) >= 3 and fields[-2] in {"T", "W"}:
+                exports.add(fields[-1])
     return exports
+
+
+def wrapped_exports(profile: str, symbols: set[str]) -> set[str]:
+    if profile != "zig_musl":
+        return set()
+    return {name for name in MUSL_WRAPPERS if "__wrap_" + name in symbols} - symbols
+
+
+C_FUNCTION = re.compile(r"\b([A-Za-z_]\w*)\s*\([^;{}]*\)\s*\{")
+
+
+def source_names(text: str, suffix: str) -> set[str]:
+    """Scan each source once, then intersect with the public name set."""
+    if suffix == ".nelua":
+        text = re.sub(r"--\[\[.*?\]\]|--[^\n]*", " ", text, flags=re.S)
+        present = set(re.findall(r"""codename\s+['"]([A-Za-z_]\w*)['"]""", text))
+        for block in re.findall(r"cemitdefn\s+\[\[(.*?)\]\]", text, re.S):
+            present.update(C_FUNCTION.findall(block))
+    elif suffix == ".S":
+        present = set(re.findall(r"(?m)^\s*([A-Za-z_]\w*):", remove_comments(text)))
+    else:
+        text = remove_comments(text).replace("\\\n", " ")
+        text = re.sub(r"^[ \t]*#.*$", " ", text, flags=re.M)
+        present = set(C_FUNCTION.findall(text))
+        present.update(re.findall(r"(?m)^\s*DEFINE_[A-Z0-9_]+\(\s*(\w+)\s*,", text))
+    return {name.removeprefix("__wrap_") for name in present}
 
 
 def implementation_sources(names: set[str]) -> dict[str, list[str]]:
@@ -207,37 +234,8 @@ def implementation_sources(names: set[str]) -> dict[str, list[str]]:
     for pattern in ("src/**/*.nelua", "src/**/*.c", "src/**/*.S"):
         for filename in glob.glob(pattern, root_dir=ROOT, recursive=True):
             path = ROOT / filename
-            text = remove_comments(path.read_text(errors="replace"))
-            for name in names:
-                if path.suffix == ".nelua":
-                    present = re.search(
-                        rf"codename\s+['\"](?:{re.escape(name)}|__wrap_{re.escape(name)})['\"]",
-                        text,
-                    )
-                    if not present:
-                        # Some Nelua implementations keep their algorithm in
-                        # Nelua and emit the exact C ABI through cemitdefn.
-                        present = re.search(
-                            rf"cemitdefn\s+\[\[.*?\b{re.escape(name)}\s*"
-                            rf"\([^;{{}}]*\)\s*\{{",
-                            text,
-                            re.S,
-                        )
-                elif path.suffix == ".S":
-                    present = re.search(rf"(?m)^\s*{re.escape(name)}:", text)
-                else:
-                    present = re.search(
-                        rf"\b{re.escape(name)}\s*\([^;{{}}]*\)\s*\{{", text, re.S
-                    )
-                    if not present:
-                        # Some platform adapters generate public wrappers from
-                        # one API name per DEFINE_* macro invocation.
-                        present = re.search(
-                            rf"(?m)^\s*DEFINE_[A-Z0-9_]+\(\s*{re.escape(name)}\s*,",
-                            text,
-                        )
-                if present:
-                    found[name].append(filename)
+            for name in names & source_names(path.read_text(errors="replace"), path.suffix):
+                found[name].append(filename)
     return found
 
 
@@ -247,11 +245,14 @@ def smoke_references(names: set[str]) -> dict[str, list[str]]:
     for pattern in SMOKE_GLOBS:
         files.update(glob.glob(pattern, root_dir=ROOT))
     for filename in sorted(files):
-        text = remove_comments((ROOT / filename).read_text(errors="replace"))
+        text = (ROOT / filename).read_text(errors="replace")
+        if filename.endswith(".nelua"):
+            text = re.sub(r"--\[\[.*?\]\]|--[^\n]*", " ", text, flags=re.S)
+        else:
+            text = remove_comments(text)
         text = re.sub(r'"(?:\\.|[^"\\])*"', '""', text)
-        for name in names:
-            if re.search(rf"\b{re.escape(name)}\b", text):
-                found[name].append(filename)
+        for name in names & set(re.findall(r"\b[A-Za-z_]\w*\b", text)):
+            found[name].append(filename)
     return found
 
 
@@ -280,6 +281,8 @@ def main() -> int:
     args = parser.parse_args()
 
     profiles = dict(args.profile or [])
+    if len(profiles) != len(args.profile or []):
+        parser.error("profile names must be unique")
     if not profiles:
         profiles = DEFAULT_PROFILES
     missing_archives = [path for path in profiles.values() if not (ROOT / path).is_file()]
@@ -296,10 +299,10 @@ def main() -> int:
             declarations.setdefault(name, set()).add(header)
 
     nm = shlex.split(args.nm)
-    exports = {
-        profile: profile_exports(nm, ROOT / archive)
-        for profile, archive in profiles.items()
-    }
+    exports = {}
+    for profile, archive in profiles.items():
+        direct = archive_exports(nm, [ROOT / archive])
+        exports[profile] = direct | wrapped_exports(profile, direct)
     symbols = set(declarations)
     for exported in exports.values():
         symbols.update(name for name in exported if is_public_api_name(name))
@@ -360,8 +363,8 @@ def main() -> int:
     print(f"Declared API names: {declared_count}")
     for profile in profile_names:
         print(f"{profile} exported functions: {counts[profile]}")
-    print(f"Manifest rows: {len(symbols)} -> {output.relative_to(ROOT)}")
-    print("Smoke-reference columns indicate a name occurs in a smoke/differential file;")
+    print(f"Manifest rows: {len(symbols)} -> {output}")
+    print("Smoke-reference columns indicate a name occurs in a smoke, probe or differential file;")
     print("they do not prove that every path or edge case is tested.")
     return 0
 
