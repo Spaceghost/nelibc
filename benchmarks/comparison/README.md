@@ -54,6 +54,20 @@ Pass `--ftlc /path/to/ftlc` to use an explicit driver and `--archive-dir DIR`
 for archives built with `OUT=DIR`. Use `--build-only` on `run.py` for a
 checked build, paired program listings and a name census without timing.
 
+All three Python drivers read `FTLC` and `FTLCFLAGS` from the environment.
+Set the same target CPU for the archive, both test programs and the
+final link. For instance, on an older x86-64 machine run
+
+```sh
+export FTLCFLAGS="-O3 -march=x86-64"
+make lib-ftlc OUT=build/x86
+python3 -B benchmarks/comparison/run.py --profile ftlc --archive-dir build/x86 \
+  --out build/x86/pairs --build-only
+```
+
+Unset `FTLCFLAGS` to restore the original FTLC settings. The timing drivers
+default to `-O3` and libc-test compiles at `-O2`.
+
 To measure a fresh C compile and link against all six prebuilt archives,
 set `ZIG`, `TCC`, `TCC_LIBTCC1`, `COSMOCC` and `FTLC` to the matching tools.
 Use the x86-64 Cosmopolitan wrapper. Choose a free CPU in the affinity mask.
@@ -122,7 +136,8 @@ It keeps libc-test's native supervisor, 100 KiB stack limit and five-second
 timeout. Cosmopolitan .exe tests run through the native APE loader extracted
 by its compiler into TMPDIR, supplied with --ape-loader; both halves use the
 same loader. Build failures, link failures, runtime failures and timeouts remain
-non-passes. Export counts use the fixed 1,471-name musl inventory and do not
+non-passes. Export counts use the 1,502 names in the
+[musl 1.2.5 inventory](../../docs/musl-1.2.5-api-coverage.csv) and do not
 certify semantics. Existing Nelibc-header/standalone gates remain distinct.
 
 The GCC and Cosmopolitan links retain maps; Zig 0.17.0's linker rejects GNU

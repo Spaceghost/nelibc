@@ -1,7 +1,20 @@
-"""Regression checks for the two independent pieces of FTLC export evidence."""
+"""Regression checks for FTLC options and export evidence."""
+import os
 import unittest
+from unittest.mock import patch
 
-from ftlc import unit_exports
+from ftlc import compiler_flags, unit_exports
+
+
+class CompilerFlagsTest(unittest.TestCase):
+    @patch.dict(os.environ, {}, clear=True)
+    def test_per_suite_defaults_and_target_override(self):
+        self.assertEqual(compiler_flags(), ['-O3'])
+        self.assertEqual(compiler_flags('-O2'), ['-O2'])
+        self.assertEqual(compiler_flags(''), [])
+        os.environ['FTLCFLAGS'] = '-O3 -march=x86-64'
+        for default in ('-O3', '-O2', ''):
+            self.assertEqual(compiler_flags(default), ['-O3', '-march=x86-64'])
 
 
 def unit(source, defs):

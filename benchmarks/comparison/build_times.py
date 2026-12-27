@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import time
 
+from ftlc import compiler_flags as ftlc_flags
 from run import ROOT, profiles
 
 
@@ -26,7 +27,7 @@ def recipes(args, source, dest, wraps):
         commands = []
         program = dest / name
         if name == 'ftlc':
-            commands.append([args.ftlc, '-O3', source, archive, '-o', program])
+            commands.append([args.ftlc, *ftlc_flags(), source, archive, '-o', program])
         else:
             inputs = [source, archive]
             if name == 'tcc':

@@ -9,6 +9,7 @@ retains its 100 KiB stack limit and five-second per-test timeout.
 """
 import argparse, csv, io, json, os, re, shlex, subprocess, tarfile
 from pathlib import Path
+from ftlc import compiler_flags as ftlc_flags
 from run import ROOT, add_profile_arguments, command, selected_profiles
 
 def main():
@@ -38,9 +39,12 @@ def main():
         if not args.resume:extract(dest)
         libs=['-lpthread','-lm','-lrt']
         if profile=='glibc':libs+=['-lcrypt','-ldl','-lresolv','-lutil']
-        flags=['-O2','-pipe','-std=c99','-D_POSIX_C_SOURCE=200809L','-fno-builtin','-frounding-math','-Wno-unknown-pragmas','-Werror=implicit-function-declaration','-Werror=implicit-int','-Werror=pointer-sign','-Werror=pointer-arith']
-        if profile=='ftlc':flags.remove('-fno-builtin')
+        opts = ftlc_flags('-O2') if profile == 'ftlc' else ['-O2']
+        flags=opts+['-pipe','-std=c99','-D_POSIX_C_SOURCE=200809L','-fno-builtin','-frounding-math','-Wno-unknown-pragmas','-Werror=implicit-function-declaration','-Werror=implicit-int','-Werror=pointer-sign','-Werror=pointer-arith']
         ldflags=c['flags']+(c['link'] if implementation=='nelibc' else [])
+        if profile=='ftlc':
+          flags.remove('-fno-builtin')
+          ldflags.extend(ftlc_flags(''))
         config='CC := '+shlex.join(c['cc'])+'\nCFLAGS += '+shlex.join(flags)+'\nLDFLAGS += -s '+shlex.join(ldflags)+'\nLDLIBS += '+shlex.join(libs)+'\nRUN_TEST := '+str(host/'src/common/runtest.exe')+(' -w '+str(args.ape_loader.resolve()) if profile=='cosmopolitan' else '')+'\n'
         if implementation=='nelibc':config+='LDLIBS := '+str(ROOT/c['archive'])+' $(LDLIBS)\n'
         (dest/'config.mak').write_text(config)

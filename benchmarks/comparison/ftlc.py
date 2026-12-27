@@ -1,11 +1,18 @@
-"""Inspect the translation units in a production FTLC archive.
+"""FTLC compiler settings and production archive inspection.
 
 FTLC 0.4.26 stores source and definitions in the .ftlc.tu payload instead of
 an ELF symbol table. Count a public name only when the same archive member
 both exports it in generated C and defines it according to the compiler.
 """
+import os
 import re
+import shlex
 import subprocess
+
+
+def compiler_flags(default='-O3'):
+    """Match the Makefile target CPU for both the archive and its callers."""
+    return shlex.split(os.environ.get('FTLCFLAGS', default))
 
 
 def unit_exports(obj):

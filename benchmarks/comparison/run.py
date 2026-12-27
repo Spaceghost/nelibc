@@ -2,7 +2,7 @@
 """Matched production-archive comparison; retain commands, maps, raw runs and failures."""
 import argparse, csv, hashlib, io, json, math, os, platform, re, shlex, statistics, subprocess, time
 from pathlib import Path
-from ftlc import archive_exports
+from ftlc import archive_exports, compiler_flags as ftlc_flags
 ROOT = Path(__file__).resolve().parents[2]
 def command(args, **kwargs):
     try:
@@ -23,7 +23,7 @@ def add_profile_arguments(parser):
                         help='run one profile. The default matrix excludes opt-in FTLC')
     parser.add_argument('--cosmocc')
     parser.add_argument('--zig', default='/opt/zig/zig')
-    parser.add_argument('--ftlc', default='ftlc')
+    parser.add_argument('--ftlc', default=os.environ.get('FTLC', 'ftlc'))
     parser.add_argument('--archive-dir', type=Path, help='override the production archive directory')
 
 
@@ -81,7 +81,7 @@ def main():
       for implementation in implementations:
         print(f'build/check: {profile}-{implementation}',flush=True)
         binary=out/f'{profile}-{implementation}'
-        cmd=c['cc']+(['-O3'] if profile == 'ftlc' else flags)+c['flags']+[str(ROOT/'benchmarks/comparison/consumer.c')]
+        cmd=c['cc']+(ftlc_flags() if profile == 'ftlc' else flags)+c['flags']+[str(ROOT/'benchmarks/comparison/consumer.c')]
         if implementation!='baseline':
           archive=ROOT/c['archive'] if implementation=='nelibc' else args.previous_dir.resolve()/Path(c['archive']).name
           cmd+=c['link']+[str(archive)]

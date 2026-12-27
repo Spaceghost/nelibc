@@ -85,7 +85,7 @@ $(OUT)/ftlc/int-nelibc: tools/int_bench.c $(FTLC_LIB)
 	$(FTLC) $(FTLCFLAGS) -DNELIBC_RAW_BENCH $^ -o $@
 
 shootout-ftlc: int-shootout-ftlc
-	python3 -B benchmarks/comparison/run.py --profile ftlc --ftlc '$(FTLC)' \
+	FTLCFLAGS='$(FTLCFLAGS)' python3 -B benchmarks/comparison/run.py --profile ftlc --ftlc '$(FTLC)' \
 		--archive-dir '$(OUT)' --cpu $(FTLC_BENCH_CPU) --out $(OUT)/ftlc/comparison
 
 int-shootout-ftlc: $(OUT)/ftlc/int-host $(OUT)/ftlc/int-nelibc tools/profile_shootout.py

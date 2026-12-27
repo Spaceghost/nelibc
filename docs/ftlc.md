@@ -62,6 +62,12 @@ ftlc app.o -Lbuild -lnelibc-ftlc -o app
 
 Both programs print `42 requests`.
 
+FTLC records source paths in its objects, and Nelua puts the compiler
+command and its hash in a comment in the generated C. Changing the build
+directory or compiler path can change the archive checksum even when the
+final executable is identical. You can move the archive and link it
+without the original build directory.
+
 ## Call Nelibc from Nelua
 
 Use `--cc ftlc` to choose the C compiler. Pass the archive separately
@@ -96,6 +102,13 @@ memory code selects SSE2 or AVX2 at runtime. This profile omits AVX-512
 because FTLC 0.4.26 rejected the EVEX instructions. The Makefile embeds
 the preprocessed assembly in the memory translation unit so precompiled
 callers can pull the helpers from the archive.
+
+Keep the same flags when you run the benchmarks. This command builds
+both the FTLC-only program and the Nelibc program for baseline x86-64.
+
+```sh
+make shootout-ftlc OUT=build/x86 FTLCFLAGS="-O3 -march=x86-64"
+```
 
 ## Coverage
 
