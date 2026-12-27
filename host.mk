@@ -101,32 +101,37 @@ host-matrix: host-check-zig host-check-gcc host-smoke-zig host-smoke-gcc
 BEND_C ?= $(OUT)/host-bend-hello.c
 BEND_OUT ?= $(OUT)/host-bend-program
 BEND_ARGS ?=
-host-bend-run-zig: $(OUT)/libnelibc-host-zig.a tools/host_linux.c
-	$(ZIG) cc $(ZIGFLAGS) $(HOST_LINK_FLAGS) -w -O2 $(BEND_C) tools/host_linux.c $(OUT)/libnelibc-host-zig.a -o $(BEND_OUT)
-	@test -z "$$($(NM) -u $(BEND_OUT))"
-	@$(BEND_OUT) $(BEND_ARGS) > $(BEND_OUT).log 2>&1; status=$$?; tail -20 $(BEND_OUT).log; test $$status -eq 0 || { echo "bend program exited $$status"; exit 1; }
 
-# Bend runtime smoke: emit C for tools/host_bend_hello.bend with the pinned
-# compiler (bend 2.0.39), run it through host-bend-run-zig, expect "hi".
-# Skipped when BEND is not installed so the ordinary matrix stays light.
+# A recursive make would rebuild the standalone archive while other
+# consumers still link it. Keep all three programs in this dependency graph.
+.PHONY: host-bend-run-zig host-bend-hello-zig host-bend-parallel-zig
+host-bend-run-zig host-bend-hello-zig host-bend-parallel-zig: $(OUT)/libnelibc-host-zig.a tools/host_linux.c
+
+# Arguments: emitted C, executable, runtime arguments, optional environment.
+define host-bend-run
+	$(ZIG) cc $(ZIGFLAGS) $(HOST_LINK_FLAGS) -w -O2 $(1) tools/host_linux.c $(OUT)/libnelibc-host-zig.a -o $(2)
+	@test -z "$$($(NM) -u $(2))"
+	@$(4) $(2) $(3) > $(2).log 2>&1; status=$$?; tail -20 $(2).log; test $$status -eq 0 || { echo "$(2) exited $$status"; exit 1; }
+endef
+
+host-bend-run-zig: $(BEND_C)
+	$(call host-bend-run,$(BEND_C),$(BEND_OUT),$(BEND_ARGS))
+
+# Always exercise the selected Bend compiler when a smoke is requested.
 BEND ?= bend
-host-bend-hello-zig: $(OUT)/libnelibc-host-zig.a tools/host_bend_hello.bend tools/host_linux.c
-	@command -v $(BEND) >/dev/null 2>&1 || { echo 'host-bend-hello-zig: bend not found, skipped'; exit 0; }
-	BEND_NO_TELEMETRY=1 $(BEND) tools/host_bend_hello.bend -o $(OUT)/host-bend-hello.c
-	$(MAKE) host-bend-run-zig BEND_C=$(OUT)/host-bend-hello.c BEND_OUT=$(OUT)/host-bend-hello-zig
+HOST_BEND_SOURCES := $(OUT)/host-bend-hello.c $(OUT)/host-bend-parallel.c
+.PHONY: $(HOST_BEND_SOURCES)
+$(HOST_BEND_SOURCES): $(OUT)/host-bend-%.c: tools/host_bend_%.bend | $(OUT)
+	BEND_NO_TELEMETRY=1 $(BEND) $< -o $@
+
+host-bend-hello-zig: $(OUT)/host-bend-hello.c
+	$(call host-bend-run,$<,$(OUT)/host-bend-hello-zig,$(BEND_ARGS))
 	@test "$$(cat $(OUT)/host-bend-hello-zig.log)" = hi || { echo 'expected hi'; exit 1; }
 	@echo 'host-bend-hello-zig: Bend 2 IO.print ran through the nelibc host profile'
 
-# Lane check with the Bend pool: tools/host_bend_parallel.bend is a fork-join
-# program, so the runtime creates worker threads at --threads 4; under the
-# host profile they must be created and switched to as lanes (the harness
-# counts them with NELIBC_HOST_STATS=1) and the result must still be 65536.
-host-bend-parallel-zig: $(OUT)/libnelibc-host-zig.a tools/host_bend_parallel.bend tools/host_linux.c
-	@command -v $(BEND) >/dev/null 2>&1 || { echo 'host-bend-parallel-zig: bend not found, skipped'; exit 0; }
-	BEND_NO_TELEMETRY=1 $(BEND) tools/host_bend_parallel.bend -o $(OUT)/host-bend-parallel.c
-	$(ZIG) cc $(ZIGFLAGS) $(HOST_LINK_FLAGS) -w -O2 $(OUT)/host-bend-parallel.c tools/host_linux.c $(OUT)/libnelibc-host-zig.a -o $(OUT)/host-bend-parallel-zig
-	@test -z "$$($(NM) -u $(OUT)/host-bend-parallel-zig)"
-	@NELIBC_HOST_STATS=1 $(OUT)/host-bend-parallel-zig +RTS --threads 4 --gpu off > $(OUT)/host-bend-parallel-zig.log 2>&1; status=$$?; cat $(OUT)/host-bend-parallel-zig.log; test $$status -eq 0 || { echo "bend parallel program exited $$status"; exit 1; }
+# The fork-join program must create and switch to three worker lanes.
+host-bend-parallel-zig: $(OUT)/host-bend-parallel.c
+	$(call host-bend-run,$<,$(OUT)/host-bend-parallel-zig,+RTS --threads 4 --gpu off,NELIBC_HOST_STATS=1)
 	@grep -qx 65536 $(OUT)/host-bend-parallel-zig.log || { echo 'expected 65536'; exit 1; }
 	@grep -q 'lanes created 3, lane switches [1-9]' $(OUT)/host-bend-parallel-zig.log || { echo 'expected three worker lanes that ran'; exit 1; }
 	@echo 'host-bend-parallel-zig: Bend 2 fork-join workers ran as lanes through the nelibc host profile'
