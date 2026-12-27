@@ -88,6 +88,15 @@ int main(void)
   if (strcmp(name, "www.example.com")) return 1;
   MEASURE("dn_skipname", 2000000, dn_skipname(msg+13, end), 6);
 
+  unsigned char longest[255];
+  memset(longest, 'x', sizeof longest);
+  longest[0] = longest[64] = longest[128] = 63;
+  longest[192] = 61;
+  longest[254] = 0;
+  MEASURE("dn_expand_long", 250000,
+          dn_expand(longest, longest + sizeof longest, longest, name, sizeof name), 255);
+  if (strlen(name) != 253 || name[191] != '.') return 1;
+
   int sock = socket(AF_INET, SOCK_STREAM, 0);
   if (sock < 0) return 8;
   MEASURE("tmpfile_close", 512, temporary(), 1);

@@ -5,10 +5,17 @@
 #include <errno.h>
 #include <resolv.h>
 #include <stddef.h>
+#include <string.h>
+
+#if defined(__GLIBC__) && !defined(NELIBC_STANDALONE)
+#define DNS_ESCAPE_LABELS 1
+#else
+#define DNS_ESCAPE_LABELS 0
+#endif
 
 static int bad_name(void)
 {
-#if defined(__GLIBC__) && !defined(NELIBC_STANDALONE)
+#if DNS_ESCAPE_LABELS
   errno = EMSGSIZE;
 #endif
   return -1;
@@ -21,9 +28,16 @@ int dn_expand(const unsigned char *base, const unsigned char *end,
   const unsigned char *p = src;
   char *out = dest;
   int consumed = 0;
-  unsigned wire = 1; /* Include the terminating root in the 255-byte limit. */
-  size_t hops = 0;
-  while (p < end) {
+#if DNS_ESCAPE_LABELS
+  unsigned wire = 1; /* Escapes can make the text longer than the wire name. */
+#else
+  /* The literal form drops the first length and replaces the rest with
+   * dots. Its 254 bytes including NUL enforce the 255-byte wire limit. */
+  if (space > 254) space = 254;
+#endif
+  size_t size = end - base;
+  unsigned hops = size < 16384 ? (unsigned)size : 16384;
+  for (;;) {
     unsigned len = *p++;
     if (len == 0) {
       *out = '\0';
@@ -32,22 +46,23 @@ int dn_expand(const unsigned char *base, const unsigned char *end,
     if (len >= 192) {
       if (p == end) return bad_name();
       unsigned offset = ((len & 63) << 8) | *p++;
-      /* Each pointer starts at a distinct 14-bit offset or forms a loop. */
-      if (offset >= (size_t)(end - base) || ++hops > (size_t)(end - base) ||
-          hops > 16384) return bad_name();
+      /* A repeated 14-bit destination would form a loop. */
+      if (offset >= size || hops == 0) return bad_name();
+      --hops;
       if (!consumed) consumed = (int)(p - src);
       p = base + offset;
       continue;
     }
-    if (len > 63 || len >= (size_t)(end - p) || (wire += len + 1) > 255)
-      return bad_name();
+    /* Leave a byte to read on the next iteration, even for the root. */
+    if (len > 63 || len >= (size_t)(end - p)) return bad_name();
     int sep = out != dest;
-    if (space <= (int)len + sep) return bad_name();
     space -= (int)len + sep;
+    if (space <= 0) return bad_name();
     if (sep) *out++ = '.';
-    while (len--) {
+#if DNS_ESCAPE_LABELS
+    if ((wire += len + 1) > 255) return bad_name();
+    do {
       unsigned c = *p++;
-#if defined(__GLIBC__) && !defined(NELIBC_STANDALONE)
       /* Match libresolv's presentation format for binary and special bytes. */
       if (c < 33 || c > 126) {
         if (space <= 3) return bad_name();
@@ -61,22 +76,32 @@ int dn_expand(const unsigned char *base, const unsigned char *end,
         if (--space <= 0) return bad_name();
         *out++ = '\\';
       }
-#endif
       *out++ = (char)c;
+    } while (--len);
+#else
+    if (len < 8) {
+      do *out++ = (char)*p++; while (--len);
+    } else {
+      memcpy(out, p, len);
+      out += len;
+      p += len;
     }
+#endif
   }
-  return bad_name();
 }
 
 int dn_skipname(const unsigned char *src, const unsigned char *end)
 {
   const unsigned char *p = src;
-  while (p < end) {
-    unsigned len = *p++;
-    if (!len) return (int)(p - src);
-    if (len >= 192) return p < end ? (int)(p - src) + 1 : bad_name();
-    if (len > 63 || len >= (size_t)(end - p)) break;
-    p += len;
+  if (p >= end) return bad_name();
+  for (;;) {
+    unsigned len = *p;
+    if (!len) return (int)(p - src) + 1;
+    if (len > 63) {
+      if (len >= 192 && end - p >= 2) return (int)(p - src) + 2;
+      return bad_name();
+    }
+    if (len + 1 >= (size_t)(end - p)) return bad_name();
+    p += len + 1;
   }
-  return bad_name();
 }

@@ -48,6 +48,23 @@ int main(void)
   out[sizeof expected-1] = '!';
   CHECK(dn_expand(special, special+7, special, out, sizeof expected-1) == -1);
   CHECK(out[sizeof expected-1] == '!');
+  for (int len = 1; len <= 63; ++len) {
+    unsigned char label[65];
+    label[0] = len;
+    memset(label+1, 'a', len);
+    label[len+1] = 0;
+    const unsigned char *end = label+len+2;
+    out[len+1] = '!';
+    CHECK(dn_expand(label, end, label, out, len+1) == len+2);
+    CHECK(!memcmp(out, label+1, len+1) && out[len+1] == '!');
+    CHECK(dn_skipname(label, end) == len+2);
+    out[len] = '!';
+    CHECK(dn_expand(label, end, label, out, len) == -1 && out[len] == '!');
+    for (int n = 0; n < len+2; ++n) {
+      CHECK(dn_expand(label, label+n, label, out, len+1) == -1);
+      CHECK(dn_skipname(label, label+n) == -1);
+    }
+  }
   unsigned char longest[256];
   memset(longest, 'x', sizeof longest);
   longest[0] = longest[64] = longest[128] = 63;
@@ -55,6 +72,7 @@ int main(void)
   longest[254] = 0;
   CHECK(dn_expand(longest, longest+255, longest, out, 254) == 255);
   CHECK(strlen(out) == 253);
+  CHECK(out[63] == '.' && out[127] == '.' && out[191] == '.');
   longest[192] = 62;
   longest[254] = 'x';
   longest[255] = 0;
