@@ -441,7 +441,7 @@ get_nprocs,sys/sysinfo.h,sys/sysinfo.h,zig_glibc;gcc_glibc;zig_musl,implemented
 get_nprocs_conf,sys/sysinfo.h,sys/sysinfo.h,zig_glibc;gcc_glibc;zig_musl,implemented
 get_phys_pages,sys/sysinfo.h,sys/sysinfo.h,zig_glibc;gcc_glibc;zig_musl,implemented
 getaddrinfo,netdb.h,,,not-declared
-getauxval,sys/auxv.h,,,not-declared
+getauxval,sys/auxv.h,sys/auxv.h,,host-delegated
 getc,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
 getc_unlocked,stdio.h,,,not-declared
 getchar,stdio.h,nelibc_stdio.h;nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc,implemented
