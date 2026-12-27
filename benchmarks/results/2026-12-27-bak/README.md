@@ -166,6 +166,37 @@ the hybrid. All six medians were lower in the hybrid on bak.
 | `strtoimax` | 21.53 | 17.30 |
 | `strtoumax` | 22.99 | 16.19 |
 
+## Repeatability after the build fixes
+
+[The two-run table](profile-medians.csv) pairs all 383 case and profile
+combinations from the five targets above. The second serial run on bak
+used [`6f0475e`](../../../docs/integration-gate-20261227.md#follow-up-build-checks)
+with the same compiler fork and CPU 0. Both runs recorded five samples
+per pair. The call counts and checksums matched across runs. The two
+`ns_*` columns are medians in nanoseconds per operation. A positive
+`change_pct` means the second run took longer. The percentages use
+unrounded medians.
+
+| Suite | Pairs | Median absolute change |
+| --- | ---: | ---: |
+| Extensions | 206 | 1.60% |
+| DNS packets | 70 | 0.89% |
+| Integer profiles | 60 | 1.09% |
+| C11 threads | 35 | 1.50% |
+| Cosmopolitan integers | 12 | 1.91% |
+
+Standalone GCC had lower medians than GCC/glibc on all seven DNS packet
+cases in both runs. It had higher medians on all seven C11 thread cases.
+The lock pair measured 26.86 ns against 8.06 ns in the repeat. All six
+Nelibc Cosmopolitan integer medians remained lower, including 17.08 ns
+for `strtol` against 21.12 ns with Cosmopolitan alone.
+
+Temporary files varied much more than the other cases. In the Zig/musl
+hybrid, the median for `tmpfile_close` went from 24.20 to 70.20 µs.
+In standalone Zig it went from 23.96 to 33.08 µs. The two builds used
+the same library sources. These runs cannot attribute the variation to
+a code change.
+
 ## Other suites in the same run
 
 [The 24 matrix CSVs](matrix/) preserve 3,940 rows from the existing

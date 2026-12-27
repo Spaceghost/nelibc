@@ -162,18 +162,28 @@ still runs.
 ## Build and check
 
 ```sh
-make host-matrix                                   # archives, link checks, hosted smoke (Zig and GCC)
-make host-bend-hello-zig BEND=/path/to/bend        # Bend 2.0.39 IO.print through the profile
-make host-bend-parallel-zig BEND=/path/to/bend     # Bend fork-join workers as lanes, 65536
-make host-bend-run-zig BEND_C=program.c BEND_ARGS='+RTS --threads 1 --gpu off'
+make host-matrix
+make -j3 host-bend-hello-zig host-bend-parallel-zig BEND=/path/to/bend
+make host-bend-run-zig BEND_C=program.c BEND_OUT=build/my-program \
+  BEND_ARGS='+RTS --threads 1 --gpu off'
 ```
 
-`build/libnelibc-host-zig.a` and `build/libnelibc-host-gcc.a` are the standalone
-archives minus `start-linux-x86_64-standalone-*.o`, with the weak raw-syscall
-aliases stripped from the assembly helper object and `host-syscall-*.o` plus
-`host-boot-*.o` added. `host-check-*` links each archive whole with `-r` and
-requires `nm -u` to be empty, the same gate Drift's `native-check` applies to
-its drivers: nothing outside the archive and the host table is needed.
+`host-matrix` runs the Zig and GCC archive, link and execution checks. The
+two Bend smokes require the Bend compiler. They emit C on each run and
+check `hi` and `65536` respectively. Requesting the Bend and standalone
+targets in one Make invocation lets the consumers share a single build
+of each archive.
+
+Use `BEND_C` to run an existing C file emitted by Bend. `BEND_OUT` selects
+the executable and the run writes its log to `$(BEND_OUT).log`. With the
+defaults the target generates and runs the hello example.
+
+`build/libnelibc-host-zig.a` and `build/libnelibc-host-gcc.a` reuse the
+standalone objects. The build removes Linux startup, auxiliary vector
+handling and the Linux syscall backend. It substitutes host versions of
+the assembly helpers and environment adapter, then adds the dispatcher
+and host entry point. `host-check-*` links each archive whole with `-r`
+and checks for unresolved symbols and unexpected syscall instructions.
 
 `host-smoke-*` is a hosted consumer. `tools/host_linux.c` is the "kernel": it
 fills the table with raw Linux syscalls for console, memory, clock, thread
@@ -191,6 +201,9 @@ Consumers compile against `include/` with `-DNELIBC_STANDALONE
 needs a clang-based driver (`zig cc`) for `musttail`.
 
 ## Evidence
+
+The [December integration report](integration-gate-20261227.md) covers the
+current archive, both Bend programs and the generated-C snapshot.
 
 Recorded on 2026-11-04 in an Incus container (Debian 12, bak) with Nelua
 `3c29419` (Spaceghost/nelua-lang, the Drift pin), Zig 0.17.0, GCC 12.2, Bend

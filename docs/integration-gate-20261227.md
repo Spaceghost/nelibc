@@ -1,6 +1,6 @@
 # Nelibc integration results for 2026-12-27 UTC
 
-The runtime and build tests used [`1e2230b`](https://github.com/Spaceghost/nelibc/commit/1e2230b1644e0702543a215a76bbafe5a33e4217).
+The initial runtime and build tests used [`1e2230b`](https://github.com/Spaceghost/nelibc/commit/1e2230b1644e0702543a215a76bbafe5a33e4217).
 The baseline was [`6d7ed5b`](https://github.com/Spaceghost/nelibc/commit/6d7ed5b1e65826d129bdc597b873facd0232fb80),
 after knewter's [auxiliary vector](https://github.com/Spaceghost/nelibc/pull/1)
 and [ARMv7](https://github.com/Spaceghost/nelibc/pull/2) merges.
@@ -173,3 +173,50 @@ still matched their original SHA-256 digests. Both TinyCC archives and
 Zig/musl had been rebuilt. Their archive member lists and global symbol
 names and kinds were unchanged. Each rebuilt archive matched its earlier
 version byte for byte after `objcopy --strip-debug`.
+
+## Follow-up build checks
+
+The [first Fedora 44 run](https://github.com/Spaceghost/nelibc/actions/runs/52093630574)
+failed while compiling `thread.nelua`. Importing `exit` made Nelua include
+the system `<stdlib.h>`, which declared `call_once` with a different flag
+type. [The thread build](https://github.com/Spaceghost/nelibc/commit/e68fd2c9dfa09308b526e9951770668c0061d1d9)
+now uses the standalone headers on x86-64 and AArch64. A test header
+reproduced the conflict with both Nelua versions and all four compiler
+targets. All eight combinations compiled with the fix.
+
+A parallel rerun also caught the Bend hello target starting a second
+build of the Zig archive while two probes were linking. The network
+interface probe had an ELF entry point of zero. Both it and the terminal
+probe passed after relinking with the completed archive.
+[The Bend targets](https://github.com/Spaceghost/nelibc/commit/6f0475edc222ab4b2834a88209028c9f69685807)
+now share the archive in a single Make invocation.
+
+The following checks used clean copies of `6f0475e` on bak.
+
+- The main command above plus `host-bend-run-zig` passed in 211 s.
+  The log showed one build of each Zig archive, standalone and host.
+  Both probes had a defined `_start` and no undefined symbols.
+  A separate run with a custom `BEND_C`, `BEND_OUT` and `BEND_ARGS`
+  printed 65,536 and left the input and archive digests unchanged.
+- The pinned Nelua checks passed in 73 s with the conflicting test
+  header on the search path. ARMv7 passed in 12 s and AArch64 in 68 s
+  with the same QEMU settings as above.
+- Both API inventories reproduced exactly. All eight x86-64 archives
+  matched the original member lists and global symbol names and kinds.
+  For a separate byte comparison we stripped debug data from copies
+  and normalized one local read-only label in the standalone TinyCC
+  thread object (`L.18` to `L.7`). The resulting archives matched.
+- The same four libc-test targets finished in 290 s. All six failure
+  lists, including the two API lists, matched the original run exactly.
+- The serial shootout repeated on `6f0475e`. The SSH session disconnected
+  while Make continued running, so this invocation's exit code was
+  unavailable. The log reached the final Cosmopolitan case. We checked
+  all 24 matrix files, 13 sampled suites and 1,915 profile observations.
+  The [383 paired medians](../benchmarks/results/2026-12-27-bak/README.md#repeatability-after-the-build-fixes)
+  use only the two serial runs.
+- A separate clean checkout ran
+  `make -j3 -k shootout-matrix int-shootout-cosmo` in 381 s with exit
+  status 0. All 260 expected shootout files were present. The 1,915
+  observations in the five profile suites matched the serial run's call
+  counts and checksums. This run verified parallel execution. Its timings
+  are excluded from the comparison.
