@@ -126,6 +126,11 @@ their host libc's vDSO implementation. Pinned CPU timings and raw samples are
 in `docs/cpu-info-shootout-20261211.md` and its CSV. The five new shared rows
 list the three verified hybrid profiles; TinyCC/glibc remains unverified.
 
+Standalone Linux exposes `getauxval` through `<sys/auxv.h>`. It reads the
+initial auxiliary vector even after the environment changes. A missing key
+returns zero and sets `errno` to `ENOENT`. A present key with value zero
+leaves `errno` unchanged. Hybrid profiles use the host implementation.
+
 Ten older manifest rows already had matching headers, implementations, and
 exports in the current three-profile coverage scan but were still marked
 undeclared here: four `inet_*` helpers, `malloc_usable_size`, `sigaltstack`,

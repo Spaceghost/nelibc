@@ -8,6 +8,7 @@
 #include <errno.h>
 #include <string.h>
 #include <sched.h>
+#include <sys/auxv.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -73,7 +74,28 @@ int recvmmsg(int fd, struct mmsghdr *messages, unsigned int count, int flags,
 }
 
 /* The initial stack retains auxv even if setenv later replaces environ. */
+#ifdef __aarch64__
+extern const Elf64_auxv_t *nelibc_initial_auxv;
+#else
 const Elf64_auxv_t *nelibc_initial_auxv;
+#endif
+
+static const Elf64_auxv_t *find_auxv(unsigned long type)
+{
+	const Elf64_auxv_t *entry = nelibc_initial_auxv;
+	if (entry == NULL) return NULL;
+	for (; entry->a_type != AT_NULL; ++entry)
+		if (entry->a_type == type) return entry;
+	return NULL;
+}
+
+unsigned long getauxval(unsigned long type)
+{
+	const Elf64_auxv_t *entry = find_auxv(type);
+	if (entry != NULL) return entry->a_un.a_val;
+	errno = ENOENT;
+	return 0;
+}
 
 #ifndef __TINYC__
 typedef int (*nelibc_vdso_getcpu_fn)(unsigned *, unsigned *, void *);
@@ -87,15 +109,8 @@ static uintptr_t vdso_pointer(uintptr_t base, Elf64_Addr value)
 static uintptr_t find_vdso_getcpu(void)
 {
 #ifdef __x86_64__
-	const Elf64_auxv_t *entry = nelibc_initial_auxv;
-	uintptr_t base = 0;
-	if (entry == NULL) return 0;
-	for (unsigned i = 0; i < 128 && entry[i].a_type != AT_NULL; ++i) {
-		if (entry[i].a_type == AT_SYSINFO_EHDR) {
-			base = (uintptr_t)entry[i].a_un.a_val;
-			break;
-		}
-	}
+	const Elf64_auxv_t *entry = find_auxv(AT_SYSINFO_EHDR);
+	uintptr_t base = entry != NULL ? entry->a_un.a_val : 0;
 	if (!base) return 0;
 	const Elf64_Ehdr *eh = (const Elf64_Ehdr *)base;
 	if (memcmp(eh->e_ident, ELFMAG, SELFMAG) != 0 ||

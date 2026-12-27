@@ -80,6 +80,7 @@ _Static_assert(offsetof(struct epoll_event, data) == 4, "Linux x86_64 epoll_even
 #include <iconv.h>
 #include <netinet/tcp.h>
 #include <resolv.h>
+#include <sys/auxv.h>
 #include <sys/inotify.h>
 #include <sys/prctl.h>
 #include <sys/statfs.h>
@@ -1331,6 +1332,14 @@ int main(int argc, char **argv) {
   if (getpagesize() != 4096 || sysconf(_SC_PAGESIZE) != getpagesize() ||
       executable_path_size == 0 || executable_path_size > sizeof executable_path ||
       executable_path[executable_path_size - 1] != '\0') return 552;
+#ifdef NELIBC_STANDALONE
+  if (getauxval(AT_PAGESZ) != (unsigned long)getpagesize()) return 671;
+  /* Static executables have an AT_BASE entry whose value is zero. */
+  errno = EINVAL;
+  if (getauxval(AT_BASE) != 0 || errno != EINVAL) return 672;
+  errno = 0;
+  if (getauxval(~0UL) != 0 || errno != ENOENT) return 673;
+#endif
   const char *environment_probe = getenv("NELIBC_GETENV_PROBE");
   if (environment_probe == NULL || strcmp(environment_probe, "visible") != 0 ||
       getenv("") != NULL || getenv("NELIBC_GETENV_PROBE=visible") != NULL) return 487;
@@ -2168,6 +2177,9 @@ int main(int argc, char **argv) {
       utc_broken_down.tm_yday != 59) return 398;
   if (gmtime(&epoch) == NULL || gmtime(&epoch)->tm_year != 70) return 399;
   if (setenv("TZ", "EST5", 1) != 0) return 400;
+#ifdef NELIBC_STANDALONE
+  if (getauxval(AT_PAGESZ) != (unsigned long)getpagesize()) return 674;
+#endif
   if (localtime_r(&epoch, &utc_broken_down) != &utc_broken_down ||
       utc_broken_down.tm_year != 69 || utc_broken_down.tm_mon != 11 ||
       utc_broken_down.tm_mday != 31 || utc_broken_down.tm_hour != 19 ||
