@@ -1,0 +1,21 @@
+compiler,libc,implementation,function,observed,load1,iterations,median_ns_per_call
+GCC,glibc,host-libc,get_nprocs,12,,40000,2385.49
+GCC,glibc,host-libc,get_nprocs_conf,12,,40000,2409.15
+GCC,glibc,host-libc,get_phys_pages,2997540,,40000,264.62
+GCC,glibc,host-libc,get_avphys_pages,55965,,40000,267.08
+GCC,glibc,host-libc,getloadavg,3,3.70117,40000,262.30
+Zig cc,musl,host-libc,get_nprocs,8,,40000,239.93
+Zig cc,musl,host-libc,get_nprocs_conf,8,,40000,265.57
+Zig cc,musl,host-libc,get_phys_pages,2997540,,40000,367.48
+Zig cc,musl,host-libc,get_avphys_pages,64413,,40000,296.05
+Zig cc,musl,host-libc,getloadavg,3,3.70117,40000,276.69
+GCC,standalone,nelibc,get_nprocs,8,,40000,229.91
+GCC,standalone,nelibc,get_nprocs_conf,8,,40000,238.87
+GCC,standalone,nelibc,get_phys_pages,2997540,,40000,311.62
+GCC,standalone,nelibc,get_avphys_pages,54667,,40000,287.34
+GCC,standalone,nelibc,getloadavg,3,3.70117,40000,276.61
+Zig cc,standalone,nelibc,get_nprocs,8,,40000,242.26
+Zig cc,standalone,nelibc,get_nprocs_conf,8,,40000,239.33
+Zig cc,standalone,nelibc,get_phys_pages,2997540,,40000,276.71
+Zig cc,standalone,nelibc,get_avphys_pages,53833,,40000,276.51
+Zig cc,standalone,nelibc,getloadavg,3,3.70117,40000,275.71

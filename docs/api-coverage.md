@@ -8,9 +8,9 @@ TinyCC is unavailable, `make api-coverage-available` refreshes
 When all four hybrid toolchains are available, `make api-coverage-hybrid`
 also includes TinyCC/glibc in `build/api-coverage-hybrid.csv`.
 
-The manifest records declarations, source locations, per-profile exports, and
-smoke or differential files that mention each API name. Smoke references are
-only a locator for review; they do not prove complete behavioral coverage.
+The manifest records declarations, source locations, per-profile exports and
+files that mention each API in a smoke, differential test, probe or shared
+test header. Use the references to locate tests and inspect what they cover.
 `missing-standalone-export` is an implementation gap. A function omitted by a
 hybrid archive is marked `implemented;host-delegated:<profile>` only when the
 build intentionally relies on the selected libc for that symbol. Other
@@ -31,9 +31,10 @@ Makefile variable `MUSL_STDIO_WRAP_FLAGS`). The musl archive exports Nelua
 `malloc` and uses the ownership-aware `free`/`realloc` wrappers to support
 allocations from both Nelibc and musl paths.
 
-The declaration scanner handles the C declaration forms currently used by
-these headers. Review new or unusual declaration syntax when extending the
-header set. The implementation scanner also recognizes public function names
+The scanner extracts source locations in a single pass per file. It handles
+the C declaration forms currently used by these headers. Review new or
+unusual declaration syntax when extending the header set. The implementation
+scanner also recognizes public function names
 passed as the first argument to `DEFINE_*` wrapper macros in C adapters and C
 entry points emitted through Nelua `cemitdefn` blocks (none remain in `src/`
 since the 2026-11-05 `*const` migration; the wide-character wrappers in
@@ -50,7 +51,8 @@ headers and present as a global text/weak symbol in its `libc.a` or `libm.a`.
 The audit intersects declarations and exports so function-like header macros
 and parser false positives do not become supposed libc functions.
 
-Regenerate it by building/installing that pinned release, then running:
+First build and install that pinned release, then build the eight x86-64
+archives with `make api-coverage lib-cosmo`. Regenerate the comparison with
 
 ```sh
 python3 tools/musl_api_audit.py \
@@ -61,32 +63,55 @@ python3 tools/musl_api_audit.py \
   --nelibc-profile gcc_glibc=build/libnelibc-gcc.a \
   --nelibc-profile zig_musl=build/libnelibc-zig-musl.a \
   --nelibc-profile tcc_glibc=build/libnelibc-tcc.a \
+  --nelibc-profile zig_standalone=build/libnelibc-standalone-zig.a \
+  --nelibc-profile gcc_standalone=build/libnelibc-standalone-gcc.a \
+  --nelibc-profile tcc_standalone=build/libnelibc-standalone-tcc.a \
+  --nelibc-profile cosmo=build/libnelibc-cosmo.a \
   --output docs/musl-1.2.5-api-coverage.csv
 ```
 
-The current snapshot contains 1,471 APIs: 912 marked implemented by Nelibc,
-225 intentionally delegated to the host in hybrid profiles, and 334 not
-declared by Nelibc. Every declared API in this pinned
-baseline is either exported by at least one hybrid archive or intentionally
-delegated to its host. The separate seven-profile inventory tracks per-profile
-gaps. The audit removes preprocessor
-directives and C++ linkage wrappers before parsing prototypes, while retaining
-inline-function closing braces. No baseline API is currently marked as an
-intentional omission; the 334 undeclared entries remain visible as unimplemented
-scope candidates until an explicit policy records why an API is excluded.
-The nine symbols added in the December signal, access, lock, and wait releases
-have only the three verified hybrid profiles listed; packaged TinyCC could not
-build the profile on Bak, so its exports remain unverified.
-`a64l` and `l64a` likewise have verified GCC/glibc, Zig/glibc, and Zig/musl
-exports. Standalone `getw` and `putw` use Nelibc's stdio implementation;
-hybrid profiles intentionally use the host functions.
-No real-valued `math.h` APIs in this pinned musl baseline remain undeclared.
-The largest remaining groups are network database APIs (32), stdlib (28),
-unistd (26), and stdio (26). The pthread rows without
-Nelibc declarations are two private musl cleanup helper symbols. Hybrid `fork`
-and `pthread_atfork` are intentionally host-delegated so host fork handlers
-still run; standalone archives export Nelibc's implementations. This is a
-breadth comparison, not a behavioral conformance score.
+The [December 27 audit](integration-gate-20261227.md) retains all 1,471
+previous rows and recognizes 31 more musl functions. The scanner now handles
+linkage blocks, declaration attributes and functions returning pointers.
+It found the 25 functions in `<threads.h>`, `pthread_self`, `__errno_location`,
+`__h_errno_location`, `bsd_signal`, `signal` and `sigset`.
+`make api-scanner-check` exercises the parser and checks wrapper names against
+the link flags.
+
+| Profile | Direct exports | Linker wrappers | Total of 1,502 |
+| --- | ---: | ---: | ---: |
+| Cosmopolitan | 420 | 0 | 420 |
+| Zig/glibc | 925 | 0 | 925 |
+| GCC/glibc | 925 | 0 | 925 |
+| TinyCC/glibc | 925 | 0 | 925 |
+| Zig/musl | 899 | 26 | 925 |
+| Zig standalone | 1,362 | 0 | 1,362 |
+| GCC standalone | 1,362 | 0 | 1,362 |
+| TinyCC standalone | 1,362 | 0 | 1,362 |
+
+`nelibc_exports` lists direct definitions. `nelibc_wrappers` records the
+static musl linker routes and `host_delegated` lists intentional host choices
+by profile. These columns can overlap on the same row across profiles.
+`status` groups the baseline into 925 functions supplied in at least one
+hybrid profile (`implemented`), 437 additional standalone functions
+(`standalone-only`) and 140 undeclared names (`not-declared`).
+For example, standalone `fork` and `pthread_atfork` are implemented in Nelibc,
+while the glibc and musl hybrids use their host's fork handlers.
+
+The separate `build/api-coverage.csv` includes names outside the pinned
+baseline. Of its 1,446 rows, one is an internal export (`__execvpe`).
+All 1,445 declarations have standalone exports. There are still 132 rows
+with a hybrid omission that has no recorded delegation in at least one
+profile. They remain visible for review. The largest undeclared groups
+in the musl comparison are `unistd.h` (12), `signal.h` (12),
+`libintl.h` (9) and `shadow.h` (9). All pinned `netdb.h` and real-valued
+`math.h` names have standalone exports.
+
+## Consumer checks and earlier measurements
+
+The table above uses the patched TinyCC 0.9.28rc build. The December 11
+comparisons below cover their original profiles. See the linked reports for
+the machines and toolchains used in those measurements.
 
 `cfmakeraw`, `cfgetispeed`, `cfgetospeed`, `cfsetispeed`, `cfsetospeed`,
 `cfsetspeed`, `tcgetattr`, `tcsetattr`, `tcflow`, `tcflush`, `tcsendbreak`,
@@ -97,34 +122,28 @@ raw-mode fields, invalid descriptors, and a pseudo-terminal. The standalone
 GCC and Zig profiles match musl in the termios attribute probe.
 The pinned CPU measurements and raw samples for the seven new functions are
 in `docs/termios-attr-shootout-20261211.md` and its companion CSV.
-These shared terminal rows list the three verified hybrid profiles; Bak's
-packaged TinyCC could not verify their TinyCC/glibc exports.
 
 `epoll_create` and the four inotify functions now live in the shared
 `src/unistd.nelua` syscall layer. The six-profile probe compares invalid
 arguments, descriptor flags, watch lifecycle, and delivered events against
 glibc or musl. Their pinned CPU timings and reverse-order check are in
-`docs/inotify-epoll-shootout-20261211.md` and its CSV files. These five rows
-list the three verified hybrid profiles; TinyCC/glibc remains unverified.
+`docs/inotify-epoll-shootout-20261211.md` and its CSV files.
 
 `statfs`, `fstatfs`, and `sysinfo` now live in the shared Nelua syscall layer.
 The six-profile differential probe checks error paths, stable `/proc` fields,
 and the `sysinfo` ABI; the kernel writes 112 bytes while musl's public struct
 adds a 256-byte reserved tail that stays untouched. Timings and raw samples
-are in `docs/statfs-sysinfo-shootout-20261211.md` and its CSV. These three
-rows list the verified GCC/glibc, Zig/glibc, and Zig/musl hybrid profiles;
-TinyCC/glibc remains unverified.
+are in `docs/statfs-sysinfo-shootout-20261211.md` and its CSV.
 
 `get_nprocs`, `get_nprocs_conf`, `get_phys_pages`, `get_avphys_pages`, and
 `getloadavg` moved from the standalone C adapter to the shared Nelua layer.
 The six-profile probe checks these against each profile's `sysconf` selectors,
 load-average bounds, and zero/negative count behavior. For a negative count,
-glibc returns zero while musl and Nelibc return minus one. The standalone
-`sched_getcpu` on standalone x86-64 now resolves Linux's vDSO once from the initial auxiliary vector
+glibc returns zero while musl and Nelibc return minus one. On standalone
+x86-64, `sched_getcpu` resolves Linux's vDSO once from the initial auxiliary vector
 and falls back to the syscall when unavailable; the hybrid profiles retain
 their host libc's vDSO implementation. Pinned CPU timings and raw samples are
-in `docs/cpu-info-shootout-20261211.md` and its CSV. The five new shared rows
-list the three verified hybrid profiles; TinyCC/glibc remains unverified.
+in `docs/cpu-info-shootout-20261211.md` and its CSV.
 
 Standalone Linux exposes `getauxval` through `<sys/auxv.h>`. It reads the
 initial auxiliary vector even after the environment changes. A missing key
@@ -139,19 +158,12 @@ The checks use synthetic vectors and run without privilege changes. Ordinary
 `getenv` remains available. The standalone `<errno.h>` declares
 `__errno_location` for consumers that need the address of `errno`.
 
-Ten older manifest rows already had matching headers, implementations, and
-exports in the current three-profile coverage scan but were still marked
-undeclared here: four `inet_*` helpers, `malloc_usable_size`, `sigaltstack`,
-`strcasecmp_l`, `strerror_l`, `strncasecmp_l`, and `strsignal`. Their rows now
-reflect the observed archives.
-
 `process_vm_readv` and `process_vm_writev` are shared six-argument Linux
 syscall wrappers declared by `<sys/uio.h>`. The six-profile probe compares
 self-process scatter/gather, real parent-to-child transfers, invalid flags
 and PIDs, empty vectors, and partial transfers against glibc and musl. The
 pinned 64 B, 4 KiB, and 64 KiB timings and raw samples are in
-`docs/process-vm-shootout-20261211.md` and its CSV. These rows list the three
-verified hybrid profiles; TinyCC/glibc remains unverified.
+`docs/process-vm-shootout-20261211.md` and its CSV.
 The host callback profile does not implement these two Linux operations and
 returns `ENOSYS` for them.
 
@@ -159,17 +171,19 @@ Hybrid archives now export `lfind`, `lsearch`, `insque`, and `remque` from a
 small Nelua module matching their existing standalone implementations. The
 six-profile probe checks lookups, append and hit cases, and queue links
 against glibc and musl. The pinned timings and raw samples are in
-`docs/search-linear-shootout-20261211.md` and its CSV. These four rows list
-the three verified hybrid profiles; TinyCC/glibc remains unverified.
+`docs/search-linear-shootout-20261211.md` and its CSV.
 
 `ns_get16`, `ns_get32`, `ns_put16`, and `ns_put32` are shared DNS integer-field
-helpers in `src/inet.nelua`. The standalone `<arpa/nameser.h>` currently exposes
-these four functions and their cursor macros; the rest of that header's DNS
-parser API is still missing. The six-profile probe compares unaligned reads,
+helpers in `src/inet.nelua`. The [packet reader](quickstart.md#read-an-existing-dns-reply)
+shares the unaligned field readers in `src/dns_fields.nelua`. The public
+DNS helpers now cover `dn_comp`, `dn_expand`, `dn_skipname`,
+`ns_name_uncompress`, `ns_initparse`, `ns_skiprr` and `ns_parserr`.
+`ns_msg_getflag` is also callable by address. The pinned musl header
+provides a macro for this accessor, so it falls outside the symbol count.
+The earlier six-profile integer probe compares unaligned reads,
 high-bit truncation, guarded writes, and cursor movement with glibc's
 `libresolv` and musl. Timings and raw samples are in
-`docs/nameser-integer-shootout-20261211.md` and its CSV. These four rows list
-the three verified hybrid profiles; TinyCC/glibc remains unverified.
+`docs/nameser-integer-shootout-20261211.md` and its CSV.
 
 `ether_aton`, `ether_aton_r`, `ether_ntoa`, and `ether_ntoa_r` now convert
 Ethernet addresses in `src/inet.nelua`. glibc hybrid profiles follow glibc's
@@ -179,8 +193,7 @@ text and atomic parsing. The six-profile probe compares 18 valid, malformed,
 and edge-case inputs, static-buffer behavior, and all 256 octet values in a
 format-and-parse roundtrip. Timings and raw samples are
 in `docs/ether-text-shootout-20261211.md` and its CSV. The three `/etc/ethers`
-lookup and line-parsing functions remain undeclared. These four rows list the
-three verified hybrid profiles; TinyCC/glibc remains unverified.
+lookup and line-parsing functions remain undeclared.
 
 `if_nametoindex` and `if_indextoname` now use the standalone interface ioctl
 implementation in hybrid archives too. The differential probe checks loopback,
@@ -193,16 +206,14 @@ netlink link dump and use one allocation for the returned table and names.
 The six-profile probe compares the sorted index/name pairs with glibc and musl,
 checks roundtrips and the terminating entry, and forces a multi-chunk arena.
 The per-function timings and raw samples are in
-`docs/if-nameindex-shootout-20261211.md` and its CSV. The three hybrid archive
-exports are verified; packaged TinyCC remains unverified.
+`docs/if-nameindex-shootout-20261211.md` and its CSV.
 
 `getifaddrs` and `freeifaddrs` now use the standalone netlink snapshot
 implementation in hybrid archives. Interface entries share an arena so common
 snapshots need one allocation and one free. The normalized probe compares
 names, indexes, flags, addresses, and masks with glibc and musl and also
 forces a multi-chunk arena. Timings and raw samples are in
-`docs/ifaddrs-shootout-20261211.md` and its CSV. These rows list the three
-verified hybrid profiles; packaged TinyCC remains unverified.
+`docs/ifaddrs-shootout-20261211.md` and its CSV.
 
 `posix_openpt`, `grantpt`, `unlockpt`, `ptsname_r`, and `ptsname` now use the
 Nelua pseudo-terminal module in hybrid archives as well as standalone builds.
@@ -211,16 +222,14 @@ errors through `errno`; musl and standalone profiles preserve musl's no-op
 `grantpt` and `ptsname_r` error behavior. A six-profile probe covers valid
 masters, invalid and ordinary descriptors, and short buffers. The shootout
 in `docs/pty-helper-shootout-20261211.md` includes all five functions and raw
-samples. These rows list the three verified hybrid profiles; packaged TinyCC
-remains unverified.
+samples.
 
 `openpty` and `ttyname_r` now share the standalone C implementation with the
 hybrid archives. The glibc profile sets `errno` on a short `ttyname_r` buffer;
 musl and standalone profiles expose the truncated path prefix. The six-profile
 probe also checks a live slave, invalid and ordinary descriptors, and window
 size setup. The pinned two-function timings and raw samples are in
-`docs/pty-bridge-shootout-20261211.md` and its CSV. These rows list the three
-verified hybrid profiles; packaged TinyCC remains unverified.
+`docs/pty-bridge-shootout-20261211.md` and its CSV.
 
 Standalone `fnmatch` matches literals, `?`, `*` backtracking, bracket ranges,
 and all twelve POSIX named character classes by decoded character in the C and
@@ -234,18 +243,15 @@ byte-wise Pike VM with leftmost-longest matching and musl's syntax, flags,
 error codes and messages; BRE back-references, `REG_ICASE`, `REG_NOSUB`,
 `REG_NEWLINE`, `REG_NOTBOL` and `REG_NOTEOL` are supported, `REG_STARTEND`
 is not, and multibyte characters are handled only as described in
-`docs/libc-test.md`. The Zig and GCC standalone syscall smokes cover it;
-the TinyCC archive includes the module but its smoke is not run. Hybrid
-archives use the host's regex.
+`docs/libc-test.md`. The standalone syscall smoke exercises the regex
+implementation. Hybrid archives use the host's regex.
 
 Standalone `<pwd.h>` and `<grp.h>` (`getpwnam`, `getpwuid`, their `_r`
 forms, `getpwent` and kin, `fgetpwent`, `putpwent`, and the `<grp.h>`
 counterparts plus `getgrouplist` and `initgroups`) read `/etc/passwd` and
 `/etc/group` after musl 1.2.5's parser, with the differences listed in
-`docs/libc-test.md`; there is no NSS or nscd. The Zig and GCC standalone
-syscall smokes cover them against fixture files; the TinyCC archive includes
-the module but its smoke is not run. Hybrid archives use the host's
-functions. `docs/musl-1.2.5-api-coverage.csv` was not regenerated for them.
+`docs/libc-test.md`. There is no NSS or nscd. The standalone syscall
+smokes use fixture files. Hybrid archives use the host's functions.
 
 Standalone stdio now implements `fwide`, wide-character stream and string I/O,
 the corresponding unlocked calls, `getwc`/`putwc` aliases, and one-character

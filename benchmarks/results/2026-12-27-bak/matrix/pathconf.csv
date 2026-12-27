@@ -1,0 +1,1441 @@
+compiler,libc,implementation,target_path,function,selector,value,iterations,median_ns_per_call,probe,errno
+Zig cc,glibc,host-libc,.,pathconf,LINK_MAX,127,100000,722.99,value,0
+Zig cc,glibc,host-libc,.,fpathconf,LINK_MAX,127,100000,382.28,value,0
+Zig cc,glibc,host-libc,.,pathconf,MAX_CANON,255,100000,2.45,value,0
+Zig cc,glibc,host-libc,.,fpathconf,MAX_CANON,255,100000,2.93,value,0
+Zig cc,glibc,host-libc,.,pathconf,MAX_INPUT,255,100000,2.45,value,0
+Zig cc,glibc,host-libc,.,fpathconf,MAX_INPUT,255,100000,2.93,value,0
+Zig cc,glibc,host-libc,.,pathconf,NAME_MAX,255,100000,717.00,value,0
+Zig cc,glibc,host-libc,.,fpathconf,NAME_MAX,255,100000,402.20,value,0
+Zig cc,glibc,host-libc,.,pathconf,PATH_MAX,4096,100000,2.51,value,0
+Zig cc,glibc,host-libc,.,fpathconf,PATH_MAX,4096,100000,2.76,value,0
+Zig cc,glibc,host-libc,.,pathconf,PIPE_BUF,4096,100000,2.51,value,0
+Zig cc,glibc,host-libc,.,fpathconf,PIPE_BUF,4096,100000,2.76,value,0
+Zig cc,glibc,host-libc,.,pathconf,CHOWN_RESTRICTED,1,100000,706.26,value,0
+Zig cc,glibc,host-libc,.,fpathconf,CHOWN_RESTRICTED,1,100000,376.91,value,0
+Zig cc,glibc,host-libc,.,pathconf,NO_TRUNC,1,100000,2.45,value,0
+Zig cc,glibc,host-libc,.,fpathconf,NO_TRUNC,1,100000,2.69,value,0
+Zig cc,glibc,host-libc,.,pathconf,VDISABLE,0,100000,2.45,value,0
+Zig cc,glibc,host-libc,.,fpathconf,VDISABLE,0,100000,2.69,value,0
+Zig cc,glibc,host-libc,.,pathconf,SYNC_IO,-1,100000,2.45,value,0
+Zig cc,glibc,host-libc,.,fpathconf,SYNC_IO,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,.,pathconf,ASYNC_IO,-1,100000,617.85,value,0
+Zig cc,glibc,host-libc,.,fpathconf,ASYNC_IO,-1,100000,314.80,value,0
+Zig cc,glibc,host-libc,.,pathconf,PRIO_IO,-1,100000,2.45,value,0
+Zig cc,glibc,host-libc,.,fpathconf,PRIO_IO,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,.,pathconf,SOCK_MAXBUF,-1,100000,2.45,value,0
+Zig cc,glibc,host-libc,.,fpathconf,SOCK_MAXBUF,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,.,pathconf,FILESIZEBITS,32,100000,698.81,value,0
+Zig cc,glibc,host-libc,.,fpathconf,FILESIZEBITS,32,100000,379.16,value,0
+Zig cc,glibc,host-libc,.,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,.,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.93,value,0
+Zig cc,glibc,host-libc,.,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,.,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.93,value,0
+Zig cc,glibc,host-libc,.,pathconf,REC_MIN_XFER_SIZE,131072,100000,704.28,value,0
+Zig cc,glibc,host-libc,.,fpathconf,REC_MIN_XFER_SIZE,131072,100000,388.51,value,0
+Zig cc,glibc,host-libc,.,pathconf,REC_XFER_ALIGN,131072,100000,721.67,value,0
+Zig cc,glibc,host-libc,.,fpathconf,REC_XFER_ALIGN,131072,100000,392.48,value,0
+Zig cc,glibc,host-libc,.,pathconf,ALLOC_SIZE_MIN,131072,100000,711.72,value,0
+Zig cc,glibc,host-libc,.,fpathconf,ALLOC_SIZE_MIN,131072,100000,390.60,value,0
+Zig cc,glibc,host-libc,.,pathconf,SYMLINK_MAX,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,.,fpathconf,SYMLINK_MAX,-1,100000,2.93,value,0
+Zig cc,glibc,host-libc,.,pathconf,2_SYMLINKS,1,100000,700.09,value,0
+Zig cc,glibc,host-libc,.,fpathconf,2_SYMLINKS,1,100000,394.46,value,0
+Zig cc,glibc,host-libc,.,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+Zig cc,glibc,host-libc,.,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,host-libc,.,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,host-libc,/proc,pathconf,LINK_MAX,127,100000,497.49,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,LINK_MAX,127,100000,164.09,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,MAX_CANON,255,100000,2.45,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,MAX_CANON,255,100000,2.93,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,MAX_INPUT,255,100000,2.45,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,MAX_INPUT,255,100000,2.93,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,NAME_MAX,255,100000,491.11,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,NAME_MAX,255,100000,165.88,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,PATH_MAX,4096,100000,2.45,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,PATH_MAX,4096,100000,2.69,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,PIPE_BUF,4096,100000,2.45,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,PIPE_BUF,4096,100000,2.69,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,CHOWN_RESTRICTED,1,100000,481.13,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,CHOWN_RESTRICTED,1,100000,162.40,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,NO_TRUNC,1,100000,2.45,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,NO_TRUNC,1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,VDISABLE,0,100000,2.45,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,VDISABLE,0,100000,2.69,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,SYNC_IO,-1,100000,2.45,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,SYNC_IO,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,ASYNC_IO,-1,100000,577.16,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,ASYNC_IO,-1,100000,261.22,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,PRIO_IO,-1,100000,2.45,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,PRIO_IO,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,SOCK_MAXBUF,-1,100000,2.45,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,SOCK_MAXBUF,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,FILESIZEBITS,32,100000,484.83,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,FILESIZEBITS,32,100000,170.55,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.76,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,REC_INCR_XFER_SIZE,-1,100000,3.01,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.76,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,REC_MAX_XFER_SIZE,-1,100000,3.01,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,REC_MIN_XFER_SIZE,4096,100000,487.86,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,REC_MIN_XFER_SIZE,4096,100000,169.70,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,REC_XFER_ALIGN,4096,100000,486.99,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,REC_XFER_ALIGN,4096,100000,168.91,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,ALLOC_SIZE_MIN,4096,100000,493.59,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,ALLOC_SIZE_MIN,4096,100000,169.75,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,SYMLINK_MAX,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,SYMLINK_MAX,-1,100000,2.93,value,0
+Zig cc,glibc,host-libc,/proc,pathconf,2_SYMLINKS,1,100000,485.10,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,2_SYMLINKS,1,100000,166.03,value,0
+Zig cc,glibc,host-libc,/proc,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+Zig cc,glibc,host-libc,/proc,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,host-libc,/proc,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,LINK_MAX,127,100000,594.23,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,LINK_MAX,127,100000,245.33,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,MAX_CANON,255,100000,2.45,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,MAX_CANON,255,100000,2.93,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,MAX_INPUT,255,100000,2.45,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,MAX_INPUT,255,100000,2.93,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,NAME_MAX,255,100000,594.14,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,NAME_MAX,255,100000,232.24,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,PATH_MAX,4096,100000,2.45,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,PATH_MAX,4096,100000,2.69,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,PIPE_BUF,4096,100000,2.44,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,PIPE_BUF,4096,100000,2.69,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,CHOWN_RESTRICTED,1,100000,583.71,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,CHOWN_RESTRICTED,1,100000,230.04,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,NO_TRUNC,1,100000,2.45,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,NO_TRUNC,1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,VDISABLE,0,100000,2.45,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,VDISABLE,0,100000,2.69,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,SYNC_IO,-1,100000,2.45,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,SYNC_IO,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,ASYNC_IO,-1,100000,556.99,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,ASYNC_IO,-1,100000,207.34,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,PRIO_IO,-1,100000,2.45,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,PRIO_IO,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,SOCK_MAXBUF,-1,100000,2.44,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,SOCK_MAXBUF,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,FILESIZEBITS,32,100000,596.97,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,FILESIZEBITS,32,100000,241.15,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.93,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.71,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.93,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,REC_MIN_XFER_SIZE,4096,100000,599.74,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,REC_MIN_XFER_SIZE,4096,100000,240.96,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,REC_XFER_ALIGN,4096,100000,598.81,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,REC_XFER_ALIGN,4096,100000,238.08,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,ALLOC_SIZE_MIN,4096,100000,601.25,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,ALLOC_SIZE_MIN,4096,100000,238.25,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,SYMLINK_MAX,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,SYMLINK_MAX,-1,100000,2.93,value,0
+Zig cc,glibc,host-libc,/dev/shm,pathconf,2_SYMLINKS,1,100000,619.60,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,2_SYMLINKS,1,100000,230.26,value,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+Zig cc,glibc,host-libc,/dev/shm,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,host-libc,/dev/shm,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,host-libc,/boot,pathconf,LINK_MAX,127,100000,722.25,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,LINK_MAX,127,100000,380.65,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,MAX_CANON,255,100000,2.45,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,MAX_CANON,255,100000,2.93,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,MAX_INPUT,255,100000,2.45,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,MAX_INPUT,255,100000,2.93,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,NAME_MAX,255,100000,731.29,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,NAME_MAX,255,100000,408.45,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,PATH_MAX,4096,100000,2.47,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,PATH_MAX,4096,100000,2.69,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,PIPE_BUF,4096,100000,2.45,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,PIPE_BUF,4096,100000,2.69,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,CHOWN_RESTRICTED,1,100000,720.59,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,CHOWN_RESTRICTED,1,100000,380.62,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,NO_TRUNC,1,100000,2.45,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,NO_TRUNC,1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,VDISABLE,0,100000,2.45,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,VDISABLE,0,100000,2.69,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,SYNC_IO,-1,100000,2.47,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,SYNC_IO,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,ASYNC_IO,-1,100000,633.53,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,ASYNC_IO,-1,100000,311.58,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,PRIO_IO,-1,100000,2.44,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,PRIO_IO,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,SOCK_MAXBUF,-1,100000,2.45,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,SOCK_MAXBUF,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,FILESIZEBITS,32,100000,725.03,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,FILESIZEBITS,32,100000,386.95,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.93,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.93,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,REC_MIN_XFER_SIZE,131072,100000,730.48,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,REC_MIN_XFER_SIZE,131072,100000,393.38,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,REC_XFER_ALIGN,131072,100000,734.26,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,REC_XFER_ALIGN,131072,100000,395.61,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,ALLOC_SIZE_MIN,131072,100000,759.22,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,ALLOC_SIZE_MIN,131072,100000,393.83,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,SYMLINK_MAX,-1,100000,2.69,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,SYMLINK_MAX,-1,100000,2.93,value,0
+Zig cc,glibc,host-libc,/boot,pathconf,2_SYMLINKS,1,100000,720.73,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,2_SYMLINKS,1,100000,380.84,value,0
+Zig cc,glibc,host-libc,/boot,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+Zig cc,glibc,host-libc,/boot,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,host-libc,/boot,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,nelibc,.,pathconf,LINK_MAX,127,100000,716.06,value,0
+Zig cc,glibc,nelibc,.,fpathconf,LINK_MAX,127,100000,398.58,value,0
+Zig cc,glibc,nelibc,.,pathconf,MAX_CANON,255,100000,1.96,value,0
+Zig cc,glibc,nelibc,.,fpathconf,MAX_CANON,255,100000,1.71,value,0
+Zig cc,glibc,nelibc,.,pathconf,MAX_INPUT,255,100000,1.96,value,0
+Zig cc,glibc,nelibc,.,fpathconf,MAX_INPUT,255,100000,1.71,value,0
+Zig cc,glibc,nelibc,.,pathconf,NAME_MAX,255,100000,720.32,value,0
+Zig cc,glibc,nelibc,.,fpathconf,NAME_MAX,255,100000,396.09,value,0
+Zig cc,glibc,nelibc,.,pathconf,PATH_MAX,4096,100000,1.96,value,0
+Zig cc,glibc,nelibc,.,fpathconf,PATH_MAX,4096,100000,1.96,value,0
+Zig cc,glibc,nelibc,.,pathconf,PIPE_BUF,4096,100000,1.96,value,0
+Zig cc,glibc,nelibc,.,fpathconf,PIPE_BUF,4096,100000,1.96,value,0
+Zig cc,glibc,nelibc,.,pathconf,CHOWN_RESTRICTED,1,100000,720.22,value,0
+Zig cc,glibc,nelibc,.,fpathconf,CHOWN_RESTRICTED,1,100000,403.10,value,0
+Zig cc,glibc,nelibc,.,pathconf,NO_TRUNC,1,100000,1.96,value,0
+Zig cc,glibc,nelibc,.,fpathconf,NO_TRUNC,1,100000,1.96,value,0
+Zig cc,glibc,nelibc,.,pathconf,VDISABLE,0,100000,1.96,value,0
+Zig cc,glibc,nelibc,.,fpathconf,VDISABLE,0,100000,1.96,value,0
+Zig cc,glibc,nelibc,.,pathconf,SYNC_IO,-1,100000,2.45,value,0
+Zig cc,glibc,nelibc,.,fpathconf,SYNC_IO,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,.,pathconf,ASYNC_IO,-1,100000,611.87,value,0
+Zig cc,glibc,nelibc,.,fpathconf,ASYNC_IO,-1,100000,307.72,value,0
+Zig cc,glibc,nelibc,.,pathconf,PRIO_IO,-1,100000,2.45,value,0
+Zig cc,glibc,nelibc,.,fpathconf,PRIO_IO,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,.,pathconf,SOCK_MAXBUF,-1,100000,2.45,value,0
+Zig cc,glibc,nelibc,.,fpathconf,SOCK_MAXBUF,-1,100000,2.57,value,0
+Zig cc,glibc,nelibc,.,pathconf,FILESIZEBITS,32,100000,717.87,value,0
+Zig cc,glibc,nelibc,.,fpathconf,FILESIZEBITS,32,100000,394.70,value,0
+Zig cc,glibc,nelibc,.,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.46,value,0
+Zig cc,glibc,nelibc,.,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,.,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.57,value,0
+Zig cc,glibc,nelibc,.,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,.,pathconf,REC_MIN_XFER_SIZE,131072,100000,741.61,value,0
+Zig cc,glibc,nelibc,.,fpathconf,REC_MIN_XFER_SIZE,131072,100000,395.13,value,0
+Zig cc,glibc,nelibc,.,pathconf,REC_XFER_ALIGN,131072,100000,719.46,value,0
+Zig cc,glibc,nelibc,.,fpathconf,REC_XFER_ALIGN,131072,100000,394.42,value,0
+Zig cc,glibc,nelibc,.,pathconf,ALLOC_SIZE_MIN,131072,100000,720.38,value,0
+Zig cc,glibc,nelibc,.,fpathconf,ALLOC_SIZE_MIN,131072,100000,395.31,value,0
+Zig cc,glibc,nelibc,.,pathconf,SYMLINK_MAX,-1,100000,2.45,value,0
+Zig cc,glibc,nelibc,.,fpathconf,SYMLINK_MAX,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,.,pathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,glibc,nelibc,.,fpathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,glibc,nelibc,.,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+Zig cc,glibc,nelibc,.,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,nelibc,.,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,nelibc,/proc,pathconf,LINK_MAX,127,100000,507.15,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,LINK_MAX,127,100000,175.32,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,MAX_CANON,255,100000,1.96,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,MAX_CANON,255,100000,1.71,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,MAX_INPUT,255,100000,1.96,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,MAX_INPUT,255,100000,1.71,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,NAME_MAX,255,100000,493.52,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,NAME_MAX,255,100000,175.52,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,PATH_MAX,4096,100000,1.96,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,PATH_MAX,4096,100000,1.96,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,PIPE_BUF,4096,100000,1.96,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,PIPE_BUF,4096,100000,1.96,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,CHOWN_RESTRICTED,1,100000,495.11,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,CHOWN_RESTRICTED,1,100000,173.05,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,NO_TRUNC,1,100000,1.96,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,NO_TRUNC,1,100000,1.96,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,VDISABLE,0,100000,1.96,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,VDISABLE,0,100000,1.96,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,SYNC_IO,-1,100000,2.45,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,SYNC_IO,-1,100000,2.46,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,ASYNC_IO,-1,100000,574.67,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,ASYNC_IO,-1,100000,250.11,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,PRIO_IO,-1,100000,2.45,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,PRIO_IO,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,SOCK_MAXBUF,-1,100000,2.57,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,SOCK_MAXBUF,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,FILESIZEBITS,32,100000,498.36,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,FILESIZEBITS,32,100000,174.55,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.48,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.45,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,REC_MIN_XFER_SIZE,4096,100000,498.33,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,REC_MIN_XFER_SIZE,4096,100000,174.55,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,REC_XFER_ALIGN,4096,100000,500.02,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,REC_XFER_ALIGN,4096,100000,174.41,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,ALLOC_SIZE_MIN,4096,100000,496.35,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,ALLOC_SIZE_MIN,4096,100000,171.24,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,SYMLINK_MAX,-1,100000,2.54,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,SYMLINK_MAX,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,/proc,pathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,glibc,nelibc,/proc,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+Zig cc,glibc,nelibc,/proc,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,nelibc,/proc,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,LINK_MAX,127,100000,596.97,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,LINK_MAX,127,100000,238.82,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,MAX_CANON,255,100000,1.96,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,MAX_CANON,255,100000,1.71,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,MAX_INPUT,255,100000,1.96,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,MAX_INPUT,255,100000,1.71,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,NAME_MAX,255,100000,587.96,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,NAME_MAX,255,100000,242.20,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,PATH_MAX,4096,100000,2.01,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,PATH_MAX,4096,100000,2.01,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,PIPE_BUF,4096,100000,2.01,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,PIPE_BUF,4096,100000,2.01,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,CHOWN_RESTRICTED,1,100000,594.04,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,CHOWN_RESTRICTED,1,100000,242.05,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,NO_TRUNC,1,100000,2.15,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,NO_TRUNC,1,100000,2.01,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,VDISABLE,0,100000,2.01,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,VDISABLE,0,100000,2.01,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,SYNC_IO,-1,100000,2.58,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,SYNC_IO,-1,100000,2.38,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,ASYNC_IO,-1,100000,570.58,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,ASYNC_IO,-1,100000,209.87,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,PRIO_IO,-1,100000,2.63,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,PRIO_IO,-1,100000,2.38,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,SOCK_MAXBUF,-1,100000,2.51,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,SOCK_MAXBUF,-1,100000,2.38,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,FILESIZEBITS,32,100000,602.41,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,FILESIZEBITS,32,100000,236.73,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.45,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.51,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,REC_MIN_XFER_SIZE,4096,100000,594.33,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,REC_MIN_XFER_SIZE,4096,100000,235.27,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,REC_XFER_ALIGN,4096,100000,590.76,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,REC_XFER_ALIGN,4096,100000,245.23,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,ALLOC_SIZE_MIN,4096,100000,595.13,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,ALLOC_SIZE_MIN,4096,100000,239.38,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,SYMLINK_MAX,-1,100000,2.45,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,SYMLINK_MAX,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,/dev/shm,pathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+Zig cc,glibc,nelibc,/dev/shm,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,nelibc,/dev/shm,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,nelibc,/boot,pathconf,LINK_MAX,127,100000,736.76,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,LINK_MAX,127,100000,410.12,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,MAX_CANON,255,100000,2.01,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,MAX_CANON,255,100000,1.77,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,MAX_INPUT,255,100000,2.02,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,MAX_INPUT,255,100000,1.77,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,NAME_MAX,255,100000,773.00,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,NAME_MAX,255,100000,405.09,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,PATH_MAX,4096,100000,2.01,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,PATH_MAX,4096,100000,2.01,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,PIPE_BUF,4096,100000,2.01,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,PIPE_BUF,4096,100000,2.01,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,CHOWN_RESTRICTED,1,100000,750.59,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,CHOWN_RESTRICTED,1,100000,398.10,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,NO_TRUNC,1,100000,1.96,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,NO_TRUNC,1,100000,2.01,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,VDISABLE,0,100000,2.01,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,VDISABLE,0,100000,2.01,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,SYNC_IO,-1,100000,2.45,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,SYNC_IO,-1,100000,2.38,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,ASYNC_IO,-1,100000,643.63,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,ASYNC_IO,-1,100000,318.60,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,PRIO_IO,-1,100000,2.57,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,PRIO_IO,-1,100000,2.57,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,SOCK_MAXBUF,-1,100000,2.57,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,SOCK_MAXBUF,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,FILESIZEBITS,32,100000,754.24,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,FILESIZEBITS,32,100000,394.77,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.45,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.57,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.46,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,REC_MIN_XFER_SIZE,131072,100000,734.77,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,REC_MIN_XFER_SIZE,131072,100000,395.55,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,REC_XFER_ALIGN,131072,100000,731.62,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,REC_XFER_ALIGN,131072,100000,399.55,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,ALLOC_SIZE_MIN,131072,100000,739.56,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,ALLOC_SIZE_MIN,131072,100000,395.32,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,SYMLINK_MAX,-1,100000,2.45,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,SYMLINK_MAX,-1,100000,2.32,value,0
+Zig cc,glibc,nelibc,/boot,pathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,glibc,nelibc,/boot,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+Zig cc,glibc,nelibc,/boot,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,glibc,nelibc,/boot,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,host-libc,.,pathconf,LINK_MAX,127,100000,694.96,value,0
+GCC,glibc,host-libc,.,fpathconf,LINK_MAX,127,100000,385.34,value,0
+GCC,glibc,host-libc,.,pathconf,MAX_CANON,255,100000,2.67,value,0
+GCC,glibc,host-libc,.,fpathconf,MAX_CANON,255,100000,3.02,value,0
+GCC,glibc,host-libc,.,pathconf,MAX_INPUT,255,100000,2.67,value,0
+GCC,glibc,host-libc,.,fpathconf,MAX_INPUT,255,100000,3.17,value,0
+GCC,glibc,host-libc,.,pathconf,NAME_MAX,255,100000,720.23,value,0
+GCC,glibc,host-libc,.,fpathconf,NAME_MAX,255,100000,392.08,value,0
+GCC,glibc,host-libc,.,pathconf,PATH_MAX,4096,100000,2.45,value,0
+GCC,glibc,host-libc,.,fpathconf,PATH_MAX,4096,100000,2.69,value,0
+GCC,glibc,host-libc,.,pathconf,PIPE_BUF,4096,100000,2.44,value,0
+GCC,glibc,host-libc,.,fpathconf,PIPE_BUF,4096,100000,2.70,value,0
+GCC,glibc,host-libc,.,pathconf,CHOWN_RESTRICTED,1,100000,701.45,value,0
+GCC,glibc,host-libc,.,fpathconf,CHOWN_RESTRICTED,1,100000,375.66,value,0
+GCC,glibc,host-libc,.,pathconf,NO_TRUNC,1,100000,2.45,value,0
+GCC,glibc,host-libc,.,fpathconf,NO_TRUNC,1,100000,2.69,value,0
+GCC,glibc,host-libc,.,pathconf,VDISABLE,0,100000,2.45,value,0
+GCC,glibc,host-libc,.,fpathconf,VDISABLE,0,100000,2.70,value,0
+GCC,glibc,host-libc,.,pathconf,SYNC_IO,-1,100000,2.45,value,0
+GCC,glibc,host-libc,.,fpathconf,SYNC_IO,-1,100000,2.70,value,0
+GCC,glibc,host-libc,.,pathconf,ASYNC_IO,-1,100000,610.88,value,0
+GCC,glibc,host-libc,.,fpathconf,ASYNC_IO,-1,100000,323.54,value,0
+GCC,glibc,host-libc,.,pathconf,PRIO_IO,-1,100000,2.51,value,0
+GCC,glibc,host-libc,.,fpathconf,PRIO_IO,-1,100000,2.76,value,0
+GCC,glibc,host-libc,.,pathconf,SOCK_MAXBUF,-1,100000,2.51,value,0
+GCC,glibc,host-libc,.,fpathconf,SOCK_MAXBUF,-1,100000,2.76,value,0
+GCC,glibc,host-libc,.,pathconf,FILESIZEBITS,32,100000,699.48,value,0
+GCC,glibc,host-libc,.,fpathconf,FILESIZEBITS,32,100000,381.02,value,0
+GCC,glibc,host-libc,.,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.69,value,0
+GCC,glibc,host-libc,.,fpathconf,REC_INCR_XFER_SIZE,-1,100000,3.43,value,0
+GCC,glibc,host-libc,.,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.69,value,0
+GCC,glibc,host-libc,.,fpathconf,REC_MAX_XFER_SIZE,-1,100000,3.18,value,0
+GCC,glibc,host-libc,.,pathconf,REC_MIN_XFER_SIZE,131072,100000,711.40,value,0
+GCC,glibc,host-libc,.,fpathconf,REC_MIN_XFER_SIZE,131072,100000,397.33,value,0
+GCC,glibc,host-libc,.,pathconf,REC_XFER_ALIGN,131072,100000,713.33,value,0
+GCC,glibc,host-libc,.,fpathconf,REC_XFER_ALIGN,131072,100000,401.79,value,0
+GCC,glibc,host-libc,.,pathconf,ALLOC_SIZE_MIN,131072,100000,721.85,value,0
+GCC,glibc,host-libc,.,fpathconf,ALLOC_SIZE_MIN,131072,100000,395.85,value,0
+GCC,glibc,host-libc,.,pathconf,SYMLINK_MAX,-1,100000,2.69,value,0
+GCC,glibc,host-libc,.,fpathconf,SYMLINK_MAX,-1,100000,3.43,value,0
+GCC,glibc,host-libc,.,pathconf,2_SYMLINKS,1,100000,709.31,value,0
+GCC,glibc,host-libc,.,fpathconf,2_SYMLINKS,1,100000,382.16,value,0
+GCC,glibc,host-libc,.,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+GCC,glibc,host-libc,.,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,host-libc,.,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,host-libc,/proc,pathconf,LINK_MAX,127,100000,486.71,value,0
+GCC,glibc,host-libc,/proc,fpathconf,LINK_MAX,127,100000,171.82,value,0
+GCC,glibc,host-libc,/proc,pathconf,MAX_CANON,255,100000,2.51,value,0
+GCC,glibc,host-libc,/proc,fpathconf,MAX_CANON,255,100000,3.02,value,0
+GCC,glibc,host-libc,/proc,pathconf,MAX_INPUT,255,100000,2.51,value,0
+GCC,glibc,host-libc,/proc,fpathconf,MAX_INPUT,255,100000,3.02,value,0
+GCC,glibc,host-libc,/proc,pathconf,NAME_MAX,255,100000,497.08,value,0
+GCC,glibc,host-libc,/proc,fpathconf,NAME_MAX,255,100000,168.18,value,0
+GCC,glibc,host-libc,/proc,pathconf,PATH_MAX,4096,100000,2.45,value,0
+GCC,glibc,host-libc,/proc,fpathconf,PATH_MAX,4096,100000,2.70,value,0
+GCC,glibc,host-libc,/proc,pathconf,PIPE_BUF,4096,100000,2.51,value,0
+GCC,glibc,host-libc,/proc,fpathconf,PIPE_BUF,4096,100000,2.70,value,0
+GCC,glibc,host-libc,/proc,pathconf,CHOWN_RESTRICTED,1,100000,499.14,value,0
+GCC,glibc,host-libc,/proc,fpathconf,CHOWN_RESTRICTED,1,100000,161.55,value,0
+GCC,glibc,host-libc,/proc,pathconf,NO_TRUNC,1,100000,2.45,value,0
+GCC,glibc,host-libc,/proc,fpathconf,NO_TRUNC,1,100000,2.69,value,0
+GCC,glibc,host-libc,/proc,pathconf,VDISABLE,0,100000,2.45,value,0
+GCC,glibc,host-libc,/proc,fpathconf,VDISABLE,0,100000,2.70,value,0
+GCC,glibc,host-libc,/proc,pathconf,SYNC_IO,-1,100000,2.45,value,0
+GCC,glibc,host-libc,/proc,fpathconf,SYNC_IO,-1,100000,2.70,value,0
+GCC,glibc,host-libc,/proc,pathconf,ASYNC_IO,-1,100000,572.46,value,0
+GCC,glibc,host-libc,/proc,fpathconf,ASYNC_IO,-1,100000,258.14,value,0
+GCC,glibc,host-libc,/proc,pathconf,PRIO_IO,-1,100000,2.45,value,0
+GCC,glibc,host-libc,/proc,fpathconf,PRIO_IO,-1,100000,2.69,value,0
+GCC,glibc,host-libc,/proc,pathconf,SOCK_MAXBUF,-1,100000,2.45,value,0
+GCC,glibc,host-libc,/proc,fpathconf,SOCK_MAXBUF,-1,100000,2.70,value,0
+GCC,glibc,host-libc,/proc,pathconf,FILESIZEBITS,32,100000,483.02,value,0
+GCC,glibc,host-libc,/proc,fpathconf,FILESIZEBITS,32,100000,162.83,value,0
+GCC,glibc,host-libc,/proc,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.69,value,0
+GCC,glibc,host-libc,/proc,fpathconf,REC_INCR_XFER_SIZE,-1,100000,3.43,value,0
+GCC,glibc,host-libc,/proc,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.69,value,0
+GCC,glibc,host-libc,/proc,fpathconf,REC_MAX_XFER_SIZE,-1,100000,3.43,value,0
+GCC,glibc,host-libc,/proc,pathconf,REC_MIN_XFER_SIZE,4096,100000,507.82,value,0
+GCC,glibc,host-libc,/proc,fpathconf,REC_MIN_XFER_SIZE,4096,100000,169.40,value,0
+GCC,glibc,host-libc,/proc,pathconf,REC_XFER_ALIGN,4096,100000,491.85,value,0
+GCC,glibc,host-libc,/proc,fpathconf,REC_XFER_ALIGN,4096,100000,172.42,value,0
+GCC,glibc,host-libc,/proc,pathconf,ALLOC_SIZE_MIN,4096,100000,488.88,value,0
+GCC,glibc,host-libc,/proc,fpathconf,ALLOC_SIZE_MIN,4096,100000,171.20,value,0
+GCC,glibc,host-libc,/proc,pathconf,SYMLINK_MAX,-1,100000,2.69,value,0
+GCC,glibc,host-libc,/proc,fpathconf,SYMLINK_MAX,-1,100000,3.23,value,0
+GCC,glibc,host-libc,/proc,pathconf,2_SYMLINKS,1,100000,484.26,value,0
+GCC,glibc,host-libc,/proc,fpathconf,2_SYMLINKS,1,100000,166.85,value,0
+GCC,glibc,host-libc,/proc,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+GCC,glibc,host-libc,/proc,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,host-libc,/proc,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,host-libc,/dev/shm,pathconf,LINK_MAX,127,100000,593.40,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,LINK_MAX,127,100000,232.35,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,MAX_CANON,255,100000,2.45,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,MAX_CANON,255,100000,2.94,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,MAX_INPUT,255,100000,2.45,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,MAX_INPUT,255,100000,2.94,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,NAME_MAX,255,100000,607.16,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,NAME_MAX,255,100000,240.09,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,PATH_MAX,4096,100000,2.45,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,PATH_MAX,4096,100000,2.70,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,PIPE_BUF,4096,100000,2.45,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,PIPE_BUF,4096,100000,2.69,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,CHOWN_RESTRICTED,1,100000,593.21,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,CHOWN_RESTRICTED,1,100000,231.72,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,NO_TRUNC,1,100000,2.45,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,NO_TRUNC,1,100000,2.69,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,VDISABLE,0,100000,2.45,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,VDISABLE,0,100000,2.70,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,SYNC_IO,-1,100000,2.45,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,SYNC_IO,-1,100000,2.69,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,ASYNC_IO,-1,100000,560.81,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,ASYNC_IO,-1,100000,218.51,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,PRIO_IO,-1,100000,2.51,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,PRIO_IO,-1,100000,2.76,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,SOCK_MAXBUF,-1,100000,2.51,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,SOCK_MAXBUF,-1,100000,2.76,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,FILESIZEBITS,32,100000,598.76,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,FILESIZEBITS,32,100000,244.85,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.69,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,REC_INCR_XFER_SIZE,-1,100000,3.43,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.69,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,REC_MAX_XFER_SIZE,-1,100000,3.43,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,REC_MIN_XFER_SIZE,4096,100000,602.04,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,REC_MIN_XFER_SIZE,4096,100000,233.57,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,REC_XFER_ALIGN,4096,100000,593.91,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,REC_XFER_ALIGN,4096,100000,237.04,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,ALLOC_SIZE_MIN,4096,100000,594.55,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,ALLOC_SIZE_MIN,4096,100000,236.73,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,SYMLINK_MAX,-1,100000,2.69,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,SYMLINK_MAX,-1,100000,3.43,value,0
+GCC,glibc,host-libc,/dev/shm,pathconf,2_SYMLINKS,1,100000,592.76,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,2_SYMLINKS,1,100000,233.83,value,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+GCC,glibc,host-libc,/dev/shm,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,host-libc,/dev/shm,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,host-libc,/boot,pathconf,LINK_MAX,127,100000,714.51,value,0
+GCC,glibc,host-libc,/boot,fpathconf,LINK_MAX,127,100000,377.89,value,0
+GCC,glibc,host-libc,/boot,pathconf,MAX_CANON,255,100000,2.45,value,0
+GCC,glibc,host-libc,/boot,fpathconf,MAX_CANON,255,100000,2.94,value,0
+GCC,glibc,host-libc,/boot,pathconf,MAX_INPUT,255,100000,2.45,value,0
+GCC,glibc,host-libc,/boot,fpathconf,MAX_INPUT,255,100000,2.94,value,0
+GCC,glibc,host-libc,/boot,pathconf,NAME_MAX,255,100000,725.36,value,0
+GCC,glibc,host-libc,/boot,fpathconf,NAME_MAX,255,100000,409.57,value,0
+GCC,glibc,host-libc,/boot,pathconf,PATH_MAX,4096,100000,2.45,value,0
+GCC,glibc,host-libc,/boot,fpathconf,PATH_MAX,4096,100000,2.69,value,0
+GCC,glibc,host-libc,/boot,pathconf,PIPE_BUF,4096,100000,2.45,value,0
+GCC,glibc,host-libc,/boot,fpathconf,PIPE_BUF,4096,100000,2.69,value,0
+GCC,glibc,host-libc,/boot,pathconf,CHOWN_RESTRICTED,1,100000,714.20,value,0
+GCC,glibc,host-libc,/boot,fpathconf,CHOWN_RESTRICTED,1,100000,375.85,value,0
+GCC,glibc,host-libc,/boot,pathconf,NO_TRUNC,1,100000,2.45,value,0
+GCC,glibc,host-libc,/boot,fpathconf,NO_TRUNC,1,100000,2.70,value,0
+GCC,glibc,host-libc,/boot,pathconf,VDISABLE,0,100000,2.45,value,0
+GCC,glibc,host-libc,/boot,fpathconf,VDISABLE,0,100000,2.70,value,0
+GCC,glibc,host-libc,/boot,pathconf,SYNC_IO,-1,100000,2.45,value,0
+GCC,glibc,host-libc,/boot,fpathconf,SYNC_IO,-1,100000,2.70,value,0
+GCC,glibc,host-libc,/boot,pathconf,ASYNC_IO,-1,100000,632.79,value,0
+GCC,glibc,host-libc,/boot,fpathconf,ASYNC_IO,-1,100000,312.27,value,0
+GCC,glibc,host-libc,/boot,pathconf,PRIO_IO,-1,100000,2.45,value,0
+GCC,glibc,host-libc,/boot,fpathconf,PRIO_IO,-1,100000,2.70,value,0
+GCC,glibc,host-libc,/boot,pathconf,SOCK_MAXBUF,-1,100000,2.45,value,0
+GCC,glibc,host-libc,/boot,fpathconf,SOCK_MAXBUF,-1,100000,2.70,value,0
+GCC,glibc,host-libc,/boot,pathconf,FILESIZEBITS,32,100000,716.86,value,0
+GCC,glibc,host-libc,/boot,fpathconf,FILESIZEBITS,32,100000,382.31,value,0
+GCC,glibc,host-libc,/boot,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.69,value,0
+GCC,glibc,host-libc,/boot,fpathconf,REC_INCR_XFER_SIZE,-1,100000,3.43,value,0
+GCC,glibc,host-libc,/boot,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.69,value,0
+GCC,glibc,host-libc,/boot,fpathconf,REC_MAX_XFER_SIZE,-1,100000,3.43,value,0
+GCC,glibc,host-libc,/boot,pathconf,REC_MIN_XFER_SIZE,131072,100000,721.47,value,0
+GCC,glibc,host-libc,/boot,fpathconf,REC_MIN_XFER_SIZE,131072,100000,388.04,value,0
+GCC,glibc,host-libc,/boot,pathconf,REC_XFER_ALIGN,131072,100000,727.11,value,0
+GCC,glibc,host-libc,/boot,fpathconf,REC_XFER_ALIGN,131072,100000,384.46,value,0
+GCC,glibc,host-libc,/boot,pathconf,ALLOC_SIZE_MIN,131072,100000,739.96,value,0
+GCC,glibc,host-libc,/boot,fpathconf,ALLOC_SIZE_MIN,131072,100000,390.98,value,0
+GCC,glibc,host-libc,/boot,pathconf,SYMLINK_MAX,-1,100000,2.69,value,0
+GCC,glibc,host-libc,/boot,fpathconf,SYMLINK_MAX,-1,100000,3.43,value,0
+GCC,glibc,host-libc,/boot,pathconf,2_SYMLINKS,1,100000,718.13,value,0
+GCC,glibc,host-libc,/boot,fpathconf,2_SYMLINKS,1,100000,378.36,value,0
+GCC,glibc,host-libc,/boot,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+GCC,glibc,host-libc,/boot,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,host-libc,/boot,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,nelibc,.,pathconf,LINK_MAX,127,100000,735.56,value,0
+GCC,glibc,nelibc,.,fpathconf,LINK_MAX,127,100000,398.93,value,0
+GCC,glibc,nelibc,.,pathconf,MAX_CANON,255,100000,2.94,value,0
+GCC,glibc,nelibc,.,fpathconf,MAX_CANON,255,100000,2.69,value,0
+GCC,glibc,nelibc,.,pathconf,MAX_INPUT,255,100000,2.94,value,0
+GCC,glibc,nelibc,.,fpathconf,MAX_INPUT,255,100000,2.69,value,0
+GCC,glibc,nelibc,.,pathconf,NAME_MAX,255,100000,718.37,value,0
+GCC,glibc,nelibc,.,fpathconf,NAME_MAX,255,100000,400.72,value,0
+GCC,glibc,nelibc,.,pathconf,PATH_MAX,4096,100000,1.71,value,0
+GCC,glibc,nelibc,.,fpathconf,PATH_MAX,4096,100000,2.20,value,0
+GCC,glibc,nelibc,.,pathconf,PIPE_BUF,4096,100000,1.71,value,0
+GCC,glibc,nelibc,.,fpathconf,PIPE_BUF,4096,100000,2.20,value,0
+GCC,glibc,nelibc,.,pathconf,CHOWN_RESTRICTED,1,100000,722.22,value,0
+GCC,glibc,nelibc,.,fpathconf,CHOWN_RESTRICTED,1,100000,407.99,value,0
+GCC,glibc,nelibc,.,pathconf,NO_TRUNC,1,100000,1.84,value,0
+GCC,glibc,nelibc,.,fpathconf,NO_TRUNC,1,100000,2.09,value,0
+GCC,glibc,nelibc,.,pathconf,VDISABLE,0,100000,2.14,value,0
+GCC,glibc,nelibc,.,fpathconf,VDISABLE,0,100000,2.35,value,0
+GCC,glibc,nelibc,.,pathconf,SYNC_IO,-1,100000,1.96,value,0
+GCC,glibc,nelibc,.,fpathconf,SYNC_IO,-1,100000,2.42,value,0
+GCC,glibc,nelibc,.,pathconf,ASYNC_IO,-1,100000,631.70,value,0
+GCC,glibc,nelibc,.,fpathconf,ASYNC_IO,-1,100000,308.81,value,0
+GCC,glibc,nelibc,.,pathconf,PRIO_IO,-1,100000,1.96,value,0
+GCC,glibc,nelibc,.,fpathconf,PRIO_IO,-1,100000,2.20,value,0
+GCC,glibc,nelibc,.,pathconf,SOCK_MAXBUF,-1,100000,1.96,value,0
+GCC,glibc,nelibc,.,fpathconf,SOCK_MAXBUF,-1,100000,2.20,value,0
+GCC,glibc,nelibc,.,pathconf,FILESIZEBITS,32,100000,727.85,value,0
+GCC,glibc,nelibc,.,fpathconf,FILESIZEBITS,32,100000,399.87,value,0
+GCC,glibc,nelibc,.,pathconf,REC_INCR_XFER_SIZE,-1,100000,1.96,value,0
+GCC,glibc,nelibc,.,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.20,value,0
+GCC,glibc,nelibc,.,pathconf,REC_MAX_XFER_SIZE,-1,100000,1.96,value,0
+GCC,glibc,nelibc,.,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.20,value,0
+GCC,glibc,nelibc,.,pathconf,REC_MIN_XFER_SIZE,131072,100000,724.99,value,0
+GCC,glibc,nelibc,.,fpathconf,REC_MIN_XFER_SIZE,131072,100000,419.97,value,0
+GCC,glibc,nelibc,.,pathconf,REC_XFER_ALIGN,131072,100000,725.54,value,0
+GCC,glibc,nelibc,.,fpathconf,REC_XFER_ALIGN,131072,100000,400.96,value,0
+GCC,glibc,nelibc,.,pathconf,ALLOC_SIZE_MIN,131072,100000,724.11,value,0
+GCC,glibc,nelibc,.,fpathconf,ALLOC_SIZE_MIN,131072,100000,398.02,value,0
+GCC,glibc,nelibc,.,pathconf,SYMLINK_MAX,-1,100000,1.96,value,0
+GCC,glibc,nelibc,.,fpathconf,SYMLINK_MAX,-1,100000,2.20,value,0
+GCC,glibc,nelibc,.,pathconf,2_SYMLINKS,1,100000,1.84,value,0
+GCC,glibc,nelibc,.,fpathconf,2_SYMLINKS,1,100000,1.96,value,0
+GCC,glibc,nelibc,.,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+GCC,glibc,nelibc,.,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,nelibc,.,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,nelibc,/proc,pathconf,LINK_MAX,127,100000,505.85,value,0
+GCC,glibc,nelibc,/proc,fpathconf,LINK_MAX,127,100000,191.63,value,0
+GCC,glibc,nelibc,/proc,pathconf,MAX_CANON,255,100000,3.01,value,0
+GCC,glibc,nelibc,/proc,fpathconf,MAX_CANON,255,100000,2.76,value,0
+GCC,glibc,nelibc,/proc,pathconf,MAX_INPUT,255,100000,3.01,value,0
+GCC,glibc,nelibc,/proc,fpathconf,MAX_INPUT,255,100000,2.76,value,0
+GCC,glibc,nelibc,/proc,pathconf,NAME_MAX,255,100000,510.63,value,0
+GCC,glibc,nelibc,/proc,fpathconf,NAME_MAX,255,100000,178.98,value,0
+GCC,glibc,nelibc,/proc,pathconf,PATH_MAX,4096,100000,1.71,value,0
+GCC,glibc,nelibc,/proc,fpathconf,PATH_MAX,4096,100000,2.20,value,0
+GCC,glibc,nelibc,/proc,pathconf,PIPE_BUF,4096,100000,1.67,value,0
+GCC,glibc,nelibc,/proc,fpathconf,PIPE_BUF,4096,100000,2.15,value,0
+GCC,glibc,nelibc,/proc,pathconf,CHOWN_RESTRICTED,1,100000,513.39,value,0
+GCC,glibc,nelibc,/proc,fpathconf,CHOWN_RESTRICTED,1,100000,178.99,value,0
+GCC,glibc,nelibc,/proc,pathconf,NO_TRUNC,1,100000,1.84,value,0
+GCC,glibc,nelibc,/proc,fpathconf,NO_TRUNC,1,100000,1.96,value,0
+GCC,glibc,nelibc,/proc,pathconf,VDISABLE,0,100000,1.96,value,0
+GCC,glibc,nelibc,/proc,fpathconf,VDISABLE,0,100000,2.20,value,0
+GCC,glibc,nelibc,/proc,pathconf,SYNC_IO,-1,100000,1.96,value,0
+GCC,glibc,nelibc,/proc,fpathconf,SYNC_IO,-1,100000,2.20,value,0
+GCC,glibc,nelibc,/proc,pathconf,ASYNC_IO,-1,100000,586.43,value,0
+GCC,glibc,nelibc,/proc,fpathconf,ASYNC_IO,-1,100000,258.68,value,0
+GCC,glibc,nelibc,/proc,pathconf,PRIO_IO,-1,100000,1.96,value,0
+GCC,glibc,nelibc,/proc,fpathconf,PRIO_IO,-1,100000,2.20,value,0
+GCC,glibc,nelibc,/proc,pathconf,SOCK_MAXBUF,-1,100000,1.96,value,0
+GCC,glibc,nelibc,/proc,fpathconf,SOCK_MAXBUF,-1,100000,2.20,value,0
+GCC,glibc,nelibc,/proc,pathconf,FILESIZEBITS,32,100000,509.53,value,0
+GCC,glibc,nelibc,/proc,fpathconf,FILESIZEBITS,32,100000,183.29,value,0
+GCC,glibc,nelibc,/proc,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.09,value,0
+GCC,glibc,nelibc,/proc,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.26,value,0
+GCC,glibc,nelibc,/proc,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.01,value,0
+GCC,glibc,nelibc,/proc,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.26,value,0
+GCC,glibc,nelibc,/proc,pathconf,REC_MIN_XFER_SIZE,4096,100000,511.05,value,0
+GCC,glibc,nelibc,/proc,fpathconf,REC_MIN_XFER_SIZE,4096,100000,180.72,value,0
+GCC,glibc,nelibc,/proc,pathconf,REC_XFER_ALIGN,4096,100000,504.67,value,0
+GCC,glibc,nelibc,/proc,fpathconf,REC_XFER_ALIGN,4096,100000,180.30,value,0
+GCC,glibc,nelibc,/proc,pathconf,ALLOC_SIZE_MIN,4096,100000,501.49,value,0
+GCC,glibc,nelibc,/proc,fpathconf,ALLOC_SIZE_MIN,4096,100000,184.18,value,0
+GCC,glibc,nelibc,/proc,pathconf,SYMLINK_MAX,-1,100000,1.96,value,0
+GCC,glibc,nelibc,/proc,fpathconf,SYMLINK_MAX,-1,100000,2.20,value,0
+GCC,glibc,nelibc,/proc,pathconf,2_SYMLINKS,1,100000,1.84,value,0
+GCC,glibc,nelibc,/proc,fpathconf,2_SYMLINKS,1,100000,1.96,value,0
+GCC,glibc,nelibc,/proc,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+GCC,glibc,nelibc,/proc,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,nelibc,/proc,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,nelibc,/dev/shm,pathconf,LINK_MAX,127,100000,623.28,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,LINK_MAX,127,100000,250.38,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,MAX_CANON,255,100000,2.95,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,MAX_CANON,255,100000,2.63,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,MAX_INPUT,255,100000,2.95,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,MAX_INPUT,255,100000,2.63,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,NAME_MAX,255,100000,612.65,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,NAME_MAX,255,100000,250.96,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,PATH_MAX,4096,100000,1.71,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,PATH_MAX,4096,100000,2.20,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,PIPE_BUF,4096,100000,1.71,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,PIPE_BUF,4096,100000,2.20,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,CHOWN_RESTRICTED,1,100000,615.55,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,CHOWN_RESTRICTED,1,100000,255.96,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,NO_TRUNC,1,100000,1.84,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,NO_TRUNC,1,100000,1.96,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,VDISABLE,0,100000,1.96,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,VDISABLE,0,100000,2.20,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,SYNC_IO,-1,100000,1.96,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,SYNC_IO,-1,100000,2.20,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,ASYNC_IO,-1,100000,573.93,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,ASYNC_IO,-1,100000,204.15,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,PRIO_IO,-1,100000,1.96,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,PRIO_IO,-1,100000,2.20,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,SOCK_MAXBUF,-1,100000,1.96,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,SOCK_MAXBUF,-1,100000,2.23,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,FILESIZEBITS,32,100000,609.34,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,FILESIZEBITS,32,100000,253.03,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,REC_INCR_XFER_SIZE,-1,100000,1.96,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.20,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,REC_MAX_XFER_SIZE,-1,100000,1.96,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.20,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,REC_MIN_XFER_SIZE,4096,100000,611.83,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,REC_MIN_XFER_SIZE,4096,100000,249.36,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,REC_XFER_ALIGN,4096,100000,611.05,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,REC_XFER_ALIGN,4096,100000,257.90,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,ALLOC_SIZE_MIN,4096,100000,606.88,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,ALLOC_SIZE_MIN,4096,100000,252.98,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,SYMLINK_MAX,-1,100000,1.96,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,SYMLINK_MAX,-1,100000,2.20,value,0
+GCC,glibc,nelibc,/dev/shm,pathconf,2_SYMLINKS,1,100000,1.84,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,2_SYMLINKS,1,100000,1.96,value,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+GCC,glibc,nelibc,/dev/shm,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,nelibc,/dev/shm,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,nelibc,/boot,pathconf,LINK_MAX,127,100000,739.87,value,0
+GCC,glibc,nelibc,/boot,fpathconf,LINK_MAX,127,100000,405.43,value,0
+GCC,glibc,nelibc,/boot,pathconf,MAX_CANON,255,100000,2.94,value,0
+GCC,glibc,nelibc,/boot,fpathconf,MAX_CANON,255,100000,2.69,value,0
+GCC,glibc,nelibc,/boot,pathconf,MAX_INPUT,255,100000,2.94,value,0
+GCC,glibc,nelibc,/boot,fpathconf,MAX_INPUT,255,100000,2.69,value,0
+GCC,glibc,nelibc,/boot,pathconf,NAME_MAX,255,100000,752.68,value,0
+GCC,glibc,nelibc,/boot,fpathconf,NAME_MAX,255,100000,408.12,value,0
+GCC,glibc,nelibc,/boot,pathconf,PATH_MAX,4096,100000,1.71,value,0
+GCC,glibc,nelibc,/boot,fpathconf,PATH_MAX,4096,100000,2.20,value,0
+GCC,glibc,nelibc,/boot,pathconf,PIPE_BUF,4096,100000,1.71,value,0
+GCC,glibc,nelibc,/boot,fpathconf,PIPE_BUF,4096,100000,2.20,value,0
+GCC,glibc,nelibc,/boot,pathconf,CHOWN_RESTRICTED,1,100000,741.56,value,0
+GCC,glibc,nelibc,/boot,fpathconf,CHOWN_RESTRICTED,1,100000,402.33,value,0
+GCC,glibc,nelibc,/boot,pathconf,NO_TRUNC,1,100000,1.84,value,0
+GCC,glibc,nelibc,/boot,fpathconf,NO_TRUNC,1,100000,1.96,value,0
+GCC,glibc,nelibc,/boot,pathconf,VDISABLE,0,100000,1.96,value,0
+GCC,glibc,nelibc,/boot,fpathconf,VDISABLE,0,100000,2.20,value,0
+GCC,glibc,nelibc,/boot,pathconf,SYNC_IO,-1,100000,1.96,value,0
+GCC,glibc,nelibc,/boot,fpathconf,SYNC_IO,-1,100000,2.20,value,0
+GCC,glibc,nelibc,/boot,pathconf,ASYNC_IO,-1,100000,638.59,value,0
+GCC,glibc,nelibc,/boot,fpathconf,ASYNC_IO,-1,100000,321.15,value,0
+GCC,glibc,nelibc,/boot,pathconf,PRIO_IO,-1,100000,2.01,value,0
+GCC,glibc,nelibc,/boot,fpathconf,PRIO_IO,-1,100000,2.26,value,0
+GCC,glibc,nelibc,/boot,pathconf,SOCK_MAXBUF,-1,100000,2.01,value,0
+GCC,glibc,nelibc,/boot,fpathconf,SOCK_MAXBUF,-1,100000,2.26,value,0
+GCC,glibc,nelibc,/boot,pathconf,FILESIZEBITS,32,100000,747.60,value,0
+GCC,glibc,nelibc,/boot,fpathconf,FILESIZEBITS,32,100000,406.46,value,0
+GCC,glibc,nelibc,/boot,pathconf,REC_INCR_XFER_SIZE,-1,100000,1.96,value,0
+GCC,glibc,nelibc,/boot,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.20,value,0
+GCC,glibc,nelibc,/boot,pathconf,REC_MAX_XFER_SIZE,-1,100000,1.96,value,0
+GCC,glibc,nelibc,/boot,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.20,value,0
+GCC,glibc,nelibc,/boot,pathconf,REC_MIN_XFER_SIZE,131072,100000,741.67,value,0
+GCC,glibc,nelibc,/boot,fpathconf,REC_MIN_XFER_SIZE,131072,100000,403.44,value,0
+GCC,glibc,nelibc,/boot,pathconf,REC_XFER_ALIGN,131072,100000,743.81,value,0
+GCC,glibc,nelibc,/boot,fpathconf,REC_XFER_ALIGN,131072,100000,416.41,value,0
+GCC,glibc,nelibc,/boot,pathconf,ALLOC_SIZE_MIN,131072,100000,775.09,value,0
+GCC,glibc,nelibc,/boot,fpathconf,ALLOC_SIZE_MIN,131072,100000,426.59,value,0
+GCC,glibc,nelibc,/boot,pathconf,SYMLINK_MAX,-1,100000,1.96,value,0
+GCC,glibc,nelibc,/boot,fpathconf,SYMLINK_MAX,-1,100000,2.20,value,0
+GCC,glibc,nelibc,/boot,pathconf,2_SYMLINKS,1,100000,1.84,value,0
+GCC,glibc,nelibc,/boot,fpathconf,2_SYMLINKS,1,100000,1.96,value,0
+GCC,glibc,nelibc,/boot,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+GCC,glibc,nelibc,/boot,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+GCC,glibc,nelibc,/boot,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,musl,host-libc,.,pathconf,LINK_MAX,8,100000,2.26,value,0
+Zig cc,musl,host-libc,.,fpathconf,LINK_MAX,8,100000,1.50,value,0
+Zig cc,musl,host-libc,.,pathconf,MAX_CANON,255,100000,2.26,value,0
+Zig cc,musl,host-libc,.,fpathconf,MAX_CANON,255,100000,1.50,value,0
+Zig cc,musl,host-libc,.,pathconf,MAX_INPUT,255,100000,2.26,value,0
+Zig cc,musl,host-libc,.,fpathconf,MAX_INPUT,255,100000,1.50,value,0
+Zig cc,musl,host-libc,.,pathconf,NAME_MAX,255,100000,2.28,value,0
+Zig cc,musl,host-libc,.,fpathconf,NAME_MAX,255,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,PATH_MAX,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,PATH_MAX,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,PIPE_BUF,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,PIPE_BUF,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,CHOWN_RESTRICTED,1,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,CHOWN_RESTRICTED,1,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,NO_TRUNC,1,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,NO_TRUNC,1,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,VDISABLE,0,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,VDISABLE,0,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,SYNC_IO,1,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,SYNC_IO,1,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,ASYNC_IO,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,ASYNC_IO,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,PRIO_IO,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,PRIO_IO,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,SOCK_MAXBUF,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,SOCK_MAXBUF,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,FILESIZEBITS,64,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,FILESIZEBITS,64,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,REC_INCR_XFER_SIZE,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,REC_INCR_XFER_SIZE,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,REC_MAX_XFER_SIZE,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,REC_MAX_XFER_SIZE,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,REC_MIN_XFER_SIZE,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,REC_MIN_XFER_SIZE,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,REC_XFER_ALIGN,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,REC_XFER_ALIGN,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,ALLOC_SIZE_MIN,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,ALLOC_SIZE_MIN,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,SYMLINK_MAX,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,SYMLINK_MAX,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,.,pathconf,2_SYMLINKS,1,100000,2.20,value,0
+Zig cc,musl,host-libc,.,fpathconf,2_SYMLINKS,1,100000,1.47,value,0
+Zig cc,musl,host-libc,.,fpathconf,INVALID_FD,255,0,0.00,invalid_fd,0
+Zig cc,musl,host-libc,.,pathconf,ASYNC_IO_REGULAR,-1,0,0.00,regular_file,0
+Zig cc,musl,host-libc,.,fpathconf,ASYNC_IO_REGULAR,-1,0,0.00,regular_file,0
+Zig cc,musl,host-libc,/proc,pathconf,LINK_MAX,8,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,LINK_MAX,8,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,MAX_CANON,255,100000,2.23,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,MAX_CANON,255,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,MAX_INPUT,255,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,MAX_INPUT,255,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,NAME_MAX,255,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,NAME_MAX,255,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,PATH_MAX,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,PATH_MAX,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,PIPE_BUF,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,PIPE_BUF,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,CHOWN_RESTRICTED,1,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,CHOWN_RESTRICTED,1,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,NO_TRUNC,1,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,NO_TRUNC,1,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,VDISABLE,0,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,VDISABLE,0,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,SYNC_IO,1,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,SYNC_IO,1,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,ASYNC_IO,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,ASYNC_IO,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,PRIO_IO,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,PRIO_IO,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,SOCK_MAXBUF,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,SOCK_MAXBUF,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,FILESIZEBITS,64,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,FILESIZEBITS,64,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,REC_INCR_XFER_SIZE,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,REC_INCR_XFER_SIZE,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,REC_MAX_XFER_SIZE,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,REC_MAX_XFER_SIZE,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,REC_MIN_XFER_SIZE,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,REC_MIN_XFER_SIZE,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,REC_XFER_ALIGN,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,REC_XFER_ALIGN,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,ALLOC_SIZE_MIN,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,ALLOC_SIZE_MIN,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,SYMLINK_MAX,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,SYMLINK_MAX,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,pathconf,2_SYMLINKS,1,100000,2.20,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,2_SYMLINKS,1,100000,1.47,value,0
+Zig cc,musl,host-libc,/proc,fpathconf,INVALID_FD,255,0,0.00,invalid_fd,0
+Zig cc,musl,host-libc,/proc,pathconf,ASYNC_IO_REGULAR,-1,0,0.00,regular_file,0
+Zig cc,musl,host-libc,/proc,fpathconf,ASYNC_IO_REGULAR,-1,0,0.00,regular_file,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,LINK_MAX,8,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,LINK_MAX,8,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,MAX_CANON,255,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,MAX_CANON,255,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,MAX_INPUT,255,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,MAX_INPUT,255,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,NAME_MAX,255,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,NAME_MAX,255,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,PATH_MAX,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,PATH_MAX,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,PIPE_BUF,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,PIPE_BUF,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,CHOWN_RESTRICTED,1,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,CHOWN_RESTRICTED,1,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,NO_TRUNC,1,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,NO_TRUNC,1,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,VDISABLE,0,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,VDISABLE,0,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,SYNC_IO,1,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,SYNC_IO,1,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,ASYNC_IO,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,ASYNC_IO,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,PRIO_IO,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,PRIO_IO,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,SOCK_MAXBUF,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,SOCK_MAXBUF,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,FILESIZEBITS,64,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,FILESIZEBITS,64,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,REC_INCR_XFER_SIZE,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,REC_INCR_XFER_SIZE,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,REC_MAX_XFER_SIZE,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,REC_MAX_XFER_SIZE,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,REC_MIN_XFER_SIZE,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,REC_MIN_XFER_SIZE,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,REC_XFER_ALIGN,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,REC_XFER_ALIGN,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,ALLOC_SIZE_MIN,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,ALLOC_SIZE_MIN,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,SYMLINK_MAX,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,SYMLINK_MAX,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,2_SYMLINKS,1,100000,2.20,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,2_SYMLINKS,1,100000,1.47,value,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,INVALID_FD,255,0,0.00,invalid_fd,0
+Zig cc,musl,host-libc,/dev/shm,pathconf,ASYNC_IO_REGULAR,-1,0,0.00,regular_file,0
+Zig cc,musl,host-libc,/dev/shm,fpathconf,ASYNC_IO_REGULAR,-1,0,0.00,regular_file,0
+Zig cc,musl,host-libc,/boot,pathconf,LINK_MAX,8,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,LINK_MAX,8,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,MAX_CANON,255,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,MAX_CANON,255,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,MAX_INPUT,255,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,MAX_INPUT,255,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,NAME_MAX,255,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,NAME_MAX,255,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,PATH_MAX,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,PATH_MAX,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,PIPE_BUF,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,PIPE_BUF,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,CHOWN_RESTRICTED,1,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,CHOWN_RESTRICTED,1,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,NO_TRUNC,1,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,NO_TRUNC,1,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,VDISABLE,0,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,VDISABLE,0,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,SYNC_IO,1,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,SYNC_IO,1,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,ASYNC_IO,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,ASYNC_IO,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,PRIO_IO,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,PRIO_IO,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,SOCK_MAXBUF,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,SOCK_MAXBUF,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,FILESIZEBITS,64,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,FILESIZEBITS,64,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,REC_INCR_XFER_SIZE,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,REC_INCR_XFER_SIZE,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,REC_MAX_XFER_SIZE,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,REC_MAX_XFER_SIZE,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,REC_MIN_XFER_SIZE,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,REC_MIN_XFER_SIZE,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,REC_XFER_ALIGN,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,REC_XFER_ALIGN,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,ALLOC_SIZE_MIN,4096,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,ALLOC_SIZE_MIN,4096,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,SYMLINK_MAX,-1,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,SYMLINK_MAX,-1,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,pathconf,2_SYMLINKS,1,100000,2.20,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,2_SYMLINKS,1,100000,1.47,value,0
+Zig cc,musl,host-libc,/boot,fpathconf,INVALID_FD,255,0,0.00,invalid_fd,0
+Zig cc,musl,host-libc,/boot,pathconf,ASYNC_IO_REGULAR,-1,0,0.00,regular_file,0
+Zig cc,musl,host-libc,/boot,fpathconf,ASYNC_IO_REGULAR,-1,0,0.00,regular_file,0
+Zig cc,musl,nelibc,.,pathconf,LINK_MAX,127,100000,714.87,value,0
+Zig cc,musl,nelibc,.,fpathconf,LINK_MAX,127,100000,398.36,value,0
+Zig cc,musl,nelibc,.,pathconf,MAX_CANON,255,100000,1.71,value,0
+Zig cc,musl,nelibc,.,fpathconf,MAX_CANON,255,100000,1.71,value,0
+Zig cc,musl,nelibc,.,pathconf,MAX_INPUT,255,100000,1.71,value,0
+Zig cc,musl,nelibc,.,fpathconf,MAX_INPUT,255,100000,1.71,value,0
+Zig cc,musl,nelibc,.,pathconf,NAME_MAX,255,100000,711.37,value,0
+Zig cc,musl,nelibc,.,fpathconf,NAME_MAX,255,100000,396.19,value,0
+Zig cc,musl,nelibc,.,pathconf,PATH_MAX,4096,100000,1.71,value,0
+Zig cc,musl,nelibc,.,fpathconf,PATH_MAX,4096,100000,1.96,value,0
+Zig cc,musl,nelibc,.,pathconf,PIPE_BUF,4096,100000,1.71,value,0
+Zig cc,musl,nelibc,.,fpathconf,PIPE_BUF,4096,100000,1.96,value,0
+Zig cc,musl,nelibc,.,pathconf,CHOWN_RESTRICTED,1,100000,709.61,value,0
+Zig cc,musl,nelibc,.,fpathconf,CHOWN_RESTRICTED,1,100000,394.67,value,0
+Zig cc,musl,nelibc,.,pathconf,NO_TRUNC,1,100000,1.84,value,0
+Zig cc,musl,nelibc,.,fpathconf,NO_TRUNC,1,100000,1.96,value,0
+Zig cc,musl,nelibc,.,pathconf,VDISABLE,0,100000,1.96,value,0
+Zig cc,musl,nelibc,.,fpathconf,VDISABLE,0,100000,1.96,value,0
+Zig cc,musl,nelibc,.,pathconf,SYNC_IO,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,.,fpathconf,SYNC_IO,-1,100000,2.57,value,0
+Zig cc,musl,nelibc,.,pathconf,ASYNC_IO,-1,100000,621.30,value,0
+Zig cc,musl,nelibc,.,fpathconf,ASYNC_IO,-1,100000,303.91,value,0
+Zig cc,musl,nelibc,.,pathconf,PRIO_IO,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,.,fpathconf,PRIO_IO,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,.,pathconf,SOCK_MAXBUF,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,.,fpathconf,SOCK_MAXBUF,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,.,pathconf,FILESIZEBITS,32,100000,710.99,value,0
+Zig cc,musl,nelibc,.,fpathconf,FILESIZEBITS,32,100000,394.76,value,0
+Zig cc,musl,nelibc,.,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,.,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.35,value,0
+Zig cc,musl,nelibc,.,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,.,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,.,pathconf,REC_MIN_XFER_SIZE,131072,100000,717.89,value,0
+Zig cc,musl,nelibc,.,fpathconf,REC_MIN_XFER_SIZE,131072,100000,403.50,value,0
+Zig cc,musl,nelibc,.,pathconf,REC_XFER_ALIGN,131072,100000,724.63,value,0
+Zig cc,musl,nelibc,.,fpathconf,REC_XFER_ALIGN,131072,100000,396.80,value,0
+Zig cc,musl,nelibc,.,pathconf,ALLOC_SIZE_MIN,131072,100000,712.81,value,0
+Zig cc,musl,nelibc,.,fpathconf,ALLOC_SIZE_MIN,131072,100000,401.50,value,0
+Zig cc,musl,nelibc,.,pathconf,SYMLINK_MAX,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,.,fpathconf,SYMLINK_MAX,-1,100000,2.36,value,0
+Zig cc,musl,nelibc,.,pathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,musl,nelibc,.,fpathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,musl,nelibc,.,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+Zig cc,musl,nelibc,.,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,musl,nelibc,.,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,musl,nelibc,/proc,pathconf,LINK_MAX,127,100000,491.24,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,LINK_MAX,127,100000,170.32,value,0
+Zig cc,musl,nelibc,/proc,pathconf,MAX_CANON,255,100000,1.71,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,MAX_CANON,255,100000,1.71,value,0
+Zig cc,musl,nelibc,/proc,pathconf,MAX_INPUT,255,100000,1.71,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,MAX_INPUT,255,100000,1.71,value,0
+Zig cc,musl,nelibc,/proc,pathconf,NAME_MAX,255,100000,508.53,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,NAME_MAX,255,100000,169.72,value,0
+Zig cc,musl,nelibc,/proc,pathconf,PATH_MAX,4096,100000,1.71,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,PATH_MAX,4096,100000,1.96,value,0
+Zig cc,musl,nelibc,/proc,pathconf,PIPE_BUF,4096,100000,1.71,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,PIPE_BUF,4096,100000,1.96,value,0
+Zig cc,musl,nelibc,/proc,pathconf,CHOWN_RESTRICTED,1,100000,495.07,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,CHOWN_RESTRICTED,1,100000,176.42,value,0
+Zig cc,musl,nelibc,/proc,pathconf,NO_TRUNC,1,100000,1.84,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,NO_TRUNC,1,100000,1.96,value,0
+Zig cc,musl,nelibc,/proc,pathconf,VDISABLE,0,100000,1.96,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,VDISABLE,0,100000,1.96,value,0
+Zig cc,musl,nelibc,/proc,pathconf,SYNC_IO,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,SYNC_IO,-1,100000,2.57,value,0
+Zig cc,musl,nelibc,/proc,pathconf,ASYNC_IO,-1,100000,585.05,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,ASYNC_IO,-1,100000,254.87,value,0
+Zig cc,musl,nelibc,/proc,pathconf,PRIO_IO,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,PRIO_IO,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/proc,pathconf,SOCK_MAXBUF,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,SOCK_MAXBUF,-1,100000,2.51,value,0
+Zig cc,musl,nelibc,/proc,pathconf,FILESIZEBITS,32,100000,506.71,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,FILESIZEBITS,32,100000,207.00,value,0
+Zig cc,musl,nelibc,/proc,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.38,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.38,value,0
+Zig cc,musl,nelibc,/proc,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.38,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.38,value,0
+Zig cc,musl,nelibc,/proc,pathconf,REC_MIN_XFER_SIZE,4096,100000,510.26,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,REC_MIN_XFER_SIZE,4096,100000,178.63,value,0
+Zig cc,musl,nelibc,/proc,pathconf,REC_XFER_ALIGN,4096,100000,494.83,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,REC_XFER_ALIGN,4096,100000,170.85,value,0
+Zig cc,musl,nelibc,/proc,pathconf,ALLOC_SIZE_MIN,4096,100000,492.73,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,ALLOC_SIZE_MIN,4096,100000,169.87,value,0
+Zig cc,musl,nelibc,/proc,pathconf,SYMLINK_MAX,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,SYMLINK_MAX,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/proc,pathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,musl,nelibc,/proc,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+Zig cc,musl,nelibc,/proc,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,musl,nelibc,/proc,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,LINK_MAX,127,100000,598.61,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,LINK_MAX,127,100000,240.03,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,MAX_CANON,255,100000,1.67,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,MAX_CANON,255,100000,1.83,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,MAX_INPUT,255,100000,1.67,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,MAX_INPUT,255,100000,1.67,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,NAME_MAX,255,100000,600.67,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,NAME_MAX,255,100000,240.75,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,PATH_MAX,4096,100000,1.71,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,PATH_MAX,4096,100000,1.96,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,PIPE_BUF,4096,100000,1.71,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,PIPE_BUF,4096,100000,1.96,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,CHOWN_RESTRICTED,1,100000,595.65,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,CHOWN_RESTRICTED,1,100000,240.89,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,NO_TRUNC,1,100000,1.84,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,NO_TRUNC,1,100000,1.99,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,VDISABLE,0,100000,1.96,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,VDISABLE,0,100000,1.96,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,SYNC_IO,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,SYNC_IO,-1,100000,2.36,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,ASYNC_IO,-1,100000,569.53,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,ASYNC_IO,-1,100000,203.90,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,PRIO_IO,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,PRIO_IO,-1,100000,2.57,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,SOCK_MAXBUF,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,SOCK_MAXBUF,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,FILESIZEBITS,32,100000,601.55,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,FILESIZEBITS,32,100000,242.60,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.35,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,REC_MIN_XFER_SIZE,4096,100000,613.24,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,REC_MIN_XFER_SIZE,4096,100000,236.91,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,REC_XFER_ALIGN,4096,100000,600.40,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,REC_XFER_ALIGN,4096,100000,240.26,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,ALLOC_SIZE_MIN,4096,100000,598.69,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,ALLOC_SIZE_MIN,4096,100000,239.17,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,SYMLINK_MAX,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,SYMLINK_MAX,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/dev/shm,pathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,2_SYMLINKS,1,100000,2.58,value,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+Zig cc,musl,nelibc,/dev/shm,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,musl,nelibc,/dev/shm,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,musl,nelibc,/boot,pathconf,LINK_MAX,127,100000,733.90,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,LINK_MAX,127,100000,408.35,value,0
+Zig cc,musl,nelibc,/boot,pathconf,MAX_CANON,255,100000,1.71,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,MAX_CANON,255,100000,1.71,value,0
+Zig cc,musl,nelibc,/boot,pathconf,MAX_INPUT,255,100000,1.71,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,MAX_INPUT,255,100000,1.71,value,0
+Zig cc,musl,nelibc,/boot,pathconf,NAME_MAX,255,100000,735.93,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,NAME_MAX,255,100000,393.30,value,0
+Zig cc,musl,nelibc,/boot,pathconf,PATH_MAX,4096,100000,1.71,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,PATH_MAX,4096,100000,1.96,value,0
+Zig cc,musl,nelibc,/boot,pathconf,PIPE_BUF,4096,100000,1.71,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,PIPE_BUF,4096,100000,1.96,value,0
+Zig cc,musl,nelibc,/boot,pathconf,CHOWN_RESTRICTED,1,100000,727.53,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,CHOWN_RESTRICTED,1,100000,389.42,value,0
+Zig cc,musl,nelibc,/boot,pathconf,NO_TRUNC,1,100000,1.84,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,NO_TRUNC,1,100000,1.96,value,0
+Zig cc,musl,nelibc,/boot,pathconf,VDISABLE,0,100000,1.96,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,VDISABLE,0,100000,1.96,value,0
+Zig cc,musl,nelibc,/boot,pathconf,SYNC_IO,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,SYNC_IO,-1,100000,2.34,value,0
+Zig cc,musl,nelibc,/boot,pathconf,ASYNC_IO,-1,100000,644.70,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,ASYNC_IO,-1,100000,299.76,value,0
+Zig cc,musl,nelibc,/boot,pathconf,PRIO_IO,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,PRIO_IO,-1,100000,2.57,value,0
+Zig cc,musl,nelibc,/boot,pathconf,SOCK_MAXBUF,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,SOCK_MAXBUF,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/boot,pathconf,FILESIZEBITS,32,100000,733.46,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,FILESIZEBITS,32,100000,394.60,value,0
+Zig cc,musl,nelibc,/boot,pathconf,REC_INCR_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,REC_INCR_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/boot,pathconf,REC_MAX_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,REC_MAX_XFER_SIZE,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/boot,pathconf,REC_MIN_XFER_SIZE,131072,100000,730.60,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,REC_MIN_XFER_SIZE,131072,100000,395.71,value,0
+Zig cc,musl,nelibc,/boot,pathconf,REC_XFER_ALIGN,131072,100000,740.26,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,REC_XFER_ALIGN,131072,100000,397.16,value,0
+Zig cc,musl,nelibc,/boot,pathconf,ALLOC_SIZE_MIN,131072,100000,730.59,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,ALLOC_SIZE_MIN,131072,100000,401.23,value,0
+Zig cc,musl,nelibc,/boot,pathconf,SYMLINK_MAX,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,SYMLINK_MAX,-1,100000,2.32,value,0
+Zig cc,musl,nelibc,/boot,pathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,2_SYMLINKS,1,100000,2.45,value,0
+Zig cc,musl,nelibc,/boot,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+Zig cc,musl,nelibc,/boot,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+Zig cc,musl,nelibc,/boot,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,host-libc,.,pathconf,LINK_MAX,127,100000,697.47,value,0
+TinyCC,glibc,host-libc,.,fpathconf,LINK_MAX,127,100000,394.82,value,0
+TinyCC,glibc,host-libc,.,pathconf,MAX_CANON,255,100000,4.26,value,0
+TinyCC,glibc,host-libc,.,fpathconf,MAX_CANON,255,100000,4.01,value,0
+TinyCC,glibc,host-libc,.,pathconf,MAX_INPUT,255,100000,4.57,value,0
+TinyCC,glibc,host-libc,.,fpathconf,MAX_INPUT,255,100000,4.01,value,0
+TinyCC,glibc,host-libc,.,pathconf,NAME_MAX,255,100000,714.48,value,0
+TinyCC,glibc,host-libc,.,fpathconf,NAME_MAX,255,100000,393.73,value,0
+TinyCC,glibc,host-libc,.,pathconf,PATH_MAX,4096,100000,4.16,value,0
+TinyCC,glibc,host-libc,.,fpathconf,PATH_MAX,4096,100000,3.67,value,0
+TinyCC,glibc,host-libc,.,pathconf,PIPE_BUF,4096,100000,4.50,value,0
+TinyCC,glibc,host-libc,.,fpathconf,PIPE_BUF,4096,100000,3.67,value,0
+TinyCC,glibc,host-libc,.,pathconf,CHOWN_RESTRICTED,1,100000,692.22,value,0
+TinyCC,glibc,host-libc,.,fpathconf,CHOWN_RESTRICTED,1,100000,381.13,value,0
+TinyCC,glibc,host-libc,.,pathconf,NO_TRUNC,1,100000,4.20,value,0
+TinyCC,glibc,host-libc,.,fpathconf,NO_TRUNC,1,100000,3.68,value,0
+TinyCC,glibc,host-libc,.,pathconf,VDISABLE,0,100000,4.45,value,0
+TinyCC,glibc,host-libc,.,fpathconf,VDISABLE,0,100000,3.67,value,0
+TinyCC,glibc,host-libc,.,pathconf,SYNC_IO,-1,100000,4.16,value,0
+TinyCC,glibc,host-libc,.,fpathconf,SYNC_IO,-1,100000,3.67,value,0
+TinyCC,glibc,host-libc,.,pathconf,ASYNC_IO,-1,100000,622.00,value,0
+TinyCC,glibc,host-libc,.,fpathconf,ASYNC_IO,-1,100000,324.66,value,0
+TinyCC,glibc,host-libc,.,pathconf,PRIO_IO,-1,100000,4.26,value,0
+TinyCC,glibc,host-libc,.,fpathconf,PRIO_IO,-1,100000,3.76,value,0
+TinyCC,glibc,host-libc,.,pathconf,SOCK_MAXBUF,-1,100000,4.28,value,0
+TinyCC,glibc,host-libc,.,fpathconf,SOCK_MAXBUF,-1,100000,3.76,value,0
+TinyCC,glibc,host-libc,.,pathconf,FILESIZEBITS,32,100000,702.50,value,0
+TinyCC,glibc,host-libc,.,fpathconf,FILESIZEBITS,32,100000,379.93,value,0
+TinyCC,glibc,host-libc,.,pathconf,REC_INCR_XFER_SIZE,-1,100000,4.40,value,0
+TinyCC,glibc,host-libc,.,fpathconf,REC_INCR_XFER_SIZE,-1,100000,3.91,value,0
+TinyCC,glibc,host-libc,.,pathconf,REC_MAX_XFER_SIZE,-1,100000,4.41,value,0
+TinyCC,glibc,host-libc,.,fpathconf,REC_MAX_XFER_SIZE,-1,100000,3.91,value,0
+TinyCC,glibc,host-libc,.,pathconf,REC_MIN_XFER_SIZE,131072,100000,704.13,value,0
+TinyCC,glibc,host-libc,.,fpathconf,REC_MIN_XFER_SIZE,131072,100000,388.53,value,0
+TinyCC,glibc,host-libc,.,pathconf,REC_XFER_ALIGN,131072,100000,711.44,value,0
+TinyCC,glibc,host-libc,.,fpathconf,REC_XFER_ALIGN,131072,100000,390.39,value,0
+TinyCC,glibc,host-libc,.,pathconf,ALLOC_SIZE_MIN,131072,100000,707.39,value,0
+TinyCC,glibc,host-libc,.,fpathconf,ALLOC_SIZE_MIN,131072,100000,389.02,value,0
+TinyCC,glibc,host-libc,.,pathconf,SYMLINK_MAX,-1,100000,4.40,value,0
+TinyCC,glibc,host-libc,.,fpathconf,SYMLINK_MAX,-1,100000,4.01,value,0
+TinyCC,glibc,host-libc,.,pathconf,2_SYMLINKS,1,100000,701.57,value,0
+TinyCC,glibc,host-libc,.,fpathconf,2_SYMLINKS,1,100000,383.18,value,0
+TinyCC,glibc,host-libc,.,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+TinyCC,glibc,host-libc,.,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,host-libc,.,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,host-libc,/proc,pathconf,LINK_MAX,127,100000,489.78,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,LINK_MAX,127,100000,168.45,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,MAX_CANON,255,100000,4.16,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,MAX_CANON,255,100000,3.91,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,MAX_INPUT,255,100000,4.20,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,MAX_INPUT,255,100000,3.91,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,NAME_MAX,255,100000,492.84,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,NAME_MAX,255,100000,167.07,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,PATH_MAX,4096,100000,4.16,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,PATH_MAX,4096,100000,3.67,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,PIPE_BUF,4096,100000,4.64,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,PIPE_BUF,4096,100000,3.67,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,CHOWN_RESTRICTED,1,100000,482.93,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,CHOWN_RESTRICTED,1,100000,162.62,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,NO_TRUNC,1,100000,4.41,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,NO_TRUNC,1,100000,3.67,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,VDISABLE,0,100000,4.16,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,VDISABLE,0,100000,3.68,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,SYNC_IO,-1,100000,4.16,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,SYNC_IO,-1,100000,3.67,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,ASYNC_IO,-1,100000,573.70,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,ASYNC_IO,-1,100000,275.45,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,PRIO_IO,-1,100000,4.40,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,PRIO_IO,-1,100000,3.76,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,SOCK_MAXBUF,-1,100000,4.30,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,SOCK_MAXBUF,-1,100000,3.76,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,FILESIZEBITS,32,100000,498.71,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,FILESIZEBITS,32,100000,167.71,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,REC_INCR_XFER_SIZE,-1,100000,4.40,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,REC_INCR_XFER_SIZE,-1,100000,3.91,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,REC_MAX_XFER_SIZE,-1,100000,4.42,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,REC_MAX_XFER_SIZE,-1,100000,3.91,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,REC_MIN_XFER_SIZE,4096,100000,490.68,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,REC_MIN_XFER_SIZE,4096,100000,166.28,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,REC_XFER_ALIGN,4096,100000,488.65,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,REC_XFER_ALIGN,4096,100000,168.31,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,ALLOC_SIZE_MIN,4096,100000,489.64,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,ALLOC_SIZE_MIN,4096,100000,166.30,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,SYMLINK_MAX,-1,100000,4.40,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,SYMLINK_MAX,-1,100000,3.91,value,0
+TinyCC,glibc,host-libc,/proc,pathconf,2_SYMLINKS,1,100000,500.13,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,2_SYMLINKS,1,100000,166.87,value,0
+TinyCC,glibc,host-libc,/proc,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+TinyCC,glibc,host-libc,/proc,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,host-libc,/proc,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,LINK_MAX,127,100000,596.96,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,LINK_MAX,127,100000,234.46,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,MAX_CANON,255,100000,4.40,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,MAX_CANON,255,100000,3.91,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,MAX_INPUT,255,100000,4.16,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,MAX_INPUT,255,100000,3.91,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,NAME_MAX,255,100000,600.77,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,NAME_MAX,255,100000,236.27,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,PATH_MAX,4096,100000,4.65,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,PATH_MAX,4096,100000,3.67,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,PIPE_BUF,4096,100000,4.33,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,PIPE_BUF,4096,100000,3.68,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,CHOWN_RESTRICTED,1,100000,593.11,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,CHOWN_RESTRICTED,1,100000,243.01,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,NO_TRUNC,1,100000,4.52,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,NO_TRUNC,1,100000,3.81,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,VDISABLE,0,100000,4.30,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,VDISABLE,0,100000,3.77,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,SYNC_IO,-1,100000,4.26,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,SYNC_IO,-1,100000,3.77,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,ASYNC_IO,-1,100000,573.09,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,ASYNC_IO,-1,100000,214.16,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,PRIO_IO,-1,100000,4.16,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,PRIO_IO,-1,100000,3.67,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,SOCK_MAXBUF,-1,100000,4.16,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,SOCK_MAXBUF,-1,100000,3.68,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,FILESIZEBITS,32,100000,592.60,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,FILESIZEBITS,32,100000,233.75,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,REC_INCR_XFER_SIZE,-1,100000,4.40,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,REC_INCR_XFER_SIZE,-1,100000,3.91,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,REC_MAX_XFER_SIZE,-1,100000,4.41,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,REC_MAX_XFER_SIZE,-1,100000,3.91,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,REC_MIN_XFER_SIZE,4096,100000,598.06,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,REC_MIN_XFER_SIZE,4096,100000,236.76,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,REC_XFER_ALIGN,4096,100000,622.56,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,REC_XFER_ALIGN,4096,100000,241.08,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,ALLOC_SIZE_MIN,4096,100000,601.12,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,ALLOC_SIZE_MIN,4096,100000,237.54,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,SYMLINK_MAX,-1,100000,4.41,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,SYMLINK_MAX,-1,100000,3.91,value,0
+TinyCC,glibc,host-libc,/dev/shm,pathconf,2_SYMLINKS,1,100000,592.21,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,2_SYMLINKS,1,100000,234.18,value,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+TinyCC,glibc,host-libc,/dev/shm,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,host-libc,/dev/shm,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,host-libc,/boot,pathconf,LINK_MAX,127,100000,730.12,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,LINK_MAX,127,100000,380.89,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,MAX_CANON,255,100000,4.31,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,MAX_CANON,255,100000,3.91,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,MAX_INPUT,255,100000,4.16,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,MAX_INPUT,255,100000,3.91,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,NAME_MAX,255,100000,736.17,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,NAME_MAX,255,100000,394.72,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,PATH_MAX,4096,100000,4.17,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,PATH_MAX,4096,100000,3.67,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,PIPE_BUF,4096,100000,4.17,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,PIPE_BUF,4096,100000,3.68,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,CHOWN_RESTRICTED,1,100000,724.53,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,CHOWN_RESTRICTED,1,100000,377.08,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,NO_TRUNC,1,100000,4.16,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,NO_TRUNC,1,100000,3.68,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,VDISABLE,0,100000,4.18,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,VDISABLE,0,100000,3.67,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,SYNC_IO,-1,100000,4.43,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,SYNC_IO,-1,100000,3.68,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,ASYNC_IO,-1,100000,631.57,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,ASYNC_IO,-1,100000,317.37,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,PRIO_IO,-1,100000,4.11,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,PRIO_IO,-1,100000,3.68,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,SOCK_MAXBUF,-1,100000,4.16,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,SOCK_MAXBUF,-1,100000,3.68,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,FILESIZEBITS,32,100000,715.93,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,FILESIZEBITS,32,100000,380.56,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,REC_INCR_XFER_SIZE,-1,100000,4.40,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,REC_INCR_XFER_SIZE,-1,100000,3.91,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,REC_MAX_XFER_SIZE,-1,100000,4.40,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,REC_MAX_XFER_SIZE,-1,100000,3.91,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,REC_MIN_XFER_SIZE,131072,100000,753.38,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,REC_MIN_XFER_SIZE,131072,100000,398.06,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,REC_XFER_ALIGN,131072,100000,756.00,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,REC_XFER_ALIGN,131072,100000,392.85,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,ALLOC_SIZE_MIN,131072,100000,732.98,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,ALLOC_SIZE_MIN,131072,100000,394.78,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,SYMLINK_MAX,-1,100000,4.51,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,SYMLINK_MAX,-1,100000,4.01,value,0
+TinyCC,glibc,host-libc,/boot,pathconf,2_SYMLINKS,1,100000,720.00,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,2_SYMLINKS,1,100000,381.68,value,0
+TinyCC,glibc,host-libc,/boot,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+TinyCC,glibc,host-libc,/boot,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,host-libc,/boot,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,nelibc,.,pathconf,LINK_MAX,127,100000,806.49,value,0
+TinyCC,glibc,nelibc,.,fpathconf,LINK_MAX,127,100000,450.43,value,0
+TinyCC,glibc,nelibc,.,pathconf,MAX_CANON,255,100000,4.88,value,0
+TinyCC,glibc,nelibc,.,fpathconf,MAX_CANON,255,100000,4.99,value,0
+TinyCC,glibc,nelibc,.,pathconf,MAX_INPUT,255,100000,4.40,value,0
+TinyCC,glibc,nelibc,.,fpathconf,MAX_INPUT,255,100000,4.50,value,0
+TinyCC,glibc,nelibc,.,pathconf,NAME_MAX,255,100000,790.18,value,0
+TinyCC,glibc,nelibc,.,fpathconf,NAME_MAX,255,100000,447.63,value,0
+TinyCC,glibc,nelibc,.,pathconf,PATH_MAX,4096,100000,4.89,value,0
+TinyCC,glibc,nelibc,.,fpathconf,PATH_MAX,4096,100000,4.55,value,0
+TinyCC,glibc,nelibc,.,pathconf,PIPE_BUF,4096,100000,4.85,value,0
+TinyCC,glibc,nelibc,.,fpathconf,PIPE_BUF,4096,100000,4.85,value,0
+TinyCC,glibc,nelibc,.,pathconf,CHOWN_RESTRICTED,1,100000,767.78,value,0
+TinyCC,glibc,nelibc,.,fpathconf,CHOWN_RESTRICTED,1,100000,466.28,value,0
+TinyCC,glibc,nelibc,.,pathconf,NO_TRUNC,1,100000,5.07,value,0
+TinyCC,glibc,nelibc,.,fpathconf,NO_TRUNC,1,100000,4.78,value,0
+TinyCC,glibc,nelibc,.,pathconf,VDISABLE,0,100000,5.60,value,0
+TinyCC,glibc,nelibc,.,fpathconf,VDISABLE,0,100000,5.69,value,0
+TinyCC,glibc,nelibc,.,pathconf,SYNC_IO,-1,100000,6.71,value,0
+TinyCC,glibc,nelibc,.,fpathconf,SYNC_IO,-1,100000,6.14,value,0
+TinyCC,glibc,nelibc,.,pathconf,ASYNC_IO,-1,100000,647.27,value,0
+TinyCC,glibc,nelibc,.,fpathconf,ASYNC_IO,-1,100000,332.29,value,0
+TinyCC,glibc,nelibc,.,pathconf,PRIO_IO,-1,100000,6.54,value,0
+TinyCC,glibc,nelibc,.,fpathconf,PRIO_IO,-1,100000,5.97,value,0
+TinyCC,glibc,nelibc,.,pathconf,SOCK_MAXBUF,-1,100000,6.19,value,0
+TinyCC,glibc,nelibc,.,fpathconf,SOCK_MAXBUF,-1,100000,6.19,value,0
+TinyCC,glibc,nelibc,.,pathconf,FILESIZEBITS,32,100000,773.81,value,0
+TinyCC,glibc,nelibc,.,fpathconf,FILESIZEBITS,32,100000,454.26,value,0
+TinyCC,glibc,nelibc,.,pathconf,REC_INCR_XFER_SIZE,-1,100000,6.07,value,0
+TinyCC,glibc,nelibc,.,fpathconf,REC_INCR_XFER_SIZE,-1,100000,6.34,value,0
+TinyCC,glibc,nelibc,.,pathconf,REC_MAX_XFER_SIZE,-1,100000,5.96,value,0
+TinyCC,glibc,nelibc,.,fpathconf,REC_MAX_XFER_SIZE,-1,100000,6.22,value,0
+TinyCC,glibc,nelibc,.,pathconf,REC_MIN_XFER_SIZE,131072,100000,787.89,value,0
+TinyCC,glibc,nelibc,.,fpathconf,REC_MIN_XFER_SIZE,131072,100000,449.51,value,0
+TinyCC,glibc,nelibc,.,pathconf,REC_XFER_ALIGN,131072,100000,768.16,value,0
+TinyCC,glibc,nelibc,.,fpathconf,REC_XFER_ALIGN,131072,100000,449.68,value,0
+TinyCC,glibc,nelibc,.,pathconf,ALLOC_SIZE_MIN,131072,100000,772.94,value,0
+TinyCC,glibc,nelibc,.,fpathconf,ALLOC_SIZE_MIN,131072,100000,481.33,value,0
+TinyCC,glibc,nelibc,.,pathconf,SYMLINK_MAX,-1,100000,7.30,value,0
+TinyCC,glibc,nelibc,.,fpathconf,SYMLINK_MAX,-1,100000,7.28,value,0
+TinyCC,glibc,nelibc,.,pathconf,2_SYMLINKS,1,100000,6.61,value,0
+TinyCC,glibc,nelibc,.,fpathconf,2_SYMLINKS,1,100000,6.77,value,0
+TinyCC,glibc,nelibc,.,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+TinyCC,glibc,nelibc,.,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,nelibc,.,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,nelibc,/proc,pathconf,LINK_MAX,127,100000,547.81,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,LINK_MAX,127,100000,223.52,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,MAX_CANON,255,100000,4.66,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,MAX_CANON,255,100000,4.80,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,MAX_INPUT,255,100000,4.40,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,MAX_INPUT,255,100000,4.40,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,NAME_MAX,255,100000,546.25,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,NAME_MAX,255,100000,217.62,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,PATH_MAX,4096,100000,4.91,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,PATH_MAX,4096,100000,4.96,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,PIPE_BUF,4096,100000,4.95,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,PIPE_BUF,4096,100000,4.96,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,CHOWN_RESTRICTED,1,100000,545.66,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,CHOWN_RESTRICTED,1,100000,217.26,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,NO_TRUNC,1,100000,4.89,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,NO_TRUNC,1,100000,4.65,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,VDISABLE,0,100000,5.34,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,VDISABLE,0,100000,5.44,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,SYNC_IO,-1,100000,6.01,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,SYNC_IO,-1,100000,5.99,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,ASYNC_IO,-1,100000,615.67,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,ASYNC_IO,-1,100000,276.82,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,PRIO_IO,-1,100000,6.50,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,PRIO_IO,-1,100000,6.13,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,SOCK_MAXBUF,-1,100000,6.14,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,SOCK_MAXBUF,-1,100000,6.11,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,FILESIZEBITS,32,100000,547.31,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,FILESIZEBITS,32,100000,227.36,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,REC_INCR_XFER_SIZE,-1,100000,6.27,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,REC_INCR_XFER_SIZE,-1,100000,6.40,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,REC_MAX_XFER_SIZE,-1,100000,6.23,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,REC_MAX_XFER_SIZE,-1,100000,6.22,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,REC_MIN_XFER_SIZE,4096,100000,553.07,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,REC_MIN_XFER_SIZE,4096,100000,218.46,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,REC_XFER_ALIGN,4096,100000,546.93,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,REC_XFER_ALIGN,4096,100000,219.75,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,ALLOC_SIZE_MIN,4096,100000,569.19,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,ALLOC_SIZE_MIN,4096,100000,223.78,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,SYMLINK_MAX,-1,100000,7.11,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,SYMLINK_MAX,-1,100000,7.14,value,0
+TinyCC,glibc,nelibc,/proc,pathconf,2_SYMLINKS,1,100000,6.46,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,2_SYMLINKS,1,100000,6.66,value,0
+TinyCC,glibc,nelibc,/proc,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+TinyCC,glibc,nelibc,/proc,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,nelibc,/proc,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,LINK_MAX,127,100000,649.20,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,LINK_MAX,127,100000,291.62,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,MAX_CANON,255,100000,4.67,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,MAX_CANON,255,100000,4.66,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,MAX_INPUT,255,100000,4.70,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,MAX_INPUT,255,100000,4.74,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,NAME_MAX,255,100000,656.76,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,NAME_MAX,255,100000,288.44,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,PATH_MAX,4096,100000,4.89,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,PATH_MAX,4096,100000,4.66,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,PIPE_BUF,4096,100000,4.96,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,PIPE_BUF,4096,100000,4.97,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,CHOWN_RESTRICTED,1,100000,648.82,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,CHOWN_RESTRICTED,1,100000,288.43,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,NO_TRUNC,1,100000,4.89,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,NO_TRUNC,1,100000,4.66,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,VDISABLE,0,100000,5.34,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,VDISABLE,0,100000,5.43,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,SYNC_IO,-1,100000,6.07,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,SYNC_IO,-1,100000,5.95,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,ASYNC_IO,-1,100000,585.63,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,ASYNC_IO,-1,100000,228.12,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,PRIO_IO,-1,100000,6.13,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,PRIO_IO,-1,100000,6.13,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,SOCK_MAXBUF,-1,100000,6.29,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,SOCK_MAXBUF,-1,100000,6.13,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,FILESIZEBITS,32,100000,667.13,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,FILESIZEBITS,32,100000,293.69,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,REC_INCR_XFER_SIZE,-1,100000,5.90,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,REC_INCR_XFER_SIZE,-1,100000,6.22,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,REC_MAX_XFER_SIZE,-1,100000,5.99,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,REC_MAX_XFER_SIZE,-1,100000,6.40,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,REC_MIN_XFER_SIZE,4096,100000,657.84,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,REC_MIN_XFER_SIZE,4096,100000,288.59,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,REC_XFER_ALIGN,4096,100000,649.93,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,REC_XFER_ALIGN,4096,100000,290.45,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,ALLOC_SIZE_MIN,4096,100000,667.23,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,ALLOC_SIZE_MIN,4096,100000,295.52,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,SYMLINK_MAX,-1,100000,7.24,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,SYMLINK_MAX,-1,100000,7.10,value,0
+TinyCC,glibc,nelibc,/dev/shm,pathconf,2_SYMLINKS,1,100000,6.56,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,2_SYMLINKS,1,100000,6.71,value,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+TinyCC,glibc,nelibc,/dev/shm,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,nelibc,/dev/shm,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,nelibc,/boot,pathconf,LINK_MAX,127,100000,790.61,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,LINK_MAX,127,100000,453.79,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,MAX_CANON,255,100000,4.66,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,MAX_CANON,255,100000,4.66,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,MAX_INPUT,255,100000,4.40,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,MAX_INPUT,255,100000,4.40,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,NAME_MAX,255,100000,792.18,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,NAME_MAX,255,100000,459.83,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,PATH_MAX,4096,100000,4.91,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,PATH_MAX,4096,100000,4.65,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,PIPE_BUF,4096,100000,4.97,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,PIPE_BUF,4096,100000,4.98,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,CHOWN_RESTRICTED,1,100000,798.36,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,CHOWN_RESTRICTED,1,100000,462.78,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,NO_TRUNC,1,100000,4.91,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,NO_TRUNC,1,100000,4.66,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,VDISABLE,0,100000,5.69,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,VDISABLE,0,100000,5.75,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,SYNC_IO,-1,100000,6.24,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,SYNC_IO,-1,100000,6.07,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,ASYNC_IO,-1,100000,667.69,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,ASYNC_IO,-1,100000,330.11,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,PRIO_IO,-1,100000,6.42,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,PRIO_IO,-1,100000,6.29,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,SOCK_MAXBUF,-1,100000,6.52,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,SOCK_MAXBUF,-1,100000,6.31,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,FILESIZEBITS,32,100000,808.45,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,FILESIZEBITS,32,100000,461.07,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,REC_INCR_XFER_SIZE,-1,100000,6.19,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,REC_INCR_XFER_SIZE,-1,100000,6.38,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,REC_MAX_XFER_SIZE,-1,100000,6.04,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,REC_MAX_XFER_SIZE,-1,100000,6.36,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,REC_MIN_XFER_SIZE,131072,100000,793.02,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,REC_MIN_XFER_SIZE,131072,100000,453.48,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,REC_XFER_ALIGN,131072,100000,796.39,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,REC_XFER_ALIGN,131072,100000,456.03,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,ALLOC_SIZE_MIN,131072,100000,793.17,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,ALLOC_SIZE_MIN,131072,100000,508.69,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,SYMLINK_MAX,-1,100000,7.29,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,SYMLINK_MAX,-1,100000,7.32,value,0
+TinyCC,glibc,nelibc,/boot,pathconf,2_SYMLINKS,1,100000,6.63,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,2_SYMLINKS,1,100000,6.85,value,0
+TinyCC,glibc,nelibc,/boot,fpathconf,INVALID_FD,-1,0,0.00,invalid_fd,9
+TinyCC,glibc,nelibc,/boot,pathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0
+TinyCC,glibc,nelibc,/boot,fpathconf,ASYNC_IO_REGULAR,1,0,0.00,regular_file,0

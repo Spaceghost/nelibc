@@ -1,0 +1,33 @@
+compiler,libc,implementation,function,iterations,median_ns_per_call
+Zig cc,glibc,host-libc,strtol,1000000,24.64
+Zig cc,glibc,host-libc,strtoul,1000000,24.44
+Zig cc,glibc,host-libc,strtoll,1000000,24.83
+Zig cc,glibc,host-libc,strtoull,1000000,24.68
+Zig cc,glibc,nelibc,strtol,1000000,19.20
+Zig cc,glibc,nelibc,strtoul,1000000,18.08
+Zig cc,glibc,nelibc,strtoll,1000000,19.15
+Zig cc,glibc,nelibc,strtoull,1000000,17.17
+GCC,glibc,host-libc,strtol,1000000,24.98
+GCC,glibc,host-libc,strtoul,1000000,24.86
+GCC,glibc,host-libc,strtoll,1000000,24.80
+GCC,glibc,host-libc,strtoull,1000000,24.81
+GCC,glibc,nelibc,strtol,1000000,17.67
+GCC,glibc,nelibc,strtoul,1000000,16.12
+GCC,glibc,nelibc,strtoll,1000000,17.53
+GCC,glibc,nelibc,strtoull,1000000,16.12
+Zig cc,musl,host-libc,strtol,1000000,18.40
+Zig cc,musl,host-libc,strtoul,1000000,17.93
+Zig cc,musl,host-libc,strtoll,1000000,17.94
+Zig cc,musl,host-libc,strtoull,1000000,17.86
+Zig cc,musl,nelibc,strtol,1000000,18.79
+Zig cc,musl,nelibc,strtoul,1000000,17.80
+Zig cc,musl,nelibc,strtoll,1000000,18.65
+Zig cc,musl,nelibc,strtoull,1000000,17.68
+TinyCC,glibc,host-libc,strtol,1000000,35.67
+TinyCC,glibc,host-libc,strtoul,1000000,34.34
+TinyCC,glibc,host-libc,strtoll,1000000,35.56
+TinyCC,glibc,host-libc,strtoull,1000000,35.94
+TinyCC,glibc,nelibc,strtol,1000000,71.61
+TinyCC,glibc,nelibc,strtoul,1000000,71.54
+TinyCC,glibc,nelibc,strtoll,1000000,70.99
+TinyCC,glibc,nelibc,strtoull,1000000,70.84

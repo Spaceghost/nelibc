@@ -1,14 +1,17 @@
 # Nelibc quickstart
 
 Nelibc replaces selected C library functions with implementations compiled
-from Nelua. Hybrid archives link against the selected host libc, so uncovered
-functions continue to come from glibc or musl. This is an experimental Linux
-x86-64 project; the standalone runtime is a separate, incomplete profile.
+from Nelua. The default x86-64 build links the rest from
+[Cosmopolitan](cosmopolitan.md). The other hybrid builds use glibc or musl.
+Standalone Linux uses Nelibc's own headers and startup code. It covers
+x86-64 and parts of AArch64, with a [smaller ARMv7 subset](linux-armv7.md).
 
 ## Requirements
 
-- Nelua compiler (`nelua`)
-- Zig (`zig cc`) for the default build and final linking
+- Nelua. The [December gate](integration-gate-20261227.md) uses
+  [Spaceghost's fork](https://github.com/Spaceghost/nelua).
+- Cosmopolitan's `x86_64-unknown-cosmo-cc` wrapper for the default build
+- Zig for the Zig profiles and final linking of TinyCC objects
 - GCC for the GCC comparison profile
 - TinyCC and its `libtcc1.a` for the TinyCC profile; the profile needs the
   current mob branch (0.9.28 development). The 0.9.27 release packaged by
@@ -192,6 +195,33 @@ thread identity, detachment and destructor iteration. `make threads-shootout`
 measures uncontended lock pairs, completed once flags, key reads and
 create/join cycles on x86-64.
 
+### Convert UTF-8 in standalone programs
+
+With `setlocale(LC_CTYPE, "C.UTF-8")` and a zeroed `mbstate_t`, use
+`mbrtoc32` and `c32rtomb` from `<uchar.h>` for Unicode scalar values.
+For UTF-16, `mbrtoc16` returns the high surrogate first. The next call
+writes the low surrogate and returns `(size_t)-3` without consuming input.
+`c16rtomb` returns zero after a high surrogate and writes the bytes when
+the matching low surrogate arrives. A null state selects a separate
+thread-local state for each function.
+
+`make smoke-uchar` checks split input, invalid sequences and all 1,048,576
+surrogate pairs on the three x86-64 standalone profiles. Use
+`make smoke-uchar-aarch64-gcc` on AArch64.
+
+### Flush output and finish a process
+
+For a temporary update stream, `tmpfile` first requests an unnamed Linux
+file in `/tmp`. The fallback creates a private file exclusively and removes
+its directory entry. Both paths set close-on-exec. `make smoke-tmpfile`
+also tests error handling on the standalone profiles.
+
+Standalone `exit` runs `atexit` callbacks, static destructors and the stdio
+flush. `quick_exit` runs only `at_quick_exit` callbacks. `_Exit` skips
+both lists. Each list holds 32 callbacks in reverse registration order.
+`make smoke-quick-exit` checks output, exit status and registration from
+multiple threads.
+
 ### Run a child on a pseudo-terminal
 
 Use `openpty` or `forkpty` from `<pty.h>` on Linux. In the parent, `forkpty`
@@ -260,13 +290,58 @@ files. They cover numeric and file-based results, DNS search and aliases,
 TCP fallback, malformed and mismatched replies, concurrent queries, service
 aliases and simulated IPv4-only, IPv6-only, dual-stack and loopback hosts.
 
-All Linux profiles support interface name and index lookup with
+The x86-64 glibc, musl and standalone builds support interface lookup with
 `if_nametoindex` and `if_indextoname`, enumerate interfaces with
 `if_nameindex` and `if_freenameindex`, and take interface address snapshots
 with `getifaddrs` and `freeifaddrs`. IPv6 literals can use an interface name
 as the scope, such as `fe80::1%eth0`. The same smoke checks loopback interface
 names, flags, addresses, and netmasks for standalone builds. Hybrid builds
 compare normalized snapshots with glibc and musl through `make ifaddrs-diff`.
+
+### Read an existing DNS reply
+
+Use `<arpa/nameser.h>` to inspect a DNS packet without sending a query.
+The handle and the record data point into the original packet. Keep those
+bytes alive and unchanged until the last use of `ns_rr_rdata`.
+
+```c
+#include <arpa/nameser.h>
+
+int first_address(const unsigned char *packet, int length, unsigned char out[4])
+{
+  ns_msg message;
+  ns_rr record;
+  if (ns_initparse(packet, length, &message) < 0) return -1;
+  for (int i = 0; i < ns_msg_count(message, ns_s_an); ++i) {
+    if (ns_parserr(&message, ns_s_an, -1, &record) < 0) return -1;
+    if (ns_rr_class(record) == ns_c_in && ns_rr_type(record) == ns_t_a &&
+        ns_rr_rdlen(record) == 4) {
+      for (int j = 0; j < 4; ++j) out[j] = ns_rr_rdata(record)[j];
+      return 1;
+    }
+  }
+  return 0;
+}
+```
+
+`ns_initparse` checks section sizes. `ns_parserr` follows compression
+pointers when reading a record. Use an explicit record index to seek
+within a section, or `-1` to read its next record. Use `ns_name_uncompress`
+for compressed names inside record data.
+
+`<resolv.h>` supplies `dn_comp`, `dn_expand` and `dn_skipname`. For
+[DNS compression](https://www.rfc-editor.org/rfc/rfc1035#section-4.1.4)
+initialize the pointer list with the message base followed by a null
+pointer. Pass its one-past-the-end address as the final argument to
+[`dn_comp`](https://man7.org/linux/man-pages/man3/resolver.3.html).
+Pass two null pointers for an uncompressed name. Glibc builds escape
+special bytes and match suffixes ignoring ASCII case. Static musl and
+standalone use literal bytes and preserve case when matching suffixes.
+
+`make smoke-dns-name smoke-dns-packet smoke-dns-reference` checks local
+fixtures with all seven x86-64 archives and three host builds.
+`make dns-packet-shootout` times the same reply. These functions also
+work with the ARMv7 and AArch64 standalone subsets.
 
 ### Compare batched UDP on loopback
 
@@ -484,7 +559,7 @@ make dogfood-tcc TCC=/path/to/tcc TCC_LIBTCC1=/path/to/libtcc1.a
 stdio and allocator linker-wrap flags. TinyCC compiles the consumer source;
 Zig cc performs the final link and adds TinyCC's runtime archive. Run all four
 profiles with `make dogfood-matrix` and the same `TCC` / `TCC_LIBTCC1` values.
-The default `make dogfood-zig` needs only Nelua and Zig; GCC and TinyCC are only
+`make dogfood-zig` needs only Nelua and Zig; GCC and TinyCC are only
 needed for their comparison profiles. `TCC` can be a wrapper command, which is
 useful when TinyCC runs in a container, but `TCC_LIBTCC1` must name an archive
 that the host Zig linker can read.
@@ -642,7 +717,8 @@ full standalone archive remain in progress.
   `build/nelua-cache`. Set `NELUA_PARALLEL_CACHE` to choose another root.
   Serial runs keep the caller's cache. The Cosmopolitan build has its own
   `COSMO_NELUA_CACHE` in both modes.
-- `make shootout-matrix` runs performance comparisons. Treat these as local
-  microbenchmarks and compare runs on the same machine.
+- `make shootout-matrix` runs performance comparisons. The [December
+  samples](../benchmarks/results/2026-12-27-bak/README.md) include
+  reference libc runs and steps for comparing two standalone builds.
 
 See [`core-roadmap.md`](core-roadmap.md) for known gaps and priorities.

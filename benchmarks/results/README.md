@@ -1,4 +1,12 @@
-# Memory shootout record — 2026-10-21
+# Nelibc shootout results
+
+## Standalone and hybrid comparisons on bak, 2026-12-27
+
+[The December report](2026-12-27-bak/README.md) compares two revisions
+of standalone GCC, Zig and TinyCC on an Intel Core i5-10400. It includes
+reference builds, raw samples and the Cosmopolitan integer comparison.
+See the [integration results](../../docs/integration-gate-20261227.md)
+for compiler versions and conformance checks.
 
 ## Standalone collation stress — 2026-10-25
 

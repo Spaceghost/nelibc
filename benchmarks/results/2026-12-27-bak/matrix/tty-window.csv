@@ -1,0 +1,25 @@
+compiler,libc,implementation,function,observed,iterations,median_ns_per_call
+GCC,glibc,host-libc,tcgetwinsize_pty,0,100000,152.54
+GCC,glibc,host-libc,tcsetwinsize_pty,0,100000,153.53
+GCC,glibc,host-libc,tcgetpgrp_invalid_fd,-1,100000,113.39
+GCC,glibc,host-libc,tcsetpgrp_invalid_fd,-1,100000,111.95
+GCC,glibc,nelibc,tcgetwinsize_pty,0,100000,154.17
+GCC,glibc,nelibc,tcsetwinsize_pty,0,100000,156.65
+GCC,glibc,nelibc,tcgetpgrp_invalid_fd,-1,100000,114.58
+GCC,glibc,nelibc,tcsetpgrp_invalid_fd,-1,100000,115.71
+Zig cc,musl,host-libc,tcgetwinsize_pty,0,100000,153.49
+Zig cc,musl,host-libc,tcsetwinsize_pty,0,100000,153.07
+Zig cc,musl,host-libc,tcgetpgrp_invalid_fd,-1,100000,113.23
+Zig cc,musl,host-libc,tcsetpgrp_invalid_fd,-1,100000,112.82
+Zig cc,musl,nelibc,tcgetwinsize_pty,0,100000,155.31
+Zig cc,musl,nelibc,tcsetwinsize_pty,0,100000,158.31
+Zig cc,musl,nelibc,tcgetpgrp_invalid_fd,-1,100000,118.47
+Zig cc,musl,nelibc,tcsetpgrp_invalid_fd,-1,100000,116.73
+GCC,standalone,nelibc,tcgetwinsize_pty,0,100000,159.15
+GCC,standalone,nelibc,tcsetwinsize_pty,0,100000,160.07
+GCC,standalone,nelibc,tcgetpgrp_invalid_fd,-1,100000,115.79
+GCC,standalone,nelibc,tcsetpgrp_invalid_fd,-1,100000,114.35
+Zig cc,standalone,nelibc,tcgetwinsize_pty,0,100000,158.00
+Zig cc,standalone,nelibc,tcsetwinsize_pty,0,100000,163.92
+Zig cc,standalone,nelibc,tcgetpgrp_invalid_fd,-1,100000,117.78
+Zig cc,standalone,nelibc,tcsetpgrp_invalid_fd,-1,100000,114.99

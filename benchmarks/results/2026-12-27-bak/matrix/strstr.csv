@@ -1,0 +1,545 @@
+compiler,libc,implementation,case,haystack_bytes,needle_bytes,iterations,median_ns_per_call
+Zig cc,glibc,libc,strlen-align0,0,0,4096,1.26
+Zig cc,glibc,libc,strlen-align1,0,0,4096,1.26
+Zig cc,glibc,libc,strlen-align7,0,0,4096,1.26
+Zig cc,glibc,libc,strlen-align15,0,0,4096,1.26
+Zig cc,glibc,libc,strlen-align0,1,0,4096,1.26
+Zig cc,glibc,libc,strlen-align1,1,0,4096,1.26
+Zig cc,glibc,libc,strlen-align7,1,0,4096,1.27
+Zig cc,glibc,libc,strlen-align15,1,0,4096,1.26
+Zig cc,glibc,libc,strlen-align0,4,0,4096,1.26
+Zig cc,glibc,libc,strlen-align1,4,0,4096,1.26
+Zig cc,glibc,libc,strlen-align7,4,0,4096,1.26
+Zig cc,glibc,libc,strlen-align15,4,0,4096,1.26
+Zig cc,glibc,libc,strlen-align0,8,0,4096,1.23
+Zig cc,glibc,libc,strlen-align1,8,0,4096,1.23
+Zig cc,glibc,libc,strlen-align7,8,0,4096,1.23
+Zig cc,glibc,libc,strlen-align15,8,0,4096,1.23
+Zig cc,glibc,libc,strlen-align0,15,0,4096,1.23
+Zig cc,glibc,libc,strlen-align1,15,0,4096,1.23
+Zig cc,glibc,libc,strlen-align7,15,0,4096,1.23
+Zig cc,glibc,libc,strlen-align15,15,0,4096,1.23
+Zig cc,glibc,libc,strlen-align0,16,0,4096,1.23
+Zig cc,glibc,libc,strlen-align1,16,0,4096,1.23
+Zig cc,glibc,libc,strlen-align7,16,0,4096,1.23
+Zig cc,glibc,libc,strlen-align15,16,0,4096,1.23
+Zig cc,glibc,libc,strlen-align0,31,0,4096,1.23
+Zig cc,glibc,libc,strlen-align1,31,0,4096,1.23
+Zig cc,glibc,libc,strlen-align7,31,0,4096,1.23
+Zig cc,glibc,libc,strlen-align15,31,0,4096,1.23
+Zig cc,glibc,libc,strlen-align0,64,0,4096,1.97
+Zig cc,glibc,libc,strlen-align1,64,0,4096,1.97
+Zig cc,glibc,libc,strlen-align7,64,0,4096,1.97
+Zig cc,glibc,libc,strlen-align15,64,0,4096,1.97
+Zig cc,glibc,libc,strlen-align0,4096,0,4096,31.31
+Zig cc,glibc,libc,strlen-align1,4096,0,4096,30.68
+Zig cc,glibc,libc,strlen-align7,4096,0,4096,31.29
+Zig cc,glibc,libc,strlen-align15,4096,0,4096,31.29
+Zig cc,glibc,libc,strlen-align0,65536,0,4096,544.13
+Zig cc,glibc,libc,strlen-align1,65536,0,4096,542.45
+Zig cc,glibc,libc,strlen-align7,65536,0,4096,539.61
+Zig cc,glibc,libc,strlen-align15,65536,0,4096,539.11
+Zig cc,glibc,libc,tail-match,64,4,256,5.36
+Zig cc,glibc,libc,periodic-absent,64,4,256,126.63
+Zig cc,glibc,libc,tail-match,64,8,256,6.68
+Zig cc,glibc,libc,periodic-absent,64,8,256,278.91
+Zig cc,glibc,libc,tail-match,64,16,256,9.31
+Zig cc,glibc,libc,periodic-absent,64,16,256,419.18
+Zig cc,glibc,libc,tail-match,64,64,256,23.75
+Zig cc,glibc,libc,periodic-absent,64,64,256,1192.34
+Zig cc,glibc,libc,tail-match,4096,4,256,132.72
+Zig cc,glibc,libc,periodic-absent,4096,4,256,6630.19
+Zig cc,glibc,libc,tail-match,4096,8,256,134.04
+Zig cc,glibc,libc,periodic-absent,4096,8,256,15693.30
+Zig cc,glibc,libc,tail-match,4096,16,256,137.57
+Zig cc,glibc,libc,periodic-absent,4096,16,256,15788.78
+Zig cc,glibc,libc,tail-match,4096,64,256,158.58
+Zig cc,glibc,libc,periodic-absent,4096,64,256,17740.89
+Zig cc,glibc,libc,tail-match,4096,256,256,257.94
+Zig cc,glibc,libc,periodic-absent,4096,256,256,22338.79
+Zig cc,glibc,libc,tail-match,65536,4,256,2644.04
+Zig cc,glibc,libc,periodic-absent,65536,4,256,110950.74
+Zig cc,glibc,libc,tail-match,65536,8,256,2464.70
+Zig cc,glibc,libc,periodic-absent,65536,8,256,246042.91
+Zig cc,glibc,libc,tail-match,65536,16,256,2385.19
+Zig cc,glibc,libc,periodic-absent,65536,16,256,247374.93
+Zig cc,glibc,libc,tail-match,65536,64,256,2406.23
+Zig cc,glibc,libc,periodic-absent,65536,64,256,246898.80
+Zig cc,glibc,libc,tail-match,65536,256,256,2592.63
+Zig cc,glibc,libc,periodic-absent,65536,256,256,252727.50
+Zig cc,glibc,nelibc,strlen-align0,0,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align1,0,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align7,0,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align15,0,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align0,1,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align1,1,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align7,1,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align15,1,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align0,4,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align1,4,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align7,4,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align15,4,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align0,8,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align1,8,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align7,8,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align15,8,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align0,15,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align1,15,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align7,15,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align15,15,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align0,16,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align1,16,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align7,16,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align15,16,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align0,31,0,4096,2.20
+Zig cc,glibc,nelibc,strlen-align1,31,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align7,31,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align15,31,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align0,64,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align1,64,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align7,64,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align15,64,0,4096,2.21
+Zig cc,glibc,nelibc,strlen-align0,4096,0,4096,20.41
+Zig cc,glibc,nelibc,strlen-align1,4096,0,4096,20.99
+Zig cc,glibc,nelibc,strlen-align7,4096,0,4096,20.97
+Zig cc,glibc,nelibc,strlen-align15,4096,0,4096,20.98
+Zig cc,glibc,nelibc,strlen-align0,65536,0,4096,592.76
+Zig cc,glibc,nelibc,strlen-align1,65536,0,4096,594.87
+Zig cc,glibc,nelibc,strlen-align7,65536,0,4096,586.73
+Zig cc,glibc,nelibc,strlen-align15,65536,0,4096,586.59
+Zig cc,glibc,nelibc,tail-match,64,4,256,30.88
+Zig cc,glibc,nelibc,periodic-absent,64,4,256,50.52
+Zig cc,glibc,nelibc,tail-match,64,8,256,28.36
+Zig cc,glibc,nelibc,periodic-absent,64,8,256,76.41
+Zig cc,glibc,nelibc,tail-match,64,16,256,25.88
+Zig cc,glibc,nelibc,periodic-absent,64,16,256,19.45
+Zig cc,glibc,nelibc,tail-match,64,64,256,23.12
+Zig cc,glibc,nelibc,periodic-absent,64,64,256,26.66
+Zig cc,glibc,nelibc,tail-match,4096,4,256,77.20
+Zig cc,glibc,nelibc,periodic-absent,4096,4,256,98.02
+Zig cc,glibc,nelibc,tail-match,4096,8,256,75.35
+Zig cc,glibc,nelibc,periodic-absent,4096,8,256,283.40
+Zig cc,glibc,nelibc,tail-match,4096,16,256,73.78
+Zig cc,glibc,nelibc,periodic-absent,4096,16,256,228.50
+Zig cc,glibc,nelibc,tail-match,4096,64,256,292.83
+Zig cc,glibc,nelibc,periodic-absent,4096,64,256,81.34
+Zig cc,glibc,nelibc,tail-match,4096,256,256,751.17
+Zig cc,glibc,nelibc,periodic-absent,4096,256,256,153.46
+Zig cc,glibc,nelibc,tail-match,65536,4,256,1246.90
+Zig cc,glibc,nelibc,periodic-absent,65536,4,256,1269.63
+Zig cc,glibc,nelibc,tail-match,65536,8,256,1250.71
+Zig cc,glibc,nelibc,periodic-absent,65536,8,256,2461.45
+Zig cc,glibc,nelibc,tail-match,65536,16,256,1254.56
+Zig cc,glibc,nelibc,periodic-absent,65536,16,256,2395.89
+Zig cc,glibc,nelibc,tail-match,65536,64,256,1374.24
+Zig cc,glibc,nelibc,periodic-absent,65536,64,256,1019.63
+Zig cc,glibc,nelibc,tail-match,65536,256,256,1492.78
+Zig cc,glibc,nelibc,periodic-absent,65536,256,256,1092.38
+GCC,glibc,libc,strlen-align0,0,0,4096,1.23
+GCC,glibc,libc,strlen-align1,0,0,4096,1.23
+GCC,glibc,libc,strlen-align7,0,0,4096,1.23
+GCC,glibc,libc,strlen-align15,0,0,4096,1.23
+GCC,glibc,libc,strlen-align0,1,0,4096,1.23
+GCC,glibc,libc,strlen-align1,1,0,4096,1.23
+GCC,glibc,libc,strlen-align7,1,0,4096,1.23
+GCC,glibc,libc,strlen-align15,1,0,4096,1.23
+GCC,glibc,libc,strlen-align0,4,0,4096,1.23
+GCC,glibc,libc,strlen-align1,4,0,4096,1.23
+GCC,glibc,libc,strlen-align7,4,0,4096,1.23
+GCC,glibc,libc,strlen-align15,4,0,4096,1.23
+GCC,glibc,libc,strlen-align0,8,0,4096,1.23
+GCC,glibc,libc,strlen-align1,8,0,4096,1.23
+GCC,glibc,libc,strlen-align7,8,0,4096,1.23
+GCC,glibc,libc,strlen-align15,8,0,4096,1.23
+GCC,glibc,libc,strlen-align0,15,0,4096,1.23
+GCC,glibc,libc,strlen-align1,15,0,4096,1.23
+GCC,glibc,libc,strlen-align7,15,0,4096,1.23
+GCC,glibc,libc,strlen-align15,15,0,4096,1.23
+GCC,glibc,libc,strlen-align0,16,0,4096,1.23
+GCC,glibc,libc,strlen-align1,16,0,4096,1.23
+GCC,glibc,libc,strlen-align7,16,0,4096,1.23
+GCC,glibc,libc,strlen-align15,16,0,4096,1.23
+GCC,glibc,libc,strlen-align0,31,0,4096,1.23
+GCC,glibc,libc,strlen-align1,31,0,4096,1.23
+GCC,glibc,libc,strlen-align7,31,0,4096,1.23
+GCC,glibc,libc,strlen-align15,31,0,4096,1.23
+GCC,glibc,libc,strlen-align0,64,0,4096,1.96
+GCC,glibc,libc,strlen-align1,64,0,4096,1.96
+GCC,glibc,libc,strlen-align7,64,0,4096,1.96
+GCC,glibc,libc,strlen-align15,64,0,4096,1.96
+GCC,glibc,libc,strlen-align0,4096,0,4096,21.12
+GCC,glibc,libc,strlen-align1,4096,0,4096,21.17
+GCC,glibc,libc,strlen-align7,4096,0,4096,21.16
+GCC,glibc,libc,strlen-align15,4096,0,4096,21.17
+GCC,glibc,libc,strlen-align0,65536,0,4096,535.19
+GCC,glibc,libc,strlen-align1,65536,0,4096,534.97
+GCC,glibc,libc,strlen-align7,65536,0,4096,537.65
+GCC,glibc,libc,strlen-align15,65536,0,4096,543.51
+GCC,glibc,libc,tail-match,64,4,256,5.22
+GCC,glibc,libc,periodic-absent,64,4,256,156.15
+GCC,glibc,libc,tail-match,64,8,256,6.56
+GCC,glibc,libc,periodic-absent,64,8,256,343.10
+GCC,glibc,libc,tail-match,64,16,256,9.45
+GCC,glibc,libc,periodic-absent,64,16,256,545.93
+GCC,glibc,libc,tail-match,64,64,256,23.78
+GCC,glibc,libc,periodic-absent,64,64,256,1420.84
+GCC,glibc,libc,tail-match,4096,4,256,132.63
+GCC,glibc,libc,periodic-absent,4096,4,256,6716.15
+GCC,glibc,libc,tail-match,4096,8,256,134.14
+GCC,glibc,libc,periodic-absent,4096,8,256,15622.98
+GCC,glibc,libc,tail-match,4096,16,256,147.46
+GCC,glibc,libc,periodic-absent,4096,16,256,15843.54
+GCC,glibc,libc,tail-match,4096,64,256,158.53
+GCC,glibc,libc,periodic-absent,4096,64,256,16644.65
+GCC,glibc,libc,tail-match,4096,256,256,251.95
+GCC,glibc,libc,periodic-absent,4096,256,256,21040.37
+GCC,glibc,libc,tail-match,65536,4,256,2371.05
+GCC,glibc,libc,periodic-absent,65536,4,256,111304.89
+GCC,glibc,libc,tail-match,65536,8,256,2491.17
+GCC,glibc,libc,periodic-absent,65536,8,256,246550.25
+GCC,glibc,libc,tail-match,65536,16,256,2423.90
+GCC,glibc,libc,periodic-absent,65536,16,256,247057.44
+GCC,glibc,libc,tail-match,65536,64,256,2444.49
+GCC,glibc,libc,periodic-absent,65536,64,256,248081.92
+GCC,glibc,libc,tail-match,65536,256,256,2541.24
+GCC,glibc,libc,periodic-absent,65536,256,256,251697.50
+GCC,glibc,nelibc,strlen-align0,0,0,4096,1.96
+GCC,glibc,nelibc,strlen-align1,0,0,4096,1.96
+GCC,glibc,nelibc,strlen-align7,0,0,4096,1.96
+GCC,glibc,nelibc,strlen-align15,0,0,4096,1.96
+GCC,glibc,nelibc,strlen-align0,1,0,4096,1.96
+GCC,glibc,nelibc,strlen-align1,1,0,4096,1.96
+GCC,glibc,nelibc,strlen-align7,1,0,4096,1.96
+GCC,glibc,nelibc,strlen-align15,1,0,4096,1.96
+GCC,glibc,nelibc,strlen-align0,4,0,4096,1.96
+GCC,glibc,nelibc,strlen-align1,4,0,4096,1.96
+GCC,glibc,nelibc,strlen-align7,4,0,4096,1.96
+GCC,glibc,nelibc,strlen-align15,4,0,4096,1.96
+GCC,glibc,nelibc,strlen-align0,8,0,4096,1.96
+GCC,glibc,nelibc,strlen-align1,8,0,4096,1.96
+GCC,glibc,nelibc,strlen-align7,8,0,4096,1.96
+GCC,glibc,nelibc,strlen-align15,8,0,4096,1.96
+GCC,glibc,nelibc,strlen-align0,15,0,4096,1.96
+GCC,glibc,nelibc,strlen-align1,15,0,4096,1.96
+GCC,glibc,nelibc,strlen-align7,15,0,4096,1.96
+GCC,glibc,nelibc,strlen-align15,15,0,4096,1.96
+GCC,glibc,nelibc,strlen-align0,16,0,4096,1.96
+GCC,glibc,nelibc,strlen-align1,16,0,4096,1.96
+GCC,glibc,nelibc,strlen-align7,16,0,4096,1.96
+GCC,glibc,nelibc,strlen-align15,16,0,4096,1.96
+GCC,glibc,nelibc,strlen-align0,31,0,4096,1.96
+GCC,glibc,nelibc,strlen-align1,31,0,4096,1.96
+GCC,glibc,nelibc,strlen-align7,31,0,4096,1.96
+GCC,glibc,nelibc,strlen-align15,31,0,4096,1.96
+GCC,glibc,nelibc,strlen-align0,64,0,4096,2.21
+GCC,glibc,nelibc,strlen-align1,64,0,4096,2.21
+GCC,glibc,nelibc,strlen-align7,64,0,4096,2.21
+GCC,glibc,nelibc,strlen-align15,64,0,4096,2.21
+GCC,glibc,nelibc,strlen-align0,4096,0,4096,20.56
+GCC,glibc,nelibc,strlen-align1,4096,0,4096,20.67
+GCC,glibc,nelibc,strlen-align7,4096,0,4096,20.67
+GCC,glibc,nelibc,strlen-align15,4096,0,4096,20.67
+GCC,glibc,nelibc,strlen-align0,65536,0,4096,600.93
+GCC,glibc,nelibc,strlen-align1,65536,0,4096,600.36
+GCC,glibc,nelibc,strlen-align7,65536,0,4096,586.46
+GCC,glibc,nelibc,strlen-align15,65536,0,4096,589.90
+GCC,glibc,nelibc,tail-match,64,4,256,30.17
+GCC,glibc,nelibc,periodic-absent,64,4,256,46.58
+GCC,glibc,nelibc,tail-match,64,8,256,26.78
+GCC,glibc,nelibc,periodic-absent,64,8,256,75.97
+GCC,glibc,nelibc,tail-match,64,16,256,24.83
+GCC,glibc,nelibc,periodic-absent,64,16,256,20.38
+GCC,glibc,nelibc,tail-match,64,64,256,22.95
+GCC,glibc,nelibc,periodic-absent,64,64,256,36.86
+GCC,glibc,nelibc,tail-match,4096,4,256,79.08
+GCC,glibc,nelibc,periodic-absent,4096,4,256,103.36
+GCC,glibc,nelibc,tail-match,4096,8,256,78.64
+GCC,glibc,nelibc,periodic-absent,4096,8,256,284.26
+GCC,glibc,nelibc,tail-match,4096,16,256,76.67
+GCC,glibc,nelibc,periodic-absent,4096,16,256,229.43
+GCC,glibc,nelibc,tail-match,4096,64,256,298.33
+GCC,glibc,nelibc,periodic-absent,4096,64,256,80.95
+GCC,glibc,nelibc,tail-match,4096,256,256,617.54
+GCC,glibc,nelibc,periodic-absent,4096,256,256,150.77
+GCC,glibc,nelibc,tail-match,65536,4,256,1258.96
+GCC,glibc,nelibc,periodic-absent,65536,4,256,1394.61
+GCC,glibc,nelibc,tail-match,65536,8,256,1262.14
+GCC,glibc,nelibc,periodic-absent,65536,8,256,2463.16
+GCC,glibc,nelibc,tail-match,65536,16,256,1260.59
+GCC,glibc,nelibc,periodic-absent,65536,16,256,2408.74
+GCC,glibc,nelibc,tail-match,65536,64,256,1583.74
+GCC,glibc,nelibc,periodic-absent,65536,64,256,1014.39
+GCC,glibc,nelibc,tail-match,65536,256,256,1385.13
+GCC,glibc,nelibc,periodic-absent,65536,256,256,1083.71
+Zig cc,musl,libc,strlen-align0,0,0,4096,1.51
+Zig cc,musl,libc,strlen-align1,0,0,4096,1.51
+Zig cc,musl,libc,strlen-align7,0,0,4096,1.51
+Zig cc,musl,libc,strlen-align15,0,0,4096,1.51
+Zig cc,musl,libc,strlen-align0,1,0,4096,1.76
+Zig cc,musl,libc,strlen-align1,1,0,4096,1.76
+Zig cc,musl,libc,strlen-align7,1,0,4096,1.76
+Zig cc,musl,libc,strlen-align15,1,0,4096,1.76
+Zig cc,musl,libc,strlen-align0,4,0,4096,3.52
+Zig cc,musl,libc,strlen-align1,4,0,4096,3.52
+Zig cc,musl,libc,strlen-align7,4,0,4096,3.52
+Zig cc,musl,libc,strlen-align15,4,0,4096,3.52
+Zig cc,musl,libc,strlen-align0,8,0,4096,3.77
+Zig cc,musl,libc,strlen-align1,8,0,4096,3.77
+Zig cc,musl,libc,strlen-align7,8,0,4096,3.77
+Zig cc,musl,libc,strlen-align15,8,0,4096,3.77
+Zig cc,musl,libc,strlen-align0,15,0,4096,5.53
+Zig cc,musl,libc,strlen-align1,15,0,4096,5.52
+Zig cc,musl,libc,strlen-align7,15,0,4096,5.52
+Zig cc,musl,libc,strlen-align15,15,0,4096,5.52
+Zig cc,musl,libc,strlen-align0,16,0,4096,5.77
+Zig cc,musl,libc,strlen-align1,16,0,4096,5.77
+Zig cc,musl,libc,strlen-align7,16,0,4096,5.77
+Zig cc,musl,libc,strlen-align15,16,0,4096,5.77
+Zig cc,musl,libc,strlen-align0,31,0,4096,9.57
+Zig cc,musl,libc,strlen-align1,31,0,4096,9.57
+Zig cc,musl,libc,strlen-align7,31,0,4096,9.57
+Zig cc,musl,libc,strlen-align15,31,0,4096,9.57
+Zig cc,musl,libc,strlen-align0,64,0,4096,18.90
+Zig cc,musl,libc,strlen-align1,64,0,4096,18.90
+Zig cc,musl,libc,strlen-align7,64,0,4096,18.90
+Zig cc,musl,libc,strlen-align15,64,0,4096,18.89
+Zig cc,musl,libc,strlen-align0,4096,0,4096,1247.70
+Zig cc,musl,libc,strlen-align1,4096,0,4096,1235.74
+Zig cc,musl,libc,strlen-align7,4096,0,4096,1215.33
+Zig cc,musl,libc,strlen-align15,4096,0,4096,1219.82
+Zig cc,musl,libc,strlen-align0,65536,0,4096,19536.22
+Zig cc,musl,libc,strlen-align1,65536,0,4096,19816.33
+Zig cc,musl,libc,strlen-align7,65536,0,4096,19594.51
+Zig cc,musl,libc,strlen-align15,65536,0,4096,19521.42
+Zig cc,musl,libc,tail-match,64,4,256,173.42
+Zig cc,musl,libc,periodic-absent,64,4,256,171.48
+Zig cc,musl,libc,tail-match,64,8,256,109.93
+Zig cc,musl,libc,periodic-absent,64,8,256,291.94
+Zig cc,musl,libc,tail-match,64,16,256,100.68
+Zig cc,musl,libc,periodic-absent,64,16,256,267.88
+Zig cc,musl,libc,tail-match,64,64,256,118.88
+Zig cc,musl,libc,periodic-absent,64,64,256,120.97
+Zig cc,musl,libc,tail-match,4096,4,256,11078.88
+Zig cc,musl,libc,periodic-absent,4096,4,256,10751.00
+Zig cc,musl,libc,tail-match,4096,8,256,3074.63
+Zig cc,musl,libc,periodic-absent,4096,8,256,15637.92
+Zig cc,musl,libc,tail-match,4096,16,256,2193.62
+Zig cc,musl,libc,periodic-absent,4096,16,256,16164.11
+Zig cc,musl,libc,tail-match,4096,64,256,1549.66
+Zig cc,musl,libc,periodic-absent,4096,64,256,17829.07
+Zig cc,musl,libc,tail-match,4096,256,256,1484.67
+Zig cc,musl,libc,periodic-absent,4096,256,256,37455.17
+Zig cc,musl,libc,tail-match,65536,4,256,172396.00
+Zig cc,musl,libc,periodic-absent,65536,4,256,175194.96
+Zig cc,musl,libc,tail-match,65536,8,256,49140.06
+Zig cc,musl,libc,periodic-absent,65536,8,256,252664.06
+Zig cc,musl,libc,tail-match,65536,16,256,33920.63
+Zig cc,musl,libc,periodic-absent,65536,16,256,253418.64
+Zig cc,musl,libc,tail-match,65536,64,256,23801.91
+Zig cc,musl,libc,periodic-absent,65536,64,256,302530.33
+Zig cc,musl,libc,tail-match,65536,256,256,31210.49
+Zig cc,musl,libc,periodic-absent,65536,256,256,676990.16
+Zig cc,musl,nelibc,strlen-align0,0,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align1,0,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align7,0,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align15,0,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align0,1,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align1,1,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align7,1,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align15,1,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align0,4,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align1,4,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align7,4,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align15,4,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align0,8,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align1,8,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align7,8,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align15,8,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align0,15,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align1,15,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align7,15,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align15,15,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align0,16,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align1,16,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align7,16,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align15,16,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align0,31,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align1,31,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align7,31,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align15,31,0,4096,2.01
+Zig cc,musl,nelibc,strlen-align0,64,0,4096,2.26
+Zig cc,musl,nelibc,strlen-align1,64,0,4096,2.26
+Zig cc,musl,nelibc,strlen-align7,64,0,4096,2.26
+Zig cc,musl,nelibc,strlen-align15,64,0,4096,2.26
+Zig cc,musl,nelibc,strlen-align0,4096,0,4096,21.38
+Zig cc,musl,nelibc,strlen-align1,4096,0,4096,21.35
+Zig cc,musl,nelibc,strlen-align7,4096,0,4096,21.33
+Zig cc,musl,nelibc,strlen-align15,4096,0,4096,21.34
+Zig cc,musl,nelibc,strlen-align0,65536,0,4096,617.06
+Zig cc,musl,nelibc,strlen-align1,65536,0,4096,629.56
+Zig cc,musl,nelibc,strlen-align7,65536,0,4096,621.77
+Zig cc,musl,nelibc,strlen-align15,65536,0,4096,607.62
+Zig cc,musl,nelibc,tail-match,64,4,256,28.72
+Zig cc,musl,nelibc,periodic-absent,64,4,256,50.04
+Zig cc,musl,nelibc,tail-match,64,8,256,28.51
+Zig cc,musl,nelibc,periodic-absent,64,8,256,80.33
+Zig cc,musl,nelibc,tail-match,64,16,256,26.16
+Zig cc,musl,nelibc,periodic-absent,64,16,256,20.95
+Zig cc,musl,nelibc,tail-match,64,64,256,23.68
+Zig cc,musl,nelibc,periodic-absent,64,64,256,27.36
+Zig cc,musl,nelibc,tail-match,4096,4,256,77.75
+Zig cc,musl,nelibc,periodic-absent,4096,4,256,100.84
+Zig cc,musl,nelibc,tail-match,4096,8,256,76.12
+Zig cc,musl,nelibc,periodic-absent,4096,8,256,292.75
+Zig cc,musl,nelibc,tail-match,4096,16,256,72.46
+Zig cc,musl,nelibc,periodic-absent,4096,16,256,234.15
+Zig cc,musl,nelibc,tail-match,4096,64,256,310.68
+Zig cc,musl,nelibc,periodic-absent,4096,64,256,86.16
+Zig cc,musl,nelibc,tail-match,4096,256,256,768.52
+Zig cc,musl,nelibc,periodic-absent,4096,256,256,158.10
+Zig cc,musl,nelibc,tail-match,65536,4,256,1248.12
+Zig cc,musl,nelibc,periodic-absent,65536,4,256,1298.06
+Zig cc,musl,nelibc,tail-match,65536,8,256,1267.29
+Zig cc,musl,nelibc,periodic-absent,65536,8,256,2592.65
+Zig cc,musl,nelibc,tail-match,65536,16,256,1277.65
+Zig cc,musl,nelibc,periodic-absent,65536,16,256,2318.91
+Zig cc,musl,nelibc,tail-match,65536,64,256,1624.08
+Zig cc,musl,nelibc,periodic-absent,65536,64,256,1109.29
+Zig cc,musl,nelibc,tail-match,65536,256,256,1570.80
+Zig cc,musl,nelibc,periodic-absent,65536,256,256,1171.70
+TinyCC,glibc,libc,strlen-align0,0,0,4096,2.26
+TinyCC,glibc,libc,strlen-align1,0,0,4096,2.26
+TinyCC,glibc,libc,strlen-align7,0,0,4096,2.26
+TinyCC,glibc,libc,strlen-align15,0,0,4096,2.26
+TinyCC,glibc,libc,strlen-align0,1,0,4096,2.26
+TinyCC,glibc,libc,strlen-align1,1,0,4096,2.26
+TinyCC,glibc,libc,strlen-align7,1,0,4096,2.26
+TinyCC,glibc,libc,strlen-align15,1,0,4096,2.26
+TinyCC,glibc,libc,strlen-align0,4,0,4096,2.26
+TinyCC,glibc,libc,strlen-align1,4,0,4096,2.26
+TinyCC,glibc,libc,strlen-align7,4,0,4096,2.26
+TinyCC,glibc,libc,strlen-align15,4,0,4096,2.26
+TinyCC,glibc,libc,strlen-align0,8,0,4096,2.26
+TinyCC,glibc,libc,strlen-align1,8,0,4096,2.26
+TinyCC,glibc,libc,strlen-align7,8,0,4096,2.26
+TinyCC,glibc,libc,strlen-align15,8,0,4096,2.26
+TinyCC,glibc,libc,strlen-align0,15,0,4096,2.35
+TinyCC,glibc,libc,strlen-align1,15,0,4096,2.26
+TinyCC,glibc,libc,strlen-align7,15,0,4096,2.26
+TinyCC,glibc,libc,strlen-align15,15,0,4096,2.77
+TinyCC,glibc,libc,strlen-align0,16,0,4096,2.76
+TinyCC,glibc,libc,strlen-align1,16,0,4096,2.26
+TinyCC,glibc,libc,strlen-align7,16,0,4096,2.26
+TinyCC,glibc,libc,strlen-align15,16,0,4096,2.26
+TinyCC,glibc,libc,strlen-align0,31,0,4096,2.26
+TinyCC,glibc,libc,strlen-align1,31,0,4096,2.26
+TinyCC,glibc,libc,strlen-align7,31,0,4096,2.26
+TinyCC,glibc,libc,strlen-align15,31,0,4096,2.26
+TinyCC,glibc,libc,strlen-align0,64,0,4096,3.51
+TinyCC,glibc,libc,strlen-align1,64,0,4096,3.51
+TinyCC,glibc,libc,strlen-align7,64,0,4096,3.51
+TinyCC,glibc,libc,strlen-align15,64,0,4096,3.45
+TinyCC,glibc,libc,strlen-align0,4096,0,4096,22.30
+TinyCC,glibc,libc,strlen-align1,4096,0,4096,22.31
+TinyCC,glibc,libc,strlen-align7,4096,0,4096,22.40
+TinyCC,glibc,libc,strlen-align15,4096,0,4096,22.39
+TinyCC,glibc,libc,strlen-align0,65536,0,4096,588.48
+TinyCC,glibc,libc,strlen-align1,65536,0,4096,595.84
+TinyCC,glibc,libc,strlen-align7,65536,0,4096,594.53
+TinyCC,glibc,libc,strlen-align15,65536,0,4096,553.91
+TinyCC,glibc,libc,tail-match,64,4,256,6.42
+TinyCC,glibc,libc,periodic-absent,64,4,256,174.42
+TinyCC,glibc,libc,tail-match,64,8,256,7.63
+TinyCC,glibc,libc,periodic-absent,64,8,256,381.82
+TinyCC,glibc,libc,tail-match,64,16,256,10.50
+TinyCC,glibc,libc,periodic-absent,64,16,256,618.74
+TinyCC,glibc,libc,tail-match,64,64,256,34.71
+TinyCC,glibc,libc,periodic-absent,64,64,256,1526.10
+TinyCC,glibc,libc,tail-match,4096,4,256,136.63
+TinyCC,glibc,libc,periodic-absent,4096,4,256,6810.31
+TinyCC,glibc,libc,tail-match,4096,8,256,138.20
+TinyCC,glibc,libc,periodic-absent,4096,8,256,16035.52
+TinyCC,glibc,libc,tail-match,4096,16,256,151.56
+TinyCC,glibc,libc,periodic-absent,4096,16,256,16280.62
+TinyCC,glibc,libc,tail-match,4096,64,256,163.28
+TinyCC,glibc,libc,periodic-absent,4096,64,256,17248.48
+TinyCC,glibc,libc,tail-match,4096,256,256,252.69
+TinyCC,glibc,libc,periodic-absent,4096,256,256,21951.84
+TinyCC,glibc,libc,tail-match,65536,4,256,2501.88
+TinyCC,glibc,libc,periodic-absent,65536,4,256,109419.37
+TinyCC,glibc,libc,tail-match,65536,8,256,2479.05
+TinyCC,glibc,libc,periodic-absent,65536,8,256,257705.05
+TinyCC,glibc,libc,tail-match,65536,16,256,2403.28
+TinyCC,glibc,libc,periodic-absent,65536,16,256,250358.08
+TinyCC,glibc,libc,tail-match,65536,64,256,2538.58
+TinyCC,glibc,libc,periodic-absent,65536,64,256,251444.75
+TinyCC,glibc,libc,tail-match,65536,256,256,2500.87
+TinyCC,glibc,libc,periodic-absent,65536,256,256,255357.79
+TinyCC,glibc,nelibc,strlen-align0,0,0,4096,4.05
+TinyCC,glibc,nelibc,strlen-align1,0,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align7,0,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align15,0,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align0,1,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align1,1,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align7,1,0,4096,4.51
+TinyCC,glibc,nelibc,strlen-align15,1,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align0,4,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align1,4,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align7,4,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align15,4,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align0,8,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align1,8,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align7,8,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align15,8,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align0,15,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align1,15,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align7,15,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align15,15,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align0,16,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align1,16,0,4096,4.51
+TinyCC,glibc,nelibc,strlen-align7,16,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align15,16,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align0,31,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align1,31,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align7,31,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align15,31,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align0,64,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align1,64,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align7,64,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align15,64,0,4096,4.52
+TinyCC,glibc,nelibc,strlen-align0,4096,0,4096,26.60
+TinyCC,glibc,nelibc,strlen-align1,4096,0,4096,25.95
+TinyCC,glibc,nelibc,strlen-align7,4096,0,4096,25.95
+TinyCC,glibc,nelibc,strlen-align15,4096,0,4096,25.95
+TinyCC,glibc,nelibc,strlen-align0,65536,0,4096,592.32
+TinyCC,glibc,nelibc,strlen-align1,65536,0,4096,592.84
+TinyCC,glibc,nelibc,strlen-align7,65536,0,4096,614.12
+TinyCC,glibc,nelibc,strlen-align15,65536,0,4096,624.69
+TinyCC,glibc,nelibc,tail-match,64,4,256,75.50
+TinyCC,glibc,nelibc,periodic-absent,64,4,256,181.59
+TinyCC,glibc,nelibc,tail-match,64,8,256,79.85
+TinyCC,glibc,nelibc,periodic-absent,64,8,256,264.42
+TinyCC,glibc,nelibc,tail-match,64,16,256,90.20
+TinyCC,glibc,nelibc,periodic-absent,64,16,256,71.23
+TinyCC,glibc,nelibc,tail-match,64,64,256,168.22
+TinyCC,glibc,nelibc,periodic-absent,64,64,256,122.25
+TinyCC,glibc,nelibc,tail-match,4096,4,256,126.23
+TinyCC,glibc,nelibc,periodic-absent,4096,4,256,236.20
+TinyCC,glibc,nelibc,tail-match,4096,8,256,129.76
+TinyCC,glibc,nelibc,periodic-absent,4096,8,256,475.59
+TinyCC,glibc,nelibc,tail-match,4096,16,256,139.34
+TinyCC,glibc,nelibc,periodic-absent,4096,16,256,281.00
+TinyCC,glibc,nelibc,tail-match,4096,64,256,1415.70
+TinyCC,glibc,nelibc,periodic-absent,4096,64,256,189.32
+TinyCC,glibc,nelibc,tail-match,4096,256,256,3251.91
+TinyCC,glibc,nelibc,periodic-absent,4096,256,256,563.43
+TinyCC,glibc,nelibc,tail-match,65536,4,256,1289.61
+TinyCC,glibc,nelibc,periodic-absent,65536,4,256,1437.04
+TinyCC,glibc,nelibc,tail-match,65536,8,256,1287.12
+TinyCC,glibc,nelibc,periodic-absent,65536,8,256,2658.78
+TinyCC,glibc,nelibc,tail-match,65536,16,256,1294.67
+TinyCC,glibc,nelibc,periodic-absent,65536,16,256,2296.44
+TinyCC,glibc,nelibc,tail-match,65536,64,256,4110.42
+TinyCC,glibc,nelibc,periodic-absent,65536,64,256,1182.39
+TinyCC,glibc,nelibc,tail-match,65536,256,256,4237.65
+TinyCC,glibc,nelibc,periodic-absent,65536,256,256,1547.94

@@ -49,11 +49,14 @@ The surrounding Nelibc project is distributed under the MIT License. This
 notice continues to apply to the fdlibm-derived material.
 
 
-## Lanczos gamma coefficients
+## musl
 
-`src/math_core.nelua` includes the Lanczos rational coefficients from musl's
-`tgamma.c`, which is part of musl's MIT-licensed distribution. The applicable
-notice is:
+`src/math_core.nelua` includes the Lanczos rational coefficients from
+musl's `tgamma.c`. The public DNS helpers in `src/dns_name.c` adapt
+`dn_expand.c` and `dn_skipname.c` from musl 1.2.5. The DNS interfaces in
+`include/arpa/nameser.h` and the flag table follow musl's public layout.
+The standalone helpers in `src/stdio_extras_adapter.c` identify the musl
+sources they draw on. These files share the following musl notice.
 
 Copyright © 2005-2020 Rich Felker, et al.
 

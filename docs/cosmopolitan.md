@@ -57,4 +57,5 @@ dependencies and GLIBC-versioned symbols.
 `make int-shootout-cosmo` builds the same mixed-base consumer with and
 without the archive. Five samples alternate on one available CPU. The
 driver checks matching values and end offsets through a checksum and writes
-raw timings to `build/int-shootout-cosmo.csv`.
+raw timings to `build/int-shootout-cosmo.csv`. See the [December comparison on
+bak](../benchmarks/results/2026-12-27-bak/README.md#cosmopolitan-integers).

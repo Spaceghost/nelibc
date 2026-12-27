@@ -1,0 +1,37 @@
+compiler,libc,implementation,function,iterations,median_ns_per_call
+GCC,glibc,host-libc,posix_madvise_normal,20000,207.57
+GCC,glibc,host-libc,posix_madvise_dontneed,20000,1.76
+GCC,glibc,host-libc,mincore_resident,20000,434.80
+GCC,glibc,host-libc,mlock_munlock_4k,20000,1910.86
+GCC,glibc,host-libc,mlock2_onfault_munlock_4k,20000,1825.72
+GCC,glibc,host-libc,valloc_free_128,20000,51.23
+GCC,glibc,nelibc,posix_madvise_normal,20000,223.09
+GCC,glibc,nelibc,posix_madvise_dontneed,20000,1.48
+GCC,glibc,nelibc,mincore_resident,20000,426.66
+GCC,glibc,nelibc,mlock_munlock_4k,20000,1995.12
+GCC,glibc,nelibc,mlock2_onfault_munlock_4k,20000,1886.40
+GCC,glibc,nelibc,valloc_free_128,20000,22.41
+Zig cc,musl,host-libc,posix_madvise_normal,20000,206.31
+Zig cc,musl,host-libc,posix_madvise_dontneed,20000,1.84
+Zig cc,musl,host-libc,mincore_resident,20000,426.05
+Zig cc,musl,host-libc,mlock_munlock_4k,20000,1173.22
+Zig cc,musl,host-libc,mlock2_onfault_munlock_4k,20000,1051.55
+Zig cc,musl,host-libc,valloc_free_128,20000,17.67
+Zig cc,musl,nelibc,posix_madvise_normal,20000,208.69
+Zig cc,musl,nelibc,posix_madvise_dontneed,20000,1.72
+Zig cc,musl,nelibc,mincore_resident,20000,426.11
+Zig cc,musl,nelibc,mlock_munlock_4k,20000,1853.11
+Zig cc,musl,nelibc,mlock2_onfault_munlock_4k,20000,1758.51
+Zig cc,musl,nelibc,valloc_free_128,20000,22.77
+GCC,standalone,nelibc,posix_madvise_normal,20000,214.09
+GCC,standalone,nelibc,posix_madvise_dontneed,20000,1.72
+GCC,standalone,nelibc,mincore_resident,20000,434.04
+GCC,standalone,nelibc,mlock_munlock_4k,20000,1902.64
+GCC,standalone,nelibc,mlock2_onfault_munlock_4k,20000,1867.36
+GCC,standalone,nelibc,valloc_free_128,20000,54.94
+Zig cc,standalone,nelibc,posix_madvise_normal,20000,216.36
+Zig cc,standalone,nelibc,posix_madvise_dontneed,20000,1.72
+Zig cc,standalone,nelibc,mincore_resident,20000,426.79
+Zig cc,standalone,nelibc,mlock_munlock_4k,20000,1846.19
+Zig cc,standalone,nelibc,mlock2_onfault_munlock_4k,20000,1789.09
+Zig cc,standalone,nelibc,valloc_free_128,20000,53.02

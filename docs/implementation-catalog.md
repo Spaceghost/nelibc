@@ -10,10 +10,45 @@ libc. A function becomes eligible for replacement when its implementation,
 edge cases, ABI, and cross-libc behavior are established. Keep the compiler
 runtime and platform syscall layer separate from the public libc surface.
 
+## Linux startup and environment
+
+The Linux x86-64, AArch64 and ARMv7 startup code calls `nelibc_init_auxv`
+in `src/auxv_linux.c` before user code. It indexes common keys through
+`AT_EXECFN` and retains the initial auxiliary vector for higher keys.
+`getauxval` distinguishes a present zero from a missing entry by setting
+`errno` to `ENOENT` only for the latter. Callers that need to tell them
+apart should clear `errno` first. The startup values of `AT_SECURE` and
+the real and effective IDs determine `issetugid` and `secure_getenv`.
+
+## DNS names and records
+
+[The DNS examples](quickstart.md#read-an-existing-dns-reply) use the
+allocation-free packet helpers. `src/dns_comp.nelua` builds a wire name
+and finds the longest encodable suffix in a caller's message dictionary.
+`src/dns_records.nelua` walks sections, decodes question and resource
+records and returns pointers to the message data. `src/dns_name.c` houses
+the compression pointer walker and presentation formatting. The resolver
+in `src/netdb_dns.c` separately validates server responses and rejects
+forward references.
+
+[Standalone address lookup](quickstart.md#resolve-a-hostname-with-standalone-nelibc)
+uses `src/netdb.c` to select address families, including the interface
+snapshot for `AI_ADDRCONFIG`. `src/netdb_files.c` parses host, network,
+protocol and service files. `src/netdb_legacy.c` uses the same address
+lookup for the `hostent` functions.
+
+## Pseudo-terminal sessions
+
+In `src/pty_standalone.c`, `forkpty` uses a close-on-exec pipe for the
+child to report the result of `login_tty`. The parent waits for that
+report before publishing the master descriptor and name. The
+[session tests](quickstart.md#run-a-child-on-a-pseudo-terminal) exercise
+closed standard descriptors and child setup failures.
+
 ## Network byte order
 
-The Nelua string/runtime object exports `htonl`, `htons`, `ntohl`, and `ntohs`
-for the project's little-endian Linux x86-64 target. It also implements
+`src/inet.nelua` exports `htonl`, `htons`, `ntohl` and `ntohs` for the
+little-endian Linux x86-64, AArch64 and ARMv7 targets. It also implements
 `inet_pton` and `inet_ntop` for IPv4 and IPv6, including IPv4-mapped IPv6
 addresses and canonical zero-run compression. The legacy IPv4 `inet_addr`,
 `inet_aton`, and `inet_ntoa` entry points reuse the same parser and formatter.
@@ -307,9 +342,9 @@ under Zig/glibc, GCC/glibc, and Zig/musl.
 Hybrid `fopen` parses the mode and opens the descriptor in Nelua, then hands it
 to the host `fdopen` constructor. If stream construction fails, it closes the
 descriptor and preserves the host error code.
-Hybrid `tmpfile` creates an exclusive temporary file, unlinks it immediately,
-and gives the descriptor to the host `fdopen` constructor so stream ownership
-stays with the host libc.
+Hybrid `tmpfile` uses the same private descriptor helper as standalone and
+passes its result to the host `fdopen`. On failure it closes the descriptor
+and restores the stream creation error.
 Nelua `printf`, `fprintf`, `vfprintf`, `dprintf`, `vdprintf`, `snprintf`,
 `vsnprintf`, `sprintf`, and `vsprintf`. Hybrid `asprintf` and `vasprintf` also
 format through Nelua `vsnprintf`, with host-allocated results that callers can
@@ -762,9 +797,11 @@ the matching token index and optional value. `mblen`, `mbtowc`, `mbrtowc`,
 `wcsrtombs`, and `wcsnrtombs` use Nelua's C-locale and UTF-8 codecs.
 Restartable conversions preserve `mbstate_t` and support bounded input and
 output. Hybrid builds fall back to host conversion primitives for other locale
-encodings. Standalone mode supports C/POSIX in all locale categories, UTF-8
-`LC_CTYPE`, and German numeric and monetary data through `setlocale`; non-C
-collation and date/time locale data remain unavailable.
+encodings. Standalone mode supports C/POSIX, UTF-8 `LC_CTYPE` and a
+limited German locale with numeric, monetary, collation and date/time data.
+The [C11 UTF conversions](quickstart.md#convert-utf-8-in-standalone-programs)
+in `src/uchar_standalone.nelua` reuse `mbrtowc` and `wcrtomb`. A pending
+surrogate is recorded in `mbstate_t` so that `mbsinit` sees it.
 `make multibyte-diff-matrix` compares these conversions with the host libc in C
 and C.UTF-8, plus ISO-8859-1 and state-preserving EUC-JP conversions when the
 host exposes those codesets. Cases include incomplete and invalid sequences
@@ -1063,6 +1100,13 @@ the parent can do work after create returns. It also checks that errno and
 Nelua TLS changes in the child do not affect the parent. Multiple child
 handles may run concurrently; joins use timed futex waits to service serialized
 process-wide credential requests from any child.
+
+The [C11 interface](quickstart.md#use-c11-threads) in `include/threads.h`
+uses the same runtime on standalone x86-64 and AArch64. `src/thread.nelua`
+adapts the start routine and join result to `int`, translates pthread
+errors to `thrd_*` status codes and reuses the pthread synchronization
+objects. `make smoke-threads` checks all three x86-64 standalone builds.
+
 Standalone also exports a POSIX thread subset: `pthread_create`,
 `pthread_join`, `pthread_detach`, `pthread_exit`, `pthread_once`,
 `pthread_key_create`, `pthread_key_delete`, `pthread_getspecific`,
@@ -1167,22 +1211,20 @@ allocator reads its own metadata from a foreign pointer; Nelibc returns 0.
 replaces `malloc`/`realloc`/`free`, under `--whole-archive` and checks every API
 above that returns memory, that `fclose` frees through the replacement, and the
 `ENOMEM` rules; a second build also replaces `aligned_alloc` and checks that
-`posix_memalign` and `memalign` reach it. The zig and gcc targets pass; the
-tcc one cannot run yet because the TinyCC standalone archive does not build
-(`src/stdio_extras_adapter.c` uses `__atomic_exchange_n`, which TinyCC lacks;
-this predates the allocator change). TinyCC ignores the alias attribute, so
-`standalone_exports.c` emits its weak aliases with `.weak`/`.set` there;
-`smoke-standalone-tcc`, which links that object, passes.
+`posix_memalign` and `memalign` reach it. TinyCC ignores the alias attribute, so
+`standalone_exports.c` emits its weak aliases with `.weak`/`.set` there.
 
-The standalone-only `src/stdlib_exit_standalone.nelua` implements `atexit` and
-`exit`. The shared `src/unistd.nelua` exports `_exit` and `_Exit` through the
-Linux `exit_group` syscall so termination includes every thread. `exit` invokes
-up to 32 registered handlers in reverse registration order, flushes stdio, then
-uses `_exit`; standalone startup routes the return value from `main` through
-`exit`. Hybrid builds keep the host `exit` runtime. Run
-`make exit-smoke-standalone-matrix` to check explicit
-exit, return from `main`, `_Exit`, handler order, and registry capacity with
-Zig cc and GCC. The shared `abort` wrapper raises `SIGABRT` and calls `_Exit`
+`src/stdlib_exit_standalone.nelua` provides independent stacks of 32
+`atexit` and 32 `at_quick_exit` handlers. Both run in reverse registration
+order. The handler lock is released before each callback. `exit` then runs
+the static destructor hook and flushes stdio. `quick_exit` skips those two
+steps. On Linux, `src/unistd.nelua` implements `_exit` and `_Exit` using
+`exit_group`. Returning from `main` goes through `exit` in the full
+standalone profiles. Hybrid builds keep the host exit runtime.
+
+`make exit-smoke-standalone-matrix smoke-quick-exit` checks status, ordering,
+buffering, capacity and concurrent registrations. The shared `abort` wrapper
+raises `SIGABRT` and calls `_Exit`
 if the signal handler returns. `make abort-smoke-matrix` checks `wait`,
 `wait4` with resource usage, and `waitpid` status handling through
 `<sys/wait.h>`, including normal child exit and `SIGABRT`, with Zig/glibc,
@@ -1259,8 +1301,10 @@ failed replacement leaves the old stream closed. `fmemopen` provides read/write
 streams over caller-owned or internally allocated memory. `open_memstream` grows
 a caller-owned output buffer and publishes its current contents and length on
 flush and close.
-`tmpfile` creates an exclusive close-on-exec file and unlinks it
-immediately. `remove` and `rename` use the standalone `unlinkat` and `renameat`
+`tmpfile` prefers `O_TMPFILE` in `/tmp`. Its fallback opens exclusively
+with mode `0600` and unlinks only after successful creation. Both paths set
+`O_CLOEXEC`. `make smoke-tmpfile` exercises descriptor and cleanup failures.
+`remove` and `rename` use the standalone `unlinkat` and `renameat`
 syscall wrappers. `printf`, `vprintf`, `fprintf`, `vfprintf`, `dprintf`,
 `vdprintf`, `sprintf`, `vsprintf`, `snprintf`, `vsnprintf`, `asprintf`, and
 `vasprintf` support
@@ -1273,13 +1317,13 @@ futex shim supplies per-stream locks, and `_start` initializes the standard
 streams before calling user `main`. `include/nelibc_stdio_standalone.h` mirrors
 the standalone `FILE` layout. `include/stdio.h` selects this definition for
 `NELIBC_STANDALONE` builds and forwards to the host header for hybrid builds.
-Standalone archives also export unlocked string/character I/O,
-`fseeko`/`ftello`, `setbuffer`, and `setlinebuf`; syscall smoke exercises them
-through the standalone `FILE` implementation.
-The static musl hybrid replaces `fread` and `fwrite` through targeted linker
-wrapping because each unlocked entry point aliases the same strong libc
-definition. It leaves `ungetc` with musl because there is no separate
-pushback helper. The glibc hybrid replaces all three through Nelua.
+The standalone unlocked functions share the byte and block paths. The
+`<stdio_ext.h>` interface supports buffering queries, read-ahead spans,
+purging, line-buffer flushing and caller-managed locking. `fflush(NULL)`
+restores seekable input offsets while preserving pending pipe input.
+`make smoke-stdio-ext smoke-stdio-unlocked` exercises both interfaces.
+The static musl hybrid routes `fread`, `fwrite` and `ungetc` through the
+linker wrappers listed in [the coverage notes](api-coverage.md).
 `include/nelibc_stdio.h` declares the extension surface without shadowing the
 host `stdio.h`. Smoke builds redirect stdout to a pipe; hybrid builds check
 buffered output order, complete-element and partial-element `fread` behavior,

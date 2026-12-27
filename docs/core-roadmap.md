@@ -1,8 +1,8 @@
 # Core gaps and priorities
 
-This is a working order for making Nelibc a dependable, general-purpose Linux
-libc. “Implemented” in the API manifest means a symbol is present in the
-archive; it does not certify every behavior required by C or POSIX.
+The [December integration run](integration-gate-20261227.md) covers the
+x86-64 archive matrix and both ARM targets under QEMU. The [API inventory](api-coverage.md)
+tracks exported names. Consumer and conformance tests measure behavior.
 
 ## Priority order
 
@@ -10,14 +10,23 @@ archive; it does not certify every behavior required by C or POSIX.
 |---|---|---|---|
 | P0 | Reliable build and consumer gate | Regressions in any compiler/libc profile undermine every replacement | Keep the seven-profile `make smoke-matrix` and four-profile `make dogfood-matrix` green as the source changes; shrink the libc-test expected lists, hybrid and standalone (`docs/libc-test.md`) |
 | P1 | C math library | The Nelua slice includes binary32/binary64 math, including `scalb`, `scalbf`, `significand`, and `significandf`, plus x86-64 long-double math, internal binary32/64/80 classification, and all standard standalone x86-64 fenv entry points; hybrid fenv delegates to the host | Expand long-double edge coverage, fenv environment edges, and math quality/performance |
-| P1 | Standalone threading completeness | Standalone pthread remains a subset; several POSIX behaviors and process/signal APIs remain gaps | Continue POSIX pthread behavior coverage and audit process/signal interactions |
+| P1 | Standalone threads and signals | The 25 C11 thread functions share the pthread runtime. Static TLS and signal delivery still constrain some consumers. | Exercise cancellation during fork, signal handling and cleanup. Validate native ARM concurrency. |
+| P1 | Resolver and network APIs | Address, host, protocol, network and service lookups share the standalone file and DNS paths. DNS name compression and record parsing are available on caller buffers. | Build on the packet helpers for public resolver query construction, search domains and retry control. |
+| P1 | Header compatibility | Standalone libc-test compiles 67 of 78 API files with GCC and 63 with Zig. | Add missing signal context types and POSIX option reporting alongside behavioral tests. Keep Linux socket ABI checks. |
 | P1 | Process creation APIs | Standalone `posix_spawn`/`posix_spawnp` handles direct execution, PATH lookup, synchronous setup/exec-error reporting, ordered close/dup2/open/chdir/fchdir file actions, and standard spawn attributes; negative file-action descriptors return `EBADF` | Broaden process/signal/fork interaction audit and successful real-time scheduling coverage where permitted; hybrid profiles continue to use host spawn implementations |
 | P2 | Locale and character data | Standalone locale data supports C plus UTF-8 case/width/classification, C-style C/C.UTF-8 collation, a limited German UTF-8 collation, C/German numeric/monetary conventions, and German `LC_TIME` names/formats; thread and global locale state carry ctype, numeric, monetary, collation, and time categories | Expand Unicode collation weights and add more locale datasets |
 | P2 | Host profile (freestanding consumers) | Writ's freestanding Bend runtime and a Drift-style kernel need the standalone libc without Linux beneath it; `docs/host-profile.md` supplies it as the standalone archive over a `nelibc_host` callback table, with pthreads as cooperative lanes on the host's one hardware thread, fault delivery, a generated-C snapshot, and `make host-matrix`, `host-snapshot-matrix`, and the unmodified Bend 2.0.39 runtime as consumer checks | Kernel (preemptive) threads behind the same table and a QEMU long-mode boot of the Bend corpus beside Drift's reference kernel |
 | P2 | API-surface audit | The generated coverage table only sees declarations in current project headers and smoke references are locators, not proofs | Corrected baseline comparison against musl 1.2.5 is recorded in `docs/musl-1.2.5-api-coverage.csv`; classify the remaining undeclared candidates by program impact and record intentional omissions |
-| P3 | Platform portability | The modules ask for platform work through Nelibc's own operation vocabulary (`include/nelibc_sys.h`, `nelibc_sys3/6`), with Linux x86-64 one backend (`src/sys/linux_x86_64_ops.c`, a number table) and the host profile another; the operation names still pin Linux syscall semantics and argument shapes, and the entry points and thread register are x86-64 | Add a second architecture backend (its own number table plus the entry point and TLS register) before claiming portable standalone support |
+| P2 | Platform portability | AArch64 has its own operation table, startup and TLS. ARMv7 uses a smaller single-threaded Linux armhf archive. | Run on physical ARM systems, finish the AArch64 math primitives and add time64 support to ARMv7. |
 
 ## Current evidence
+
+[The December results](integration-gate-20261227.md) supersede the historical
+counts below. Standalone GCC and Zig on x86-64 each passed 339 of 343
+runtime tests. The remaining four require dynamic loading. Hybrid GCC and
+Zig had 28 and 32 expected failure entries respectively.
+
+## Earlier runs
 
 ### libc-test standalone baseline, 2026-11-07 (branch `libc-test-standalone`)
 
@@ -589,25 +598,11 @@ its internal fork handlers still run. Nelibc keeps its own implementations
 for standalone mode. Also audit against the current POSIX pthread index,
 including APIs absent from the pinned musl export set.
 
-- The latest available-profile inventory has 1,113 declared names. The three
-  rebuilt hybrid archives (Zig/glibc, GCC/glibc, and Zig/musl) export 876
-  functions each; the rebuilt standalone Zig and GCC archives export 1,115,
-  including two implementation-only entries. TinyCC was unavailable for this
-  run. The inventory classifies 228 APIs as host-delegated and 10
-  declared-but-unexported in the Zig/musl archive.
-  `pthread_mutex_clocklock` is provided by the glibc host in hybrid mode and
-  exported by all three standalone archives. This is an inventory signal, not
-  a completeness percentage. See `build/api-coverage.csv` after
-  `make api-coverage`.
-- The corrected musl 1.2.5 public-symbol comparison finds 1,471 declarations
-  that are also exported by the pinned release archives: Nelibc exports 810
-  in at least one tested hybrid profile, delegates 223 to a hybrid host, and does not
-  yet declare 438. No declared API is missing from the tested hybrid archives.
-  The largest undeclared groups are network database APIs (32), stdlib (30),
-  and unistd (29). These
-  are gap counts, not completion percentages; no API has yet been declared intentionally out
-  of scope. See `docs/api-coverage.md` for the pinned source and regeneration
-  command.
+- The [pinned comparison](api-coverage.md) covers 1,502 names. The three
+  x86-64 standalone archives each export 1,362. The four glibc and musl
+  hybrids supply 925 each, including 26 static-musl wrappers. The default
+  Cosmopolitan archive exports 420. Refer to the per-profile inventory for
+  host delegation and unresolved gaps.
 - `<inttypes.h>` now has Nelua implementations for all six public max-width
   helpers, plus glibc's four C23 parser aliases. Consumer checks pass under
   Zig/glibc, GCC/glibc, Zig/musl, TinyCC/glibc, and standalone Zig, GCC, and

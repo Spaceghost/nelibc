@@ -1,0 +1,89 @@
+compiler,libc,implementation,function,iterations,median_ns_per_call
+Zig cc,glibc,host-libc,putchar,200000,14.05
+Zig cc,glibc,host-libc,puts,200000,23.26
+Zig cc,glibc,host-libc,fputc,200000,1.88
+Zig cc,glibc,host-libc,fputs,200000,19.68
+Zig cc,glibc,host-libc,snprintf,50000,292.53
+Zig cc,glibc,host-libc,sprintf,50000,288.72
+Zig cc,glibc,host-libc,vsprintf,50000,292.94
+Zig cc,glibc,host-libc,fprintf,50000,306.35
+Zig cc,glibc,host-libc,fmemopen-open-write-close,10000,231.07
+Zig cc,glibc,host-libc,fread-byte-tmpfile,200000,19.32
+Zig cc,glibc,host-libc,fwrite-byte-tmpfile,200000,18.64
+Zig cc,glibc,nelibc,putchar,200000,8.27
+Zig cc,glibc,nelibc,puts,200000,19.68
+Zig cc,glibc,nelibc,fputc,200000,6.89
+Zig cc,glibc,nelibc,fputs,200000,16.91
+Zig cc,glibc,nelibc,snprintf,50000,296.28
+Zig cc,glibc,nelibc,sprintf,50000,293.50
+Zig cc,glibc,nelibc,vsprintf,50000,291.38
+Zig cc,glibc,nelibc,fprintf,50000,369.16
+Zig cc,glibc,nelibc,fmemopen-open-write-close,10000,186.11
+Zig cc,glibc,nelibc,fread-byte-tmpfile,200000,11.95
+Zig cc,glibc,nelibc,fwrite-byte-tmpfile,200000,13.28
+GCC,glibc,host-libc,putchar,200000,14.07
+GCC,glibc,host-libc,puts,200000,20.70
+GCC,glibc,host-libc,fputc,200000,2.07
+GCC,glibc,host-libc,fputs,200000,19.86
+GCC,glibc,host-libc,snprintf,50000,290.97
+GCC,glibc,host-libc,sprintf,50000,286.34
+GCC,glibc,host-libc,vsprintf,50000,283.96
+GCC,glibc,host-libc,fprintf,50000,277.72
+GCC,glibc,host-libc,fmemopen-open-write-close,10000,224.41
+GCC,glibc,host-libc,fread-byte-tmpfile,200000,17.95
+GCC,glibc,host-libc,fwrite-byte-tmpfile,200000,18.50
+GCC,glibc,nelibc,putchar,200000,7.85
+GCC,glibc,nelibc,puts,200000,18.23
+GCC,glibc,nelibc,fputc,200000,6.58
+GCC,glibc,nelibc,fputs,200000,16.14
+GCC,glibc,nelibc,snprintf,50000,254.49
+GCC,glibc,nelibc,sprintf,50000,254.84
+GCC,glibc,nelibc,vsprintf,50000,255.38
+GCC,glibc,nelibc,fprintf,50000,326.32
+GCC,glibc,nelibc,fmemopen-open-write-close,10000,175.87
+GCC,glibc,nelibc,fread-byte-tmpfile,200000,12.07
+GCC,glibc,nelibc,fwrite-byte-tmpfile,200000,14.81
+Zig cc,musl,host-libc,putchar,200000,2.26
+Zig cc,musl,host-libc,puts,200000,17.78
+Zig cc,musl,host-libc,fputc,200000,1.68
+Zig cc,musl,host-libc,fputs,200000,14.78
+Zig cc,musl,host-libc,snprintf,50000,246.90
+Zig cc,musl,host-libc,sprintf,50000,248.08
+Zig cc,musl,host-libc,vsprintf,50000,246.48
+Zig cc,musl,host-libc,fprintf,50000,229.88
+Zig cc,musl,host-libc,fmemopen-open-write-close,10000,63.30
+Zig cc,musl,host-libc,fread-byte-tmpfile,200000,6.94
+Zig cc,musl,host-libc,fwrite-byte-tmpfile,200000,11.89
+Zig cc,musl,nelibc,putchar,200000,23.18
+Zig cc,musl,nelibc,puts,200000,37.10
+Zig cc,musl,nelibc,fputc,200000,23.59
+Zig cc,musl,nelibc,fputs,200000,33.67
+Zig cc,musl,nelibc,snprintf,50000,279.70
+Zig cc,musl,nelibc,sprintf,50000,278.12
+Zig cc,musl,nelibc,vsprintf,50000,293.41
+Zig cc,musl,nelibc,fprintf,50000,397.07
+Zig cc,musl,nelibc,fmemopen-open-write-close,10000,126.21
+Zig cc,musl,nelibc,fread-byte-tmpfile,200000,7.36
+Zig cc,musl,nelibc,fwrite-byte-tmpfile,200000,12.90
+TinyCC,glibc,host-libc,putchar,200000,14.60
+TinyCC,glibc,host-libc,puts,200000,21.10
+TinyCC,glibc,host-libc,fputc,200000,3.25
+TinyCC,glibc,host-libc,fputs,200000,20.84
+TinyCC,glibc,host-libc,snprintf,50000,295.66
+TinyCC,glibc,host-libc,sprintf,50000,292.61
+TinyCC,glibc,host-libc,vsprintf,50000,300.32
+TinyCC,glibc,host-libc,fprintf,50000,282.56
+TinyCC,glibc,host-libc,fmemopen-open-write-close,10000,229.94
+TinyCC,glibc,host-libc,fread-byte-tmpfile,200000,18.58
+TinyCC,glibc,host-libc,fwrite-byte-tmpfile,200000,19.43
+TinyCC,glibc,nelibc,putchar,200000,10.01
+TinyCC,glibc,nelibc,puts,200000,28.77
+TinyCC,glibc,nelibc,fputc,200000,8.97
+TinyCC,glibc,nelibc,fputs,200000,28.73
+TinyCC,glibc,nelibc,snprintf,50000,375.88
+TinyCC,glibc,nelibc,sprintf,50000,393.26
+TinyCC,glibc,nelibc,vsprintf,50000,389.56
+TinyCC,glibc,nelibc,fprintf,50000,415.92
+TinyCC,glibc,nelibc,fmemopen-open-write-close,10000,293.21
+TinyCC,glibc,nelibc,fread-byte-tmpfile,200000,14.29
+TinyCC,glibc,nelibc,fwrite-byte-tmpfile,200000,16.49

@@ -21,10 +21,11 @@ make smoke-standalone-armv7-gcc \
 For native builds set `ARMV7_CC=gcc` and omit `ARMV7_RUN`. The smoke target
 rejects undefined symbols before execution. It checks argument and environment
 handoff, initialized and zero-initialized TLS, 64-byte alignment, the auxiliary
-vector, errno, byte copies, strings, the monotonic clock, descriptor I/O and a
-Unix socket pair. Separate consumers exercise DNS wire names and integer
-conversion at every base from 2 through 36, including 32-bit `long` and
-64-bit `intmax_t` overflow boundaries. The socket consumer uses loopback
+vector, secure environment lookup, errno, byte copies, strings, the monotonic
+clock, descriptor I/O and a Unix socket pair. Separate consumers exercise
+DNS wire names, packet compression, record parsing and integer conversion
+at every base from 2 through 36, including 32-bit `long` and 64-bit
+`intmax_t` overflow boundaries. The socket consumer uses loopback
 TCP and UDP with kernel-assigned ports. It checks urgent data, socket
 options, address lengths, scatter/gather I/O and batched messages.
 To build only the archive use
@@ -52,12 +53,14 @@ with dependencies outside this subset.
   returned status to `exit_group`. No dynamic loader, constructors, destructors,
   exit handlers or additional threads are supported.
 - The shared Nelua modules provide byte and string primitives, C-locale
-  character classification, narrow integer conversions, network byte order
-  and IPv4/IPv6 address conversions. `dn_expand` and `dn_skipname` handle DNS
-  wire names. There is no resolver, general allocator or stdio implementation.
+  character classification, `getenv`, narrow integer conversions, network byte order
+  and IPv4/IPv6 address conversions. [DNS packet processing](quickstart.md#read-an-existing-dns-reply)
+  works on caller-provided buffers. There is no network resolver, general
+  allocator or stdio implementation.
   Functions that need heap allocation, locale objects or wide-character
   services are outside this profile.
-- The ARM adapters supply `getauxval`, `getenv`, thread-local errno, `read`,
+- All three Linux startup paths share `getauxval`, `secure_getenv` and
+  `issetugid`. The ARM adapters supply thread-local errno, `read`,
   `write`, `close`, the socket calls declared in `<sys/socket.h>` including
   `sockatmark`, `raise` for GCC's divide-by-zero helper, and `clock_gettime`.
   The clock uses the kernel time32 ABI. Dates past January 2038 need a time64 port.
