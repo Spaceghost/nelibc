@@ -220,3 +220,54 @@ The following checks used clean copies of `6f0475e` on bak.
   observations in the five profile suites matched the serial run's call
   counts and checksums. This run verified parallel execution. Its timings
   are excluded from the comparison.
+
+### Fedora C23 headers and parallel cancellation checks
+
+[The next Fedora run](https://github.com/Spaceghost/nelibc/actions/runs/52098364950)
+reached `stdio.c`. Its generated declaration of `memchr` expanded the
+type-generic macro in glibc's `<string.h>` at file scope.
+[The stdio imports](https://github.com/Spaceghost/nelibc/commit/3ff9dc690ff65195e009be208373ed68eff3705a)
+now use the header's own declarations in both hybrid and standalone builds.
+
+On bak, Fedora 44's glibc 2.43 headers reproduced the failure with the
+previous generated C. With the fix, Zig compiled all 24 cached C files
+from each Nelua version's standalone smoke in GNU C23 mode. With those
+headers on `CPATH`, the pinned Nelua passed the standalone and freestanding
+Zig smokes and built the hybrid Zig and GCC stdio objects. These were
+Debian builds with an extra include path. Zig warned about the different
+glibc minor versions.
+
+The main matrix on `3ff9dc6` then exposed a shared abstract Unix socket
+name in the cancellation smoke. Zig/glibc exited with status 13 during
+a parallel run. Holding that name open reproduced status 13 in all seven
+profiles. [The revised smoke](https://github.com/Spaceghost/nelibc/commit/06e63cae52cb8a15b91369c6443be1e839ec2e0e)
+lets Linux choose the address and passes the complete `getsockname`
+result to the blocking connect check. Using the same archives with the
+old name still reserved, all seven profiles passed ten concurrent rounds.
+
+Clean builds at [`06e63ca`](https://github.com/Spaceghost/nelibc/commit/06e63cae52cb8a15b91369c6443be1e839ec2e0e)
+passed the main command plus `host-bend-run-zig` in 210 s, the pinned
+compiler checks in 54 s, ARMv7 in 7 s and AArch64 in 66 s. The same
+namespace and `epoll_pwait2` limitations applied. The eight x86-64
+archives and both host archives matched `6f0475e` byte for byte after
+`objcopy --strip-debug`. The musl inventory matched exactly. The only
+project manifest difference was the removal of the `memcpy` reference in
+the cancellation test.
+
+The four libc-test targets passed their expected sets in 371 s on
+`06e63ca`. All six failure lists matched the first run. All eight x86-64
+archives still matched their pre-conformance copies with debug data removed.
+
+[The comparison tool](https://github.com/Spaceghost/nelibc/commit/7cf69a0ecd14c48be1b937b3417271e66320969c)
+and [both sets of samples](../benchmarks/results/2026-12-27-bak/README.md#repeatability-after-the-build-fixes)
+reproduced the 383-row table byte for byte. Removing the final sample from
+the second of two input suites caused an error without emitting a partial
+table. The seven- and 15-sample standalone files each produced 171 pairs
+with zero change when compared to themselves.
+
+The final `make -j3 -k shootout-matrix int-shootout-cosmo` on `7cf69a0`
+completed in 390 s with exit status 0. All 260 files were present.
+The five profile suites matched the serial run's call counts and
+checksums for all 1,915 observations. The eight archives again matched
+the conformance builds after `objcopy --strip-debug`. Parallel timings
+are excluded from the published medians.
