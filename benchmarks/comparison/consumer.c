@@ -10,7 +10,8 @@
 #include <float.h>
 
 /* One unchanged C consumer for each libc +/- the production Nelibc archive.
- * -fno-builtin is required. Timings include the loop and checksum overhead.
+ * Use -fno-builtin where supported. FTLC keeps its builtins enabled, so
+ * compare the linked programs. Timings include loop and checksum overhead.
  * This is a hot-buffer microbenchmark, not a memory bandwidth benchmark. */
 static unsigned char a[131074], b[131074];
 static char text[131074], out[131074];

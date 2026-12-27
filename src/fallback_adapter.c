@@ -1,9 +1,13 @@
-/* Compile only with Cosmopolitan headers: share its errno and locale. */
+/* Compile with the target runtime's own headers, errno and TLS. */
 #include <errno.h>
 #include <stddef.h>
 #include <string.h>
-#ifndef __COSMOPOLITAN__
-#error "This adapter requires the Cosmopolitan toolchain"
+#if defined(NELIBC_FTLC)
+#if !defined(__FTLC__) || !defined(__x86_64__) || !defined(__linux__)
+#error "libnelibc-ftlc requires FTLC targeting x86-64 Linux"
+#endif
+#elif !defined(__COSMOPOLITAN__)
+#error "libnelibc-cosmo requires Cosmopolitan"
 #endif
 
 int *nelibc_errno_location(void) { return &errno; }
@@ -12,8 +16,8 @@ static _Thread_local char *strtok_cursor;
 static _Thread_local char signal_buffer[128];
 char **nelibc_strtok_state(void) { return &strtok_cursor; }
 char *nelibc_strsignal_buffer(void) { return signal_buffer; }
-/* Cosmopolitan implements C-locale collation. Its _l symbols alias the
- * public symbols, so calling them here would pull duplicate definitions. */
+/* Byte collation and a decimal point in both C-locale profiles. In
+ * Cosmopolitan the _l functions alias the public symbols we supply. */
 int nelibc_locale_strcoll(const char *a, const char *b) {
   return strcmp(a, b);
 }

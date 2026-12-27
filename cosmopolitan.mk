@@ -6,7 +6,7 @@ COSMOFLAGS ?= -O2 -fno-builtin -fno-stack-protector -fno-tree-loop-distribute-pa
 COSMO_NELUA_CACHE ?= $(OUT)/cosmo/nelua-cache
 COSMO_MODULES := string memory ctype stdlib_int stdlib_float inet math_core
 COSMO_OBJECTS := $(addprefix $(OUT)/cosmo/,$(addsuffix .o,$(COSMO_MODULES))) \
- $(OUT)/cosmo/memory_x86_64.o $(OUT)/cosmo/math_core_x86_64.o $(OUT)/cosmo/cosmopolitan_adapter.o $(OUT)/cosmo/complex_abi.o
+ $(OUT)/cosmo/memory_x86_64.o $(OUT)/cosmo/math_core_x86_64.o $(OUT)/cosmo/fallback_adapter.o $(OUT)/cosmo/complex_abi.o
 
 $(OUT)/cosmo:
 	mkdir -p $@
@@ -31,7 +31,7 @@ $(OUT)/libnelibc-cosmo.a: $(COSMO_OBJECTS)
 
 lib-cosmo: $(OUT)/libnelibc-cosmo.a
 
-$(OUT)/cosmo/smoke: tools/cosmopolitan_smoke.c tools/integer_checks.h $(OUT)/libnelibc-cosmo.a
+$(OUT)/cosmo/smoke: tools/fallback_smoke.c tools/integer_checks.h $(OUT)/libnelibc-cosmo.a
 	$(COSMOCC) $(COSMOFLAGS) $< $(OUT)/libnelibc-cosmo.a -Wl,-Map,$@.map -o $@
 
 cosmo-link-check: $(OUT)/cosmo/smoke
@@ -75,7 +75,7 @@ complex-math-smoke-cosmo: $(OUT)/cosmo/complex-math-smoke
 
 # Force every archive member into one consumer to check the complete fallback
 # closure, including modules the ordinary consumer would not extract.
-$(OUT)/cosmo/whole-smoke: tools/cosmopolitan_smoke.c tools/integer_checks.h $(OUT)/libnelibc-cosmo.a
+$(OUT)/cosmo/whole-smoke: tools/fallback_smoke.c tools/integer_checks.h $(OUT)/libnelibc-cosmo.a
 	$(COSMOCC) $(COSMOFLAGS) $< -Wl,--whole-archive $(OUT)/libnelibc-cosmo.a -Wl,--no-whole-archive -o $@
 
 whole-smoke-cosmo: $(OUT)/cosmo/whole-smoke

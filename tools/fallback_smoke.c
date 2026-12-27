@@ -10,9 +10,18 @@
 #include <string.h>
 #include <unistd.h>
 #include "integer_checks.h"
-#ifndef __COSMOPOLITAN__
-#error "Consumer must use Cosmopolitan headers"
+#ifdef NDEBUG
+#error "The fallback smoke requires assertions"
 #endif
+#if defined(__FTLC__)
+#define RUNTIME "FTLC"
+#elif defined(__COSMOPOLITAN__)
+#define RUNTIME "Cosmopolitan"
+#else
+#error "Use the matching FTLC or Cosmopolitan compiler"
+#endif
+extern char **nelibc_strtok_state(void);
+extern int *nelibc_errno_location(void);
 static void *worker(void *unused) {
   (void)unused;
   errno = 0;
@@ -50,13 +59,13 @@ int main(void) {
   assert(inet_pton(AF_INET, "127.0.0.1", &address) == 1);
   assert(inet_ntop(AF_INET, &address, ip, sizeof ip));
   assert(strcmp(ip, "127.0.0.1") == 0);
-  /* Missing Nelibc services resolve to Cosmopolitan, sharing its FILE/heap. */
+  /* Missing services resolve to the runtime, sharing its FILE and heap. */
   FILE *stream = tmpfile();
   assert(stream);
-  assert(fputs("cosmopolitan", stream) >= 0);
+  assert(fputs(RUNTIME, stream) >= 0);
   rewind(stream);
   assert(fgets(bytes, sizeof bytes, stream));
-  assert(strcmp(bytes, "cosmopolitan") == 0);
+  assert(strcmp(bytes, RUNTIME) == 0);
   assert(fclose(stream) == 0);
   struct addrinfo hints = {0}, *result = NULL;
   hints.ai_flags = AI_NUMERICHOST;
@@ -64,12 +73,17 @@ int main(void) {
   freeaddrinfo(result);
   char tokens[] = "main:state";
   assert(strcmp(strtok(tokens, ":"), "main") == 0);
+  /* A system strtok can return the same first token. Only Nelibc advances
+   * the cursor in our adapter. Check it across a second thread too. */
+  assert(*nelibc_strtok_state() == tokens + 5);
+  assert(nelibc_errno_location() == &errno);
   errno = EDOM;
   pthread_t thread;
   assert(pthread_create(&thread, NULL, worker, NULL) == 0);
   assert(pthread_join(thread, NULL) == 0);
   assert(errno == EDOM);
+  assert(*nelibc_strtok_state() == tokens + 5);
   assert(strcmp(strtok(NULL, ":"), "state") == 0);
-  puts("nelibc + Cosmopolitan: core, errno, stdio, allocator, resolver, threads OK");
+  puts("nelibc + " RUNTIME ": core, errno, stdio, allocator, resolver, threads OK");
   return 0;
 }

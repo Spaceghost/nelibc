@@ -1,4 +1,5 @@
-/* Shared x86-64 SSE2 helpers for TinyCC, GCC, and Zig cc memory paths. */
+/* Shared x86-64 helpers for TinyCC, GCC, Zig cc and FTLC. Assemblers
+ * without EVEX support can keep runtime AVX2 dispatch and omit AVX-512. */
 .text
 
 #ifndef NELIBC_MEMSCAN_AVX2_THRESHOLD
@@ -1037,9 +1038,11 @@ nelibc_x86_64_sse_memchr:
   ret
 #ifndef NELIBC_DISABLE_AVX2
 .Lmemchr_avx512_check:
+#ifndef NELIBC_DISABLE_AVX512
   cmpq $NELIBC_MEMSCAN_AVX512_THRESHOLD, %rdx
   jae .Lmemchr_avx512_entry
   jmp .Lmemchr_avx2_entry
+#endif
 .Lmemchr_avx2_entry:
   vmovd %esi, %xmm0
   vpbroadcastb %xmm0, %ymm0
@@ -1159,6 +1162,7 @@ nelibc_x86_64_sse_memchr:
   vzeroupper
   addq %r8, %rdi
   jmp .Lmemchr_sse_entry
+#ifndef NELIBC_DISABLE_AVX512
 .Lmemchr_avx512_entry:
   movq %rdi, %r8
   negq %r8
@@ -1237,6 +1241,7 @@ nelibc_x86_64_sse_memchr:
   addq %rdi, %rax
   vzeroupper
   ret
+#endif
 #endif
 .Lmemchr_found:
   bsfl %eax, %eax
@@ -1344,9 +1349,11 @@ nelibc_x86_64_sse_memrchr:
   ret
 #ifndef NELIBC_DISABLE_AVX2
 .Lmemrchr_avx512_check:
+#ifndef NELIBC_DISABLE_AVX512
   cmpq $NELIBC_MEMSCAN_AVX512_THRESHOLD, %rdx
   jae .Lmemrchr_avx512_entry
   jmp .Lmemrchr_avx2_entry
+#endif
 .Lmemrchr_avx2_entry:
   vmovd %esi, %xmm0
   vpbroadcastb %xmm0, %ymm0
@@ -1492,6 +1499,7 @@ nelibc_x86_64_sse_memrchr:
   pshufd $0, %xmm0, %xmm0
   leaq (%rdi,%rdx), %rdi
   jmp .Lmemrchr_vector
+#ifndef NELIBC_DISABLE_AVX512
 .Lmemrchr_avx512_entry:
   leaq (%rdi,%rdx), %rdi
   movq %rdi, %r8
@@ -1577,6 +1585,7 @@ nelibc_x86_64_sse_memrchr:
   addq %rdi, %rax
   vzeroupper
   ret
+#endif
 #endif
 .Lmemrchr_found:
   bsrl %eax, %eax

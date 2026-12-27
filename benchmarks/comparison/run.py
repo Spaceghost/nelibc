@@ -2,6 +2,7 @@
 """Matched production-archive comparison; retain commands, maps, raw runs and failures."""
 import argparse, csv, hashlib, io, json, math, os, platform, re, shlex, statistics, subprocess, time
 from pathlib import Path
+from ftlc import archive_exports
 ROOT = Path(__file__).resolve().parents[2]
 def command(args, **kwargs):
     try:
@@ -17,13 +18,41 @@ def profiles(cosmo, zig):
       'musl': {'cc':[zig,'cc','-mcpu=x86_64','-target','x86_64-linux-musl'], 'flags':['-static'], 'archive':'build/libnelibc-zig-musl.a','link':wraps, 'version':'Zig 0.17.0 bundled musl; see source/toolchain manifest'},
       'cosmopolitan': {'cc':[cosmo], 'flags':[], 'archive':'build/libnelibc-cosmo.a','link':[], 'version':'4.0.2'},
     }
+def add_profile_arguments(parser):
+    parser.add_argument('--profile', choices=['glibc', 'musl', 'cosmopolitan', 'ftlc'],
+                        help='run one profile. The default matrix excludes opt-in FTLC')
+    parser.add_argument('--cosmocc')
+    parser.add_argument('--zig', default='/opt/zig/zig')
+    parser.add_argument('--ftlc', default='ftlc')
+    parser.add_argument('--archive-dir', type=Path, help='override the production archive directory')
+
+
+def selected_profiles(parser, args):
+    if args.profile == 'ftlc':
+        cfg = {'ftlc': {'cc': [args.ftlc], 'flags': [], 'link': [],
+                        'archive': 'build/libnelibc-ftlc.a', 'version': command(
+                            [args.ftlc, '--version'], capture_output=True).stdout.strip()}}
+    else:
+        if args.profile in (None, 'cosmopolitan') and not args.cosmocc:
+            parser.error('--cosmocc is required to run Cosmopolitan')
+        cfg = profiles(args.cosmocc, args.zig)
+        if args.profile:
+            cfg = {args.profile: cfg[args.profile]}
+    if args.archive_dir:
+        for c in cfg.values():
+            c['archive'] = str(args.archive_dir.resolve() / Path(c['archive']).name)
+    return cfg
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--build-only',action='store_true')
     p.add_argument('--previous-dir',type=Path,help='Saved production archives for a concurrent before/after comparison')
-    p.add_argument('--out',required=True,type=Path);p.add_argument('--cosmocc',required=True);p.add_argument('--zig',default='/opt/zig/zig');p.add_argument('--pairs',type=int,default=7);p.add_argument('--cpu',type=int)
+    add_profile_arguments(p)
+    p.add_argument('--out',required=True,type=Path);p.add_argument('--pairs',type=int,default=7);p.add_argument('--cpu',type=int)
     args=p.parse_args();out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
-    cfg=profiles(args.cosmocc,args.zig)
+    if args.pairs < 1: p.error('--pairs must be positive')
+    cfg=selected_profiles(p,args)
     implementations=['baseline','nelibc'] if not args.previous_dir else ['baseline','previous','nelibc']
     meta={'date_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'platform':platform.platform(),'cpu_model':re.search(r'model name\s*:\s*(.*)',Path('/proc/cpuinfo').read_text()).group(1),'allowed_cpus':sorted(os.sched_getaffinity(0)),'cpu':args.cpu,'load_start':os.getloadavg(),'pairs':args.pairs,'profiles':cfg,'commands':[],'source_base':command(['git','rev-parse','HEAD'],cwd=ROOT,capture_output=True).stdout.strip(),'source_diff_sha256':hashlib.sha256(command(['git','diff'],cwd=ROOT,capture_output=True).stdout.encode()).hexdigest(),'benchmark_sha256':hashlib.sha256((ROOT/'benchmarks/comparison/consumer.c').read_bytes()).hexdigest(),'compiler_versions':{}}
     tracked=command(['git','ls-files','-z'],cwd=ROOT,capture_output=True).stdout.split('\0')
@@ -37,25 +66,39 @@ def main():
     flags=['-O2','-fno-builtin','-fno-stack-protector','-fno-sanitize=all']
     for profile,c in cfg.items():
       meta['compiler_versions'][profile]=command(c['cc']+['--version'],capture_output=True).stdout.splitlines()[0]
-      symbols=set()
-      for line in command(['nm','-g','--defined-only',ROOT/c['archive']],capture_output=True).stdout.splitlines():
-        fields=line.split()
-        if len(fields)>=3: symbols.add(fields[-1])
+      if profile == 'ftlc':
+        symbols = archive_exports(ROOT / c['archive'])
+      else:
+        symbols=set()
+        for line in command(['nm','-g','--defined-only',ROOT/c['archive']],capture_output=True).stdout.splitlines():
+          fields=line.split()
+          if len(fields)>=3: symbols.add(fields[-1])
       ownership[profile]=sorted(symbols)
       coverage[profile]={'inventory_total':len(inventory),'nelibc_exports':sum(r['api'] in symbols for r in inventory),'exports':[r['api'] for r in inventory if r['api'] in symbols]}
+      if profile == 'ftlc':
+        coverage[profile]['method'] = 'NELUA_CEXPORT and FTLC defs in the same archive member'
       binaries[profile]={}
       for implementation in implementations:
         print(f'build/check: {profile}-{implementation}',flush=True)
         binary=out/f'{profile}-{implementation}'
-        cmd=c['cc']+flags+c['flags']+[str(ROOT/'benchmarks/comparison/consumer.c')]
+        cmd=c['cc']+(['-O3'] if profile == 'ftlc' else flags)+c['flags']+[str(ROOT/'benchmarks/comparison/consumer.c')]
         if implementation!='baseline':
           archive=ROOT/c['archive'] if implementation=='nelibc' else args.previous_dir.resolve()/Path(c['archive']).name
           cmd+=c['link']+[str(archive)]
-        if profile!='musl':cmd += ['-Wl,-Map,'+str(binary)+'.map']
-        cmd += ['-lm','-pthread','-o',str(binary)]
+        if profile not in ('musl','ftlc'):cmd += ['-Wl,-Map,'+str(binary)+'.map']
+        if profile != 'ftlc':cmd += ['-lm','-pthread']
+        cmd += ['-o',str(binary)]
         meta['commands'].append(cmd);command(cmd,cwd=ROOT,capture_output=True)
         binaries[profile][implementation]=str(binary)
-        (out/f'{profile}-{implementation}.symbols').write_text(command(['nm','-g','--defined-only',binary],capture_output=True).stdout)
+        if profile == 'ftlc':
+          decoded = binary.with_suffix('.s')
+          command(cmd[:-2] + ['-S', '-o', decoded], cwd=ROOT, capture_output=True)
+          if implementation != 'baseline':
+            retained = set(re.findall(r'^\s*\.globl\s+(\w+)$', decoded.read_text(), re.M))
+            missing = {'strtol', 'memcpy', 'strtok_r', 'src_stdlib_float_strtod_impl'} - retained
+            if missing: raise RuntimeError(f'FTLC did not retain expected functions: {sorted(missing)}')
+        else:
+          (out/f'{profile}-{implementation}.symbols').write_text(command(['nm','-g','--defined-only',binary],capture_output=True).stdout)
         result=subprocess.run([binary,'--check'],text=True,capture_output=True,timeout=30)
         (out/f'{profile}-{implementation}.checks.log').write_text(result.stdout+result.stderr)
         checks[profile+'-'+implementation]={'exit':result.returncode,'result':json.loads(result.stdout) if result.stdout.strip().startswith('{') else result.stdout,'stderr':result.stderr}
