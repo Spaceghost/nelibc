@@ -5,12 +5,54 @@
 #include <netdb.h>
 #include <netinet/in.h>
 #include <pthread.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
 FILE *__real_fopen(const char *, const char *);
 int __real_connect(int, const struct sockaddr *, socklen_t);
+
+int __real_getifaddrs(struct ifaddrs **);
+void __real_freeifaddrs(struct ifaddrs *);
+
+/* Negative values select the real snapshot or an injected error. The
+ * nonnegative values choose IPv4 (1), IPv6 (2), both (3), or neither (0). */
+static int configured = -1, snapshots;
+static struct ifaddrs interfaces[5];
+
+int __wrap_getifaddrs(struct ifaddrs **out)
+{
+  if (configured == -1) return __real_getifaddrs(out);
+  if (configured < 0) {
+    errno = -configured;
+    return -1;
+  }
+  static struct sockaddr_in local = {.sin_family = AF_INET};
+  static struct sockaddr_in6 loop = {.sin6_family = AF_INET6, .sin6_addr = IN6ADDR_LOOPBACK_INIT};
+  static struct sockaddr_in v4 = {.sin_family = AF_INET};
+  static struct sockaddr_in6 v6 = {.sin6_family = AF_INET6};
+  local.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+  v4.sin_addr.s_addr = configured & 1 ? htonl(0xc0000201) : 0;
+  v6.sin6_addr.s6_addr[0] = configured & 2 ? 0x20 : 0;
+  interfaces[0] = (struct ifaddrs){.ifa_next = &interfaces[1]};
+  interfaces[1] = (struct ifaddrs){.ifa_next = &interfaces[2], .ifa_flags = IFF_UP | IFF_LOOPBACK,
+                                   .ifa_addr = (struct sockaddr *)&local};
+  interfaces[2] = (struct ifaddrs){.ifa_next = &interfaces[3], .ifa_flags = IFF_UP,
+                                   .ifa_addr = (struct sockaddr *)&loop};
+  interfaces[3] = (struct ifaddrs){.ifa_next = &interfaces[4], .ifa_flags = IFF_UP,
+                                   .ifa_addr = (struct sockaddr *)&v4};
+  interfaces[4] = (struct ifaddrs){.ifa_flags = IFF_UP, .ifa_addr = (struct sockaddr *)&v6};
+  *out = interfaces;
+  ++snapshots;
+  return 0;
+}
+
+void __wrap_freeifaddrs(struct ifaddrs *list)
+{
+  if (list == interfaces) --snapshots;
+  else __real_freeifaddrs(list);
+}
 
 FILE *__wrap_fopen(const char *path, const char *mode)
 {
@@ -75,6 +117,12 @@ static int expect_error(const char *name, int family, int flags, int expected)
 static void *thread_lookup(void *unused)
 {
   (void)unused;
+  char buf[128];
+  struct servent entry, *result;
+  for (int i = 0; i < 20; ++i) {
+    if (getservbyname_r("alt", i % 2 ? "tcp" : "udp", &entry, buf, sizeof buf, &result) ||
+        result != &entry || entry.s_port != htons(i % 2 ? 1234 : 4321)) return (void *)1;
+  }
   return expect_host("alias.fixture.test.", "443", AF_INET, AI_CANONNAME,
                      "192.0.2.11", 443, "target.fixture.test") ? NULL : (void *)1;
 }
@@ -93,6 +141,10 @@ static int expect_scope(void)
   if (getaddrinfo("fe80::1%lo", NULL, &hints, &result)) return 0;
   int match = address_matches(result, "fe80::1", 0) &&
       ((const struct sockaddr_in6 *)result->ai_addr)->sin6_scope_id == index;
+  char text[64], expected[64];
+  snprintf(expected, sizeof expected, "fe80::1%%%u", index);
+  if (getnameinfo(result->ai_addr, result->ai_addrlen, text, sizeof text, NULL, 0,
+                  NI_NUMERICHOST | NI_NUMERICSCOPE) || strcmp(text, expected)) match = 0;
   freeaddrinfo(result);
   return match;
 }
@@ -138,8 +190,99 @@ static int expect_reverse(void)
   return 1;
 }
 
+#define CHECK(expr) do { if (!(expr)) { \
+  fprintf(stderr, "netdb check failed at line %d\n", __LINE__); return 0; \
+} } while (0)
+
+static int expect_configured(void)
+{
+  const int flags = AI_ADDRCONFIG;
+  const char *dual = "dual.fixture.test.";
+  configured = 0;
+  CHECK(expect_error("127.0.0.1", AF_UNSPEC, flags, EAI_NONAME));
+  CHECK(expect_error("offline.fixture.test.", AF_INET6, flags | AI_V4MAPPED, EAI_NONAME));
+  CHECK(expect_host("127.0.0.1", "7", AF_UNSPEC, 0, "127.0.0.1", 7, NULL));
+  configured = 1;
+  CHECK(expect_host("v4only.fixture.test.", "80", AF_UNSPEC, flags, "192.0.2.20", 80, NULL));
+  CHECK(expect_host(NULL, "7", AF_UNSPEC, flags | AI_PASSIVE, "0.0.0.0", 7, NULL));
+  CHECK(expect_error("::1", AF_INET6, flags, EAI_NONAME));
+  CHECK(expect_host("v4only.fixture.test.", "80", AF_INET6, flags | AI_V4MAPPED,
+                    "::ffff:192.0.2.20", 80, NULL));
+  configured = 2;
+  CHECK(expect_host("v6only.fixture.test.", "80", AF_UNSPEC, flags, "2001:db8::20", 80, NULL));
+  CHECK(expect_host(NULL, "7", AF_UNSPEC, flags, "::1", 7, NULL));
+  CHECK(expect_error("192.0.2.1", AF_INET6, flags | AI_V4MAPPED, EAI_NONAME));
+  CHECK(expect_error("local-alias", AF_UNSPEC, flags, EAI_NONAME));
+  configured = 3;
+  CHECK(expect_host(dual, "80", AF_INET6, flags | AI_V4MAPPED,
+                    "2001:db8::20", 80, NULL));
+  struct addrinfo hints = {.ai_family = AF_INET6, .ai_socktype = SOCK_STREAM,
+                           .ai_flags = AI_ADDRCONFIG | AI_V4MAPPED | AI_ALL};
+  struct addrinfo *result;
+  CHECK(!getaddrinfo(dual, "80", &hints, &result));
+  CHECK(address_matches(result, "::ffff:192.0.2.20", 80));
+  CHECK(address_matches(result->ai_next, "2001:db8::20", 80) && !result->ai_next->ai_next);
+  freeaddrinfo(result);
+  configured = -EIO;
+  CHECK(expect_error(dual, AF_UNSPEC, flags, EAI_SYSTEM) && errno == EIO);
+  configured = -ENOMEM;
+  CHECK(expect_error(dual, AF_UNSPEC, flags, EAI_MEMORY));
+  configured = -1;
+  CHECK(!snapshots);
+  return 1;
+}
+
+static int expect_services(void)
+{
+  struct servent entry, *result;
+  char buf[256];
+  memset(buf, '!', sizeof buf);
+  errno = EDOM;
+  CHECK(getservbyname_r("fixture-alias", "tcp", &entry, buf+1, 2, &result) == ERANGE);
+  CHECK(!result && errno == EDOM && buf[1] == '!' && buf[2] == '!');
+  CHECK(!getservbyname_r("alt", "tcp", &entry, buf+1, sizeof buf-2, &result));
+  CHECK(result == &entry && entry.s_port == htons(1234) && !strcmp(entry.s_name, "fixture"));
+  CHECK(!((uintptr_t)entry.s_aliases % _Alignof(char *)) && !strcmp(entry.s_proto, "tcp"));
+  CHECK(!strcmp(entry.s_aliases[0], "fixture-alias") && !strcmp(entry.s_aliases[1], "alt"));
+  CHECK(!entry.s_aliases[2] && buf[0] == '!' && buf[sizeof buf-1] == '!');
+  CHECK(getservbyname_r("bad", NULL, &entry, buf, sizeof buf, &result) == ENOENT && !result);
+  CHECK(getservbyport_r(htons(4321), "tcp", &entry, buf, sizeof buf, &result) == ENOENT);
+  CHECK(!result && !getservbyport_r(htons(1234), "udp", &entry, buf, sizeof buf, &result));
+  CHECK(result == &entry && !strcmp(entry.s_name, "datagram"));
+  result = getservbyname("alt", NULL);
+  CHECK(result && !strcmp(result->s_proto, "tcp"));
+  result = getservbyport(htons(65535), NULL);
+  CHECK(result && !strcmp(result->s_proto, "sctp") && !result->s_aliases[0]);
+  CHECK(!getservbyname("fixture", "sctp") && errno == ENOENT);
+
+  setservent(1);
+  CHECK(getservent_r(&entry, buf, 1, &result) == ERANGE && !result);
+  CHECK(!getservent_r(&entry, buf, sizeof buf, &result) && !strcmp(entry.s_name, "fixture"));
+  result = getservent();
+  CHECK(result && !strcmp(result->s_name, "datagram"));
+  CHECK(getservent() && getservent() && !getservent() && !getservent());
+  CHECK(getservbyport(htons(1234), "tcp") && getservbyname("ceiling", "sctp"));
+  setservent(0);
+  result = getservent();
+  CHECK(result && !strcmp(result->s_name, "fixture"));
+  endservent();
+
+  struct addrinfo hints = {.ai_family = AF_INET}, *both;
+  CHECK(!getaddrinfo("192.0.2.7", "alt", &hints, &both));
+  CHECK(address_matches(both, "192.0.2.7", 1234) && both->ai_socktype == SOCK_STREAM);
+  CHECK(address_matches(both->ai_next, "192.0.2.7", 4321) &&
+        both->ai_next->ai_socktype == SOCK_DGRAM && !both->ai_next->ai_next);
+  freeaddrinfo(both);
+  struct sockaddr_in address = {.sin_family = AF_INET, .sin_port = htons(1234)};
+  CHECK(!getnameinfo((struct sockaddr *)&address, sizeof address, NULL, 0,
+                     buf, sizeof buf, NI_DGRAM) && !strcmp(buf, "datagram"));
+  return 1;
+}
+
 int main(void)
 {
+  if (!expect_configured()) return 10;
+  if (!expect_services()) return 11;
   struct in_addr classful = inet_makeaddr(0xc00002, 7);
   if (classful.s_addr != inet_addr("192.0.2.7") ||
       inet_netof(classful) != 0xc00002 || inet_lnaof(classful) != 7 ||

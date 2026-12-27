@@ -19,6 +19,9 @@ def record(owner, kind, payload):
     return owner + struct.pack("!HHIH", kind, 1, 60, len(payload)) + payload
 
 
+unexpected_queries = []
+
+
 def responses(query, tcp=False):
     end = 12
     labels = []
@@ -37,6 +40,17 @@ def responses(query, tcp=False):
         records = [record(owner, 1, socket.inet_aton("192.0.2.10"))]
     elif name == b"v6.fixture.test" and kind == 28:
         records = [record(owner, 28, socket.inet_pton(socket.AF_INET6, "2001:db8::10"))]
+    elif name in (b"dual.fixture.test", b"v4only.fixture.test", b"v6only.fixture.test",
+                  b"offline.fixture.test"):
+        # Return both families when asked so post-filtering alone cannot pass.
+        if (name == b"offline.fixture.test" or
+                (name == b"v4only.fixture.test" and kind != 1) or
+                (name == b"v6only.fixture.test" and kind != 28)):
+            unexpected_queries.append((name, kind))
+        if kind == 1:
+            records = [record(owner, 1, socket.inet_aton("192.0.2.20"))]
+        elif kind == 28:
+            records = [record(owner, 28, socket.inet_pton(socket.AF_INET6, "2001:db8::20"))]
     elif name == b"tcp.fixture.test":
         if tcp:
             records = [record(owner, 1, socket.inet_aton("192.0.2.12"))]
@@ -89,7 +103,14 @@ def main():
             try:
                 root = Path(tmp)
                 (root / "hosts").write_text("192.0.2.5 hosts.fixture.test local-alias\n")
-                (root / "services").write_text("fixture 1234/tcp fixture-alias\n")
+                (root / "services").write_text(
+                    "# ignored\nbad 65536/tcp\nbad 10/\nbad 9/tcp/udp\nbad -1/tcp\n"
+                    + "x" * 1100 + " bad 123/tcp\n"
+                    "fixture 1234/tcp fixture-alias\t  alt # ignored\n"
+                    "datagram 1234/udp udp-alias\n"
+                    "fixture 4321/udp alt\n"
+                    "ceiling 65535/sctp"
+                )
                 (root / "resolv.conf").write_text(
                     "nameserver 127.0.0.1\nsearch fixture.test\noptions timeout:1 attempts:1\n"
                 )
@@ -106,6 +127,8 @@ def main():
                 udp.shutdown()
                 for thread in threads:
                     thread.join()
+            if unexpected_queries:
+                raise RuntimeError(f"unexpected AI_ADDRCONFIG queries: {unexpected_queries}")
 
 
 if __name__ == "__main__":

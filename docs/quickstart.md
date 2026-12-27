@@ -171,19 +171,33 @@ Standalone builds handle numeric IPv4 and IPv6 addresses, consult
 `/etc/hosts` and `/etc/services`, and use the servers and search domains in
 `/etc/resolv.conf` for DNS A and AAAA queries. DNS aliases are followed and
 truncated UDP responses are retried over TCP. Reverse lookups use hosts-file
-entries or DNS PTR records. `AI_ADDRCONFIG` is outside the current standalone
-API coverage.
-Hybrid builds use the host's resolver.
+entries or DNS PTR records. `AI_ADDRCONFIG` filters queries and results using
+non-loopback addresses from an interface snapshot. On an IPv4-only machine
+`AF_INET6` with `AI_V4MAPPED` can still return mapped IPv4 addresses.
+A loopback-only snapshot yields `EAI_NONAME`. Use `NI_NUMERICSCOPE` to keep
+the interface index numeric in a scoped IPv6 result.
+
+`getservbyname`, `getservbyport` and `getservent` share the same
+`/etc/services` parser with `getaddrinfo` and `getnameinfo`. Ports in
+`struct servent` and the port lookup argument are in network byte order.
+Each non-reentrant call overwrites one static record. The `_r` forms copy
+names, protocol and aliases to caller storage and return `ENOENT` for a
+missing record. After `ERANGE`, retry `getservent_r` with a larger buffer
+to read the same record. `setservent` rewinds the process-wide cursor and
+`endservent` closes it. Each record must fit a 1024-byte buffer,
+including the newline and string terminator.
+Hybrid builds use the host's resolver and service database.
 
 Run the smoke tests with:
 
 ```sh
-make smoke-netdb-standalone-gcc smoke-netdb-standalone-zig
+make smoke-netdb-standalone-gcc smoke-netdb-standalone-zig smoke-netdb-standalone-tcc
 ```
 
 The tests use an unprivileged loopback DNS server and temporary configuration
 files. They cover numeric and file-based results, DNS search and aliases,
-TCP fallback, malformed and mismatched replies, and concurrent queries.
+TCP fallback, malformed and mismatched replies, concurrent queries, service
+aliases and simulated IPv4-only, IPv6-only, dual-stack and loopback hosts.
 
 All Linux profiles support interface name and index lookup with
 `if_nametoindex` and `if_indextoname`, enumerate interfaces with

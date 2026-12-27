@@ -3,11 +3,19 @@
 
 #ifdef NELIBC_STANDALONE
 
+#include <netinet/in.h>
 #include <sys/socket.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
+
+struct servent {
+  char *s_name;
+  char **s_aliases;
+  int s_port;
+  char *s_proto;
+};
 
 struct addrinfo {
   int ai_flags;
@@ -45,8 +53,20 @@ struct addrinfo {
 #define NI_NOFQDN 4
 #define NI_NAMEREQD 8
 #define NI_DGRAM 16
+#define NI_NUMERICSCOPE 0x100
 #define NI_MAXHOST 1025
 #define NI_MAXSERV 32
+
+void setservent(int stayopen);
+void endservent(void);
+struct servent *getservent(void);
+struct servent *getservbyname(const char *name, const char *proto);
+struct servent *getservbyport(int port, const char *proto);
+int getservent_r(struct servent *entry, char *buffer, size_t size, struct servent **result);
+int getservbyname_r(const char *name, const char *proto, struct servent *entry,
+                    char *buffer, size_t size, struct servent **result);
+int getservbyport_r(int port, const char *proto, struct servent *entry,
+                    char *buffer, size_t size, struct servent **result);
 
 int getaddrinfo(const char *node, const char *service, const struct addrinfo *hints,
                 struct addrinfo **result);

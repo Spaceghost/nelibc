@@ -1,5 +1,6 @@
 #include <arpa/inet.h>
 #include <errno.h>
+#include <ifaddrs.h>
 #include <limits.h>
 #include <net/if.h>
 #include <netdb.h>
@@ -13,20 +14,6 @@
 #include "netdb_internal.h"
 
 #define WORD_DELIMITERS " \t\r\n"
-
-static int decimal(const char *text, unsigned long maximum, unsigned long *value)
-{
-  *value = 0;
-  if (!*text) return 0;
-  for (; *text; ++text) {
-    if (*text < '0' || *text > '9') return 0;
-    unsigned int digit = *text - '0';
-    if (*value > maximum / 10 ||
-        (*value == maximum / 10 && digit > maximum % 10)) return 0;
-    *value = *value * 10 + digit;
-  }
-  return 1;
-}
 
 int nelibc_address_parse(const char *text, struct nelibc_address *address)
 {
@@ -47,7 +34,7 @@ int nelibc_address_parse(const char *text, struct nelibc_address *address)
   if (inet_pton(AF_INET6, text, address->bytes) != 1) return 0;
   if (scope) {
     unsigned long index;
-    if (decimal(scope + 1, UINT_MAX, &index)) {
+    if (nelibc_netdb_decimal(scope + 1, UINT_MAX, &index)) {
       address->scope = index;
     } else {
       address->scope = if_nametoindex(scope + 1);
@@ -60,13 +47,15 @@ int nelibc_address_parse(const char *text, struct nelibc_address *address)
 
 int nelibc_netdb_line(FILE *stream, char *line, size_t size)
 {
-  while (fgets(line, size, stream)) {
-    if (!strchr(line, '\n') && !feof(stream)) {
+  /* Callers own the file or hold the service enumeration lock. */
+  while (fgets_unlocked(line, size, stream)) {
+    if (!strchr(line, '\n') && !feof_unlocked(stream)) {
       int character;
-      do character = fgetc(stream);
+      do character = fgetc_unlocked(stream);
       while (character != EOF && character != '\n');
       if (character != EOF || strlen(line) == size - 1) continue;
     }
+    if (*line == '#' || *line == '\n') continue;
     char *comment = strchr(line, '#');
     if (comment) *comment = 0;
     return 1;
@@ -100,69 +89,31 @@ static int lookup_hosts(const char *node, int family, struct nelibc_host_result 
   return found;
 }
 
-struct netdb_service {
-  int type;
-  int protocol;
-  unsigned short port;
-};
-
-static int lookup_services(const char *name, struct netdb_service services[2],
-                           int type, int protocol, int flags)
+/* Select the native query families before making DNS requests or mapping
+ * IPv4 answers. Ignore loopback devices, loopback addresses and wildcards. */
+static int configured_family(int *family)
 {
-  static const struct netdb_service defaults[] = {
-    {SOCK_STREAM, IPPROTO_TCP, 0},
-    {SOCK_DGRAM, IPPROTO_UDP, 0},
-  };
-  unsigned long port = 0;
-  int numeric = !name || decimal(name, 65535, &port);
-  if (!numeric && (flags & AI_NUMERICSERV)) return EAI_NONAME;
-  if (type && type != SOCK_STREAM && type != SOCK_DGRAM && type != SOCK_RAW)
-    return EAI_SOCKTYPE;
-  if (type == SOCK_RAW) {
-    if (name) return EAI_SERVICE;
-    services[0] = (struct netdb_service){type, protocol, 0};
-    return 1;
-  }
-
-  int count = 0;
-  for (size_t i = 0; i < sizeof defaults / sizeof defaults[0]; ++i) {
-    if ((type && type != defaults[i].type) || (protocol && protocol != defaults[i].protocol))
-      continue;
-    services[count] = defaults[i];
-    if (numeric) services[count].port = htons(port);
-    ++count;
-  }
-  if (!count || numeric) return count ? count : EAI_SERVICE;
-
-  FILE *file = fopen("/etc/services", "r");
-  if (!file) return EAI_SERVICE;
-  int matched = 0;
-  char line[1024];
-  while (matched != (1 << count) - 1 && nelibc_netdb_line(file, line, sizeof line)) {
-    char *rest;
-    char *entry = strtok_r(line, WORD_DELIMITERS, &rest);
-    char *spec = strtok_r(NULL, WORD_DELIMITERS, &rest);
-    if (!entry || !spec) continue;
-    while (entry && strcmp(entry, name)) entry = strtok_r(NULL, WORD_DELIMITERS, &rest);
-    if (!entry) continue;
-    char *separator = strchr(spec, '/');
-    if (!separator) continue;
-    *separator++ = 0;
-    if (!decimal(spec, 65535, &port)) continue;
-    for (int i = 0; i < count; ++i) {
-      const char *transport = services[i].type == SOCK_STREAM ? "tcp" : "udp";
-      if (!(matched & (1 << i)) && !strcmp(separator, transport)) {
-        services[i].port = htons(port);
-        matched |= 1 << i;
-      }
+  struct ifaddrs *list;
+  if (getifaddrs(&list)) return errno == ENOMEM ? EAI_MEMORY : EAI_SYSTEM;
+  int v4 = 0, v6 = 0;
+  for (struct ifaddrs *it = list; it; it = it->ifa_next) {
+    if (!it->ifa_addr || (it->ifa_flags & IFF_LOOPBACK)) continue;
+    if (it->ifa_addr->sa_family == AF_INET) {
+      const struct sockaddr_in *addr = (const struct sockaddr_in *)it->ifa_addr;
+      uint32_t ip = ntohl(addr->sin_addr.s_addr);
+      if (ip && (ip >> 24) != 127) v4 = 1;
+    } else if (it->ifa_addr->sa_family == AF_INET6) {
+      const struct sockaddr_in6 *addr = (const struct sockaddr_in6 *)it->ifa_addr;
+      if (!IN6_IS_ADDR_LOOPBACK(&addr->sin6_addr) &&
+          !IN6_IS_ADDR_UNSPECIFIED(&addr->sin6_addr)) v6 = 1;
     }
   }
-  fclose(file);
-  int used = 0;
-  for (int i = 0; i < count; ++i) {
-    if (matched & (1 << i)) services[used++] = services[i];
-  }
-  return used ? used : EAI_SERVICE;
+  freeifaddrs(list);
+  if (*family == AF_INET) v6 = 0;
+  if (*family == AF_INET6) v4 = 0;
+  if (!v4 && !v6) return EAI_NONAME;
+  *family = v4 && v6 ? AF_UNSPEC : v4 ? AF_INET : AF_INET6;
+  return 0;
 }
 
 static int lookup_addresses(const char *node, int family, int flags,
@@ -170,14 +121,18 @@ static int lookup_addresses(const char *node, int family, int flags,
 {
   int mapped = family == AF_INET6 && (flags & AI_V4MAPPED);
   int lookup_family = mapped && node ? AF_UNSPEC : family;
+  if (flags & AI_ADDRCONFIG) {
+    int error = configured_family(&lookup_family);
+    if (error) return error;
+  }
   struct nelibc_address address;
   if (!node) {
-    if (family != AF_INET) {
+    if (lookup_family != AF_INET) {
       result->addresses[result->count++] = (struct nelibc_address){
         .family = AF_INET6, .bytes = {[15] = !(flags & AI_PASSIVE)}
       };
     }
-    if (family != AF_INET6) {
+    if (lookup_family != AF_INET6) {
       result->addresses[result->count++] = (struct nelibc_address){
         .family = AF_INET, .bytes = {(flags & AI_PASSIVE) ? 0 : 127, 0, 0,
                                      !(flags & AI_PASSIVE)}
@@ -277,7 +232,7 @@ int getaddrinfo(const char *node, const char *service, const struct addrinfo *hi
   int family = hints ? hints->ai_family : AF_UNSPEC;
   int flags = hints ? hints->ai_flags : 0;
   const int supported_flags = AI_PASSIVE | AI_CANONNAME | AI_NUMERICHOST |
-      AI_V4MAPPED | AI_ALL | AI_NUMERICSERV;
+      AI_V4MAPPED | AI_ALL | AI_ADDRCONFIG | AI_NUMERICSERV;
   if (flags & ~supported_flags) return EAI_BADFLAGS;
   if (family != AF_UNSPEC && family != AF_INET && family != AF_INET6)
     return EAI_FAMILY;
@@ -287,8 +242,8 @@ int getaddrinfo(const char *node, const char *service, const struct addrinfo *hi
   int cancel_state;
   /* The stdio-backed tables own their streams until the lookup closes them. */
   pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &cancel_state);
-  int count = lookup_services(service, services, hints ? hints->ai_socktype : 0,
-                              hints ? hints->ai_protocol : 0, flags);
+  int count = nelibc_lookup_services(service, services, hints ? hints->ai_socktype : 0,
+                                     hints ? hints->ai_protocol : 0, flags);
   int error = count < 0 ? count : lookup_addresses(node, family, flags, &host);
   int saved_errno = errno;
   pthread_setcancelstate(cancel_state, NULL);
@@ -380,32 +335,6 @@ static int reverse_hosts(const struct nelibc_address *address, char result[NETDB
   return found;
 }
 
-static void reverse_service(unsigned int port, int flags, char output[NI_MAXSERV])
-{
-  const char *transport = flags & NI_DGRAM ? "udp" : "tcp";
-  FILE *file = flags & NI_NUMERICSERV ? NULL : fopen("/etc/services", "r");
-  if (file) {
-    char line[1024];
-    while (nelibc_netdb_line(file, line, sizeof line)) {
-      char *rest;
-      char *name = strtok_r(line, WORD_DELIMITERS, &rest);
-      char *spec = strtok_r(NULL, WORD_DELIMITERS, &rest);
-      if (!name || !spec || strlen(name) >= NI_MAXSERV) continue;
-      char *separator = strchr(spec, '/');
-      if (!separator) continue;
-      *separator++ = 0;
-      unsigned long value;
-      if (!strcmp(separator, transport) && decimal(spec, 65535, &value) && value == port) {
-        strcpy(output, name);
-        fclose(file);
-        return;
-      }
-    }
-    fclose(file);
-  }
-  snprintf(output, NI_MAXSERV, "%u", port);
-}
-
 static int public_hostname(const struct nelibc_address *address, int flags,
                            char output[NETDB_NAME_SIZE])
 {
@@ -430,7 +359,7 @@ static int public_hostname(const struct nelibc_address *address, int flags,
   if (address->family == AF_INET6 && address->scope) {
     size_t length = strlen(output);
     char interface[IF_NAMESIZE];
-    if (if_indextoname(address->scope, interface)) {
+    if (!(flags & NI_NUMERICSCOPE) && if_indextoname(address->scope, interface)) {
       snprintf(output + length, NETDB_NAME_SIZE - length, "%%%s", interface);
     } else {
       snprintf(output + length, NETDB_NAME_SIZE - length, "%%%u", address->scope);
@@ -443,7 +372,7 @@ int getnameinfo(const struct sockaddr *peer, socklen_t length,
                 char *host, socklen_t host_length, char *service,
                 socklen_t service_length, int flags)
 {
-  int supported = NI_NUMERICHOST | NI_NUMERICSERV | NI_NOFQDN | NI_NAMEREQD | NI_DGRAM;
+  int supported = NI_NUMERICHOST | NI_NUMERICSERV | NI_NOFQDN | NI_NAMEREQD | NI_DGRAM | NI_NUMERICSCOPE;
   if (flags & ~supported) return EAI_BADFLAGS;
   if (!peer || length < sizeof peer->sa_family) return EAI_FAMILY;
   if ((!host || !host_length) && (!service || !service_length)) return EAI_NONAME;
@@ -468,7 +397,7 @@ int getnameinfo(const struct sockaddr *peer, socklen_t length,
   int state;
   pthread_setcancelstate(PTHREAD_CANCEL_DISABLE, &state);
   if (host && host_length) error = public_hostname(&address, flags, hostname);
-  if (!error && service && service_length) reverse_service(port, flags, servicename);
+  if (!error && service && service_length) nelibc_reverse_service(port, flags, servicename);
   int saved = errno;
   pthread_setcancelstate(state, NULL);
   if (error) {

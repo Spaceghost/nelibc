@@ -83,6 +83,21 @@ int main(void)
   CHECK(fflush_unlocked(s) == EOF);
   (void)fclose(s);
 
+  /* The newline can fall at either side of a refill or in pushback.
+   * Embedded NULs are bytes, and a short destination leaves unread data. */
+  s = tmpfile();
+  CHECK(s && !setvbuf(s, data, _IOFBF, 4));
+  CHECK(fwrite("abc\nd\nz\0w\nlast", 1, 14, s) == 14 && !fseek(s, 0, SEEK_SET));
+  CHECK(fgets_unlocked(out, 1, s) == out && !out[0] && !ftell(s));
+  CHECK(fgets_unlocked(out, 3, s) == out && !strcmp(out, "ab"));
+  CHECK(fgets_unlocked(out, sizeof out, s) == out && !strcmp(out, "c\n"));
+  CHECK(ungetc('\n', s) == '\n');
+  CHECK(fgets_unlocked(out, sizeof out, s) == out && !strcmp(out, "\n"));
+  CHECK(fgets(out, sizeof out, s) == out && !strcmp(out, "d\n"));
+  CHECK(fgets_unlocked(out, sizeof out, s) == out && !memcmp(out, "z\0w\n", 5));
+  CHECK(fgets_unlocked(out, sizeof out, s) == out && !strcmp(out, "last"));
+  CHECK(feof_unlocked(s) && !fgets_unlocked(out, sizeof out, s) && !fclose(s));
+
   shared = tmpfile();
   CHECK(shared && !setvbuf(shared, data, _IOFBF, sizeof data));
   flockfile(shared);

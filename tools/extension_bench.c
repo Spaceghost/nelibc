@@ -1,6 +1,8 @@
 /* Each case emits raw elapsed time plus a checked result. Run the same
  * consumer against each archive and its system reference, pinned by Python. */
 #define _GNU_SOURCE
+#include <arpa/inet.h>
+#include <netdb.h>
 #include <resolv.h>
 #include <stdio.h>
 #include <string.h>
@@ -23,6 +25,17 @@ static unsigned long long now_ns(void)
   printf("%s,%d,%llu,%llu\n", name, count, end - start, sum);               \
 } while (0)
 
+#if defined(NELIBC_STANDALONE) || defined(NELIBC_REFERENCE)
+static int lookup_service(int reverse)
+{
+  struct servent entry, *result;
+  char buf[1024];
+  int rc = reverse ? getservbyport_r(htons(53), "udp", &entry, buf, sizeof buf, &result)
+                   : getservbyname_r("http", "tcp", &entry, buf, sizeof buf, &result);
+  return rc || !result ? 0 : ntohs(result->s_port);
+}
+#endif
+
 int main(void)
 {
   static const unsigned char msg[] = {
@@ -35,6 +48,8 @@ int main(void)
   MEASURE("dn_skipname", 2000000, dn_skipname(msg+13, end), 6);
 
 #if defined(NELIBC_STANDALONE) || defined(NELIBC_REFERENCE)
+  MEASURE("getservbyname_r", 2000, lookup_service(0), 80);
+  MEASURE("getservbyport_r", 2000, lookup_service(1), 53);
   unsigned long page = getauxval(AT_PAGESZ);
   if (!page) return 2;
   MEASURE("getauxval", 1000000, getauxval(AT_PAGESZ), page);
@@ -56,6 +71,9 @@ int main(void)
   rewind(f);
   memset(data, 0, sizeof data);
   MEASURE("fread_unlocked_32", BYTES / 32, fread_unlocked(data + 32*i, 1, 32, f), 32);
+  rewind(f);
+  char line[65];
+  MEASURE("fgets_64", BYTES / 64, fgets(line, sizeof line, f) == line && line[63] == 'x', 1);
   funlockfile(f);
   if (ferror(f) || fclose(f)) return 4;
   for (size_t i = 0; i < sizeof data; ++i) if (data[i] != 'x') return 5;

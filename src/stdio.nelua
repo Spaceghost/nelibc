@@ -86,6 +86,7 @@ local function nelibc_stdio_lock(word: *cint, owner: *cint, depth: *cint): void 
 local function nelibc_stdio_trylock(word: *cint, owner: *cint, depth: *cint): cint <cimport> end
 local function nelibc_stdio_unlock(word: *cint, owner: *cint, depth: *cint): void <cimport> end
 local function nelibc_host_format_write(stream: pointer, buffer: *const void, count: csize): csize <cimport> end
+local function memchr(s: *const void, value: cint, n: csize): pointer <cimport> end
 local function memcpy(dest: pointer, src: *const void, n: csize): pointer <cimport> end
 local function memmove(dest: pointer, src: *const void, n: csize): pointer <cimport> end
 local function memset(dest: pointer, value: cint, n: csize): pointer <cimport> end
@@ -490,12 +491,15 @@ local function reset_wide_stream_state(stream: *FILE): void <inline>
   stream.has_wide_pushback = 0
 end
 
-local function read_char_unoriented(stream: *FILE): cint <inline>
-  -- Avoid a one-byte memcpy on buffered input. Pushback and direction
-  -- changes still go through the full read path.
-  if (stream.flags & (LAST_READ | STREAM_EOF)) == LAST_READ and
+-- Pushback, direction changes and refills require the full read path.
+local function buffered_read_ready(stream: *FILE): boolean <inline>
+  return (stream.flags & (LAST_READ | STREAM_EOF)) == LAST_READ and
       stream.read_position < stream.read_length and stream.has_pushback == 0 and
-      stream.scan_pushback_length == 0 then
+      stream.scan_pushback_length == 0
+end
+
+local function read_char_unoriented(stream: *FILE): cint <inline>
+  if buffered_read_ready(stream) then
     local input = (@*[0]byte)(stream_buffer(stream))
     local value = input[stream.read_position]
     stream.read_position = stream.read_position + 1
@@ -2389,11 +2393,23 @@ local function fgets_unlocked(buffer: *[0]cchar, count: cint, stream: *FILE): *[
   local length: csize = 0
   local limit: csize = (@csize)(count - 1)
   while length < limit do
-    local value = read_char_unoriented(stream)
-    if value < 0 then break end
-    destination[length] = (@byte)(value)
-    length = length + 1
-    if value == 10 then break end
+    if buffered_read_ready(stream) then
+      local amount: csize = stream.read_length - stream.read_position
+      if amount > limit - length then amount = limit - length end
+      local source = (@pointer)((@usize)(stream_buffer(stream)) + stream.read_position)
+      local newline = memchr(source, 10, amount)
+      if newline ~= nilptr then amount = (@usize)(newline) - (@usize)(source) + 1 end
+      memcpy((@pointer)(&destination[length]), source, amount)
+      stream.read_position = stream.read_position + amount
+      length = length + amount
+      if newline ~= nilptr then break end
+    else
+      local value = read_char_unoriented(stream)
+      if value < 0 then break end
+      destination[length] = (@byte)(value)
+      length = length + 1
+      if value == 10 then break end
+    end
   end
   if length == 0 then return nilptr end
   destination[length] = 0
