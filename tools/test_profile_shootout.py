@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+import compare_profile_shootouts
 import profile_shootout
 
 
@@ -46,10 +47,53 @@ class ShootoutTests(unittest.TestCase):
     def test_reject_unusable_results(self):
         for output, error in [("", "no samples"), ("one,0,500,7", "invalid timing"),
                               ("one,100,0,7", "invalid timing"),
+                              ("one,100,500,", "missing checksum"),
                               ("one,100,500,9", "different results"),
                               ("one,99,500,7", "different results")]:
             with self.subTest(output=output), self.assertRaisesRegex(ValueError, error):
                 self.run_samples([self.a, output])
+
+
+class ComparisonTests(unittest.TestCase):
+    a = "one,cc,2,1,1000,1232,7\n"
+    b = "one,cc,2,2,1000,1236,7\n"
+    c = "one,ref,2,1,1000,1000,7\n"
+    d = "one,ref,2,2,1000,1200,7\n"
+
+    def compare(self, other):
+        with tempfile.TemporaryDirectory() as directory:
+            before = Path(directory)
+            after = before / "repeat"
+            after.mkdir()
+            header = ",".join(profile_shootout.RAW_FIELDS) + "\n"
+            (before / "example.csv").write_text(header + self.a + self.b + self.c + self.d)
+            (after / "example.csv").write_text(header + other)
+            return compare_profile_shootouts.compare(before, after, ["example"], 2)
+
+    def test_pairs_by_name_and_uses_unrounded_medians(self):
+        rows = self.compare(self.d + self.c + self.b + self.a.replace("1232", "1236"))
+        self.assertEqual(rows, [
+            ("example", "one", "cc", 1000, 2, "1.23", "1.24", "0.16"),
+            ("example", "one", "ref", 1000, 2, "1.10", "1.10", "0.00"),
+        ])
+
+    def test_reject_incomparable_runs(self):
+        full = self.a + self.b + self.c + self.d
+        for raw, error in [
+            ("", "no observations"), ("invalid\n", "malformed"),
+            (self.a + self.b, "cases or profiles"),
+            (full.replace(",7\n", ",\n"), "missing checksum"),
+            (full + self.b, "duplicate"), (full + self.b.replace(",2,2,", ",2,3,"), "invalid"),
+            (self.a + self.c + self.d, "incomplete"),
+            (full.replace(",2,", ",3,", 1), "changed CPU"),
+            (full.replace(",2,1,", ",4,1,").replace(",2,2,", ",4,2,"), "different CPUs"),
+            (full.replace(",7\n", ",8\n", 1), "different results"),
+            (full.replace(",7\n", ",8\n"), "call count or checksum"),
+            (full.replace(",1000,", ",999,"), "call count or checksum"),
+            (full.replace("1232", "0"), "invalid"), (full.replace("1232", "bad"), "invalid"),
+        ]:
+            with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, error):
+                self.compare(raw)
 
 
 if __name__ == "__main__":

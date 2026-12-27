@@ -177,6 +177,26 @@ per pair. The call counts and checksums matched across runs. The two
 `change_pct` means the second run took longer. The percentages use
 unrounded medians.
 
+The [repeat samples](repeat/) include all 1,915 observations. To rebuild
+the table from the two sets of raw CSVs, run this from the repository root.
+
+```sh
+results=benchmarks/results/2026-12-27-bak
+mkdir -p build
+python3 -B tools/compare_profile_shootouts.py "$results" "$results/repeat" \
+  extension-shootout int-profile-shootout int-shootout-cosmo \
+  dns-packet-shootout threads-shootout --labels 1e2230b 6f0475e \
+  > build/profile-medians.csv
+cmp "$results/profile-medians.csv" build/profile-medians.csv
+```
+
+For new runs, supply the two build directories, suite names and revision
+labels. The [comparison tool](../../../tools/compare_profile_shootouts.py)
+requires matching CPUs, cases, profiles, call counts and checksums within
+each suite. It expects five samples per case and profile by default.
+Use `--samples` for other counts. Run both builds on the same machine
+with the same compiler and settings.
+
 | Suite | Pairs | Median absolute change |
 | --- | ---: | ---: |
 | Extensions | 206 | 1.60% |

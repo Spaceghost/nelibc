@@ -8,6 +8,8 @@ from pathlib import Path
 import statistics
 import subprocess
 
+RAW_FIELDS = ("case", "profile", "cpu", "sample", "calls", "elapsed_ns", "checksum")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -44,6 +46,8 @@ def main():
             for name, count, elapsed, checksum in csv.reader(raw.splitlines()):
                 if not name or name in seen:
                     raise ValueError(f"{profile} sample {sample}: missing or duplicate case {name!r}")
+                if not checksum.strip():
+                    raise ValueError(f"{profile} sample {sample}: missing checksum for {name}")
                 seen.add(name)
                 n, ns = int(count), int(elapsed)
                 if n <= 0 or ns <= 0:
@@ -59,7 +63,7 @@ def main():
                 raise ValueError(f"{profile} sample {sample}: changed cases {changed}")
     with args.out.open("w", newline="") as stream:
         writer = csv.writer(stream, lineterminator="\n")
-        writer.writerow(("case", "profile", "cpu", "sample", "calls", "elapsed_ns", "checksum"))
+        writer.writerow(RAW_FIELDS)
         writer.writerows(rows)
     print(f"Median ns per call on CPU {args.cpu} over {args.samples} samples")
     print("case," + ",".join(programs))
