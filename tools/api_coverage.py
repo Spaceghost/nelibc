@@ -25,7 +25,7 @@ DEFAULT_PROFILES = {
 HOST_DELEGATED = {
     name: {"zig_glibc", "gcc_glibc", "zig_musl", "tcc_glibc"}
     for name in (
-        "fork", "_Fork", "pthread_atfork", "getauxval",
+        "fork", "_Fork", "pthread_atfork", "getauxval", "secure_getenv", "__errno_location",
         "getaddrinfo", "freeaddrinfo", "gai_strerror", "getnameinfo",
         "__h_errno_location", "hstrerror", "herror",
         "sethostent", "endhostent", "gethostent", "gethostbyname", "gethostbyname2",
@@ -138,7 +138,7 @@ for name in (
     "pthread_mutex_getprioceiling", "pthread_mutex_setprioceiling",
 ):
     HOST_DELEGATED[name] = {"zig_glibc", "gcc_glibc", "tcc_glibc"}
-for name in ("__freadahead", "__freadptr", "__freadptrinc", "__fseterr"):
+for name in ("issetugid", "__freadahead", "__freadptr", "__freadptrinc", "__fseterr"):
     HOST_DELEGATED[name] = {"zig_musl"}
 SMOKE_GLOBS = ("tools/*_smoke.c", "tools/*_diff.c", "tools/*_smoke.nelua",
                "tools/*_probe.c", "tools/*_checks.h")

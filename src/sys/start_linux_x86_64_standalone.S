@@ -16,7 +16,8 @@ _start:
   cmpq $0, (%r12)
   leaq 8(%r12), %r12
   jne .Lskip_envp
-  movq %r12, nelibc_initial_auxv(%rip)
+  movq %r12, %rdi
+  call nelibc_init_auxv
   xorq %r13, %r13              # program header address
   xorq %r14, %r14              # program header count
 .Lauxv:

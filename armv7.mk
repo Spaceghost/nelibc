@@ -5,7 +5,7 @@ ARMV7_FLAGS := -U_FORTIFY_SOURCE -ffreestanding -fno-builtin -fno-stack-protecto
 	-fno-tree-loop-distribute-patterns -fno-pie -ffunction-sections -fdata-sections
 ARMV7_CFLAGS := -O2 -Wall -Wextra -Werror $(ARMV7_FLAGS) -DNELIBC_STANDALONE -Iinclude
 ARMV7_NELUA := $(addprefix $(OUT)/,$(addsuffix -armv7.o,memory string ctype inet stdlib_int))
-ARMV7_C := $(addprefix $(OUT)/,$(addsuffix -armv7.o,boot-linux linux inet_globals dns_name))
+ARMV7_C := $(addprefix $(OUT)/,$(addsuffix -armv7.o,boot-linux linux inet_globals dns_name auxv_linux))
 ARMV7_OBJS := $(OUT)/start-linux-armv7.o $(ARMV7_C) $(ARMV7_NELUA)
 ARMV7_LIB := $(OUT)/libnelibc-standalone-armv7-gcc.a
 
@@ -19,6 +19,7 @@ $(OUT)/boot-linux-armv7.o: src/sys/boot_linux_armv7.c
 $(OUT)/linux-armv7.o: src/sys/linux_armv7.c
 $(OUT)/inet_globals-armv7.o: src/inet_globals.c
 $(OUT)/dns_name-armv7.o: src/dns_name.c
+$(OUT)/auxv_linux-armv7.o: src/auxv_linux.c
 $(ARMV7_C): armv7.mk | $(OUT)
 	$(ARMV7_CC) $(ARMV7_CFLAGS) -MMD -MP -c $(filter %.c,$^) -o $@
 

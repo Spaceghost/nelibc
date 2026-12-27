@@ -14,6 +14,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+int *__errno_location(void);
 int *nelibc_errno_location(void);
 #ifdef __cplusplus
 }

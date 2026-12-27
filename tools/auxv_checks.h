@@ -1,0 +1,39 @@
+#ifndef NELIBC_AUXV_CHECKS_H
+#define NELIBC_AUXV_CHECKS_H
+
+#include "../src/sys/auxv_linux.h"
+
+/* Exercise the startup decisions without changing credentials. Restore
+ * the kernel's vector before returning to the rest of the smoke. */
+static int check_secure_env(const char *name, const nelibc_auxv_t *original)
+{
+  const char *value = getenv(name);
+  if (!value || issetugid() || secure_getenv(name) != value) return 31;
+  if (__errno_location() != &errno) return 32;
+  nelibc_auxv_t vector[] = {
+    { AT_UID, { 101 } }, { AT_EUID, { 101 } },
+    { AT_GID, { 102 } }, { AT_EGID, { 102 } },
+    { AT_SECURE, { 0 } }, { AT_NULL, { 0 } }
+  };
+  int rc = 0;
+  for (int i = 0; i < 6; ++i) {
+    errno = EINVAL;
+    if (i < 5) ++vector[i].a_un.a_val;
+    nelibc_init_auxv(vector);
+    if (i < 5) --vector[i].a_un.a_val;
+    if (issetugid() != (i < 5) || secure_getenv(name) != (i < 5 ? NULL : value) ||
+        getenv(name) != value || errno != EINVAL) {
+      rc = 33 + i;
+      break;
+    }
+  }
+  nelibc_init_auxv(original);
+  return rc;
+}
+
+static const nelibc_auxv_t *initial_vector(char **envp)
+{
+  while (*envp) ++envp;
+  return (const nelibc_auxv_t *)(envp + 1);
+}
+#endif

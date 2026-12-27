@@ -7,6 +7,7 @@
 #include <resolv.h>
 #include <stdio.h>
 #include <stdio_ext.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/auxv.h>
 #include <sys/wait.h>
@@ -103,6 +104,8 @@ int main(void)
   unsigned long page = getauxval(AT_PAGESZ);
   if (!page) return 2;
   MEASURE("getauxval", 1000000, getauxval(AT_PAGESZ), page);
+  MEASURE("getauxval_execfn", 1000000, getauxval(AT_EXECFN) != 0, 1);
+  MEASURE("getauxval_missing", 1000000, getauxval(~0UL) == 0, 1);
   enum { BYTES = 262144 };
   static char data[BYTES];
   FILE *f = tmpfile();
@@ -135,6 +138,14 @@ int main(void)
 #endif
   if (ferror(f) || fclose(f)) return 4;
   for (size_t i = 0; i < sizeof data; ++i) if (data[i] != 'x') return 5;
+
+  /* Use a fixed vector so the lookup cost is independent of the launcher. */
+  char *env[] = {"LANG=C", "USER=build", "SHELL=/bin/sh", "TIME_STYLE=iso", "TZ=UTC", NULL};
+  char **saved = environ;
+  environ = env;
+  MEASURE("getenv", 1000000, getenv("TZ") == env[4] + 3, 1);
+  MEASURE("secure_getenv", 1000000, secure_getenv("TZ") == env[4] + 3, 1);
+  environ = saved;
 #endif
   return 0;
 }

@@ -38,6 +38,14 @@ smoke-dns-name: $(addprefix $(CHECK_DIR)/dns_name_smoke-,$(CHECK_PROFILES))
 
 smoke-matrix: smoke-dns-name
 
+.PHONY: smoke-auxv
+AUXV_SMOKES := $(addprefix $(CHECK_DIR)/auxv_smoke-,$(CHECK_STATIC))
+$(AUXV_SMOKES): tools/auxv_checks.h include/sys/auxv.h
+smoke-auxv: $(AUXV_SMOKES)
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+smoke-matrix: smoke-auxv
+
 .PHONY: smoke-standalone-api
 $(CHECK_DIR)/standalone_api_smoke-%: private CHECK_FLAGS += -Wl,--wrap=nelibc_sys3
 smoke-standalone-api: $(addprefix $(CHECK_DIR)/standalone_api_smoke-,$(CHECK_STATIC))

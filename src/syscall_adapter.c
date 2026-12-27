@@ -13,6 +13,7 @@
 #include <unistd.h>
 
 #include "nelibc_sys.h"
+#include "sys/auxv_linux.h"
 
 extern long nelibc_raw_syscall6(unsigned long number, unsigned long a1, unsigned long a2,
 	unsigned long a3, unsigned long a4, unsigned long a5, unsigned long a6);
@@ -73,30 +74,6 @@ int recvmmsg(int fd, struct mmsghdr *messages, unsigned int count, int flags,
 	                          (unsigned long)flags, (uintptr_t)timeout, 0));
 }
 
-/* The initial stack retains auxv even if setenv later replaces environ. */
-#ifdef __aarch64__
-extern const Elf64_auxv_t *nelibc_initial_auxv;
-#else
-const Elf64_auxv_t *nelibc_initial_auxv;
-#endif
-
-static const Elf64_auxv_t *find_auxv(unsigned long type)
-{
-	const Elf64_auxv_t *entry = nelibc_initial_auxv;
-	if (entry == NULL) return NULL;
-	for (; entry->a_type != AT_NULL; ++entry)
-		if (entry->a_type == type) return entry;
-	return NULL;
-}
-
-unsigned long getauxval(unsigned long type)
-{
-	const Elf64_auxv_t *entry = find_auxv(type);
-	if (entry != NULL) return entry->a_un.a_val;
-	errno = ENOENT;
-	return 0;
-}
-
 #ifndef __TINYC__
 typedef int (*nelibc_vdso_getcpu_fn)(unsigned *, unsigned *, void *);
 static uintptr_t nelibc_vdso_getcpu_address;
@@ -109,7 +86,7 @@ static uintptr_t vdso_pointer(uintptr_t base, Elf64_Addr value)
 static uintptr_t find_vdso_getcpu(void)
 {
 #ifdef __x86_64__
-	const Elf64_auxv_t *entry = find_auxv(AT_SYSINFO_EHDR);
+	const Elf64_auxv_t *entry = nelibc_find_auxv(AT_SYSINFO_EHDR);
 	uintptr_t base = entry != NULL ? entry->a_un.a_val : 0;
 	if (!base) return 0;
 	const Elf64_Ehdr *eh = (const Elf64_Ehdr *)base;

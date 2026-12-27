@@ -8,24 +8,17 @@
 #include <errno.h>
 #include <linux/mman.h>
 #include <stdint.h>
-#include <sys/auxv.h>
+#include "auxv_linux.h"
 
 extern long nelibc_raw_syscall6(unsigned long, unsigned long, unsigned long,
     unsigned long, unsigned long, unsigned long, unsigned long);
 extern int main(int, char **, char **);
 char **environ;
-static const Elf32_auxv_t *initial_auxv;
 static unsigned char *tls_image;
 static _Thread_local int thread_errno;
 
 int *nelibc_errno_location(void) { return &thread_errno; }
-
-unsigned long getauxval(unsigned long type) {
-  for (const Elf32_auxv_t *p = initial_auxv; p->a_type != AT_NULL; ++p)
-    if (p->a_type == type) return p->a_un.a_val;
-  errno = ENOENT;
-  return 0;
-}
+int *__errno_location(void) { return nelibc_errno_location(); }
 
 /* Static executables have a single TLS module. This also permits objects
  * whose general-dynamic relocations were not relaxed to local-exec. */
@@ -33,7 +26,7 @@ void *__tls_get_addr(const unsigned long index[2]) {
   return tls_image + index[1];
 }
 
-static int initialize_tls(void) {
+static int initialize_tls(const Elf32_auxv_t *initial_auxv) {
   const Elf32_Phdr *ph = 0;
   unsigned count = 0, size = 0;
   for (const Elf32_auxv_t *p = initial_auxv; p->a_type != AT_NULL; ++p) {
@@ -76,7 +69,8 @@ int nelibc_boot_linux_armv7(int argc, char **argv, char **envp) {
   environ = envp;
   char **end = envp;
   while (*end) ++end;
-  initial_auxv = (const Elf32_auxv_t *)(end + 1);
-  if (initialize_tls()) return 127;
+  const Elf32_auxv_t *auxv = (const Elf32_auxv_t *)(end + 1);
+  nelibc_init_auxv(auxv);
+  if (initialize_tls(auxv)) return 127;
   return main(argc, argv, envp);
 }

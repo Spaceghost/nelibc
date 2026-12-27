@@ -17,6 +17,7 @@
 #endif
 
 extern char **environ;
+int issetugid(void);
 int _Fork(void);
 
 /* XSI crypt and encrypt, src/crypt_standalone.nelua. */

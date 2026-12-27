@@ -131,6 +131,14 @@ initial auxiliary vector even after the environment changes. A missing key
 returns zero and sets `errno` to `ENOENT`. A present key with value zero
 leaves `errno` unchanged. Hybrid profiles use the host implementation.
 
+Standalone x86-64, AArch64 and ARMv7 share `src/auxv_linux.c`. Before user
+code runs, the library records Linux's [`AT_SECURE` flag](https://man7.org/linux/man-pages/man3/getenv.3.html)
+and checks whether the real and effective user or group IDs differ. Either
+condition makes `issetugid()` return one and `secure_getenv` return null.
+The checks use synthetic vectors and run without privilege changes. Ordinary
+`getenv` remains available. The standalone `<errno.h>` declares
+`__errno_location` for consumers that need the address of `errno`.
+
 Ten older manifest rows already had matching headers, implementations, and
 exports in the current three-profile coverage scan but were still marked
 undeclared here: four `inet_*` helpers, `malloc_usable_size`, `sigaltstack`,

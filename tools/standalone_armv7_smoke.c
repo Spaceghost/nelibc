@@ -12,6 +12,7 @@
 #include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
+#include "auxv_checks.h"
 
 _Static_assert(sizeof(void *) == 4 && sizeof(long) == 4, "ARM ILP32");
 _Static_assert(LONG_BIT == 32, "ARM long width");
@@ -34,6 +35,8 @@ int main(int argc, char **argv, char **envp) {
   const char *probe = getenv("NELIBC_ARMV7_PROBE");
   if (!probe || strcmp(probe, "visible") || getenv("") ||
       getenv("NELIBC_ARMV7_PROBE=")) return 6;
+  int rc = check_secure_env("NELIBC_ARMV7_PROBE", initial_vector(envp));
+  if (rc) return rc;
   char buf[96];
   memset(buf, 'x', sizeof buf);
   strcpy(buf + 1, probe);

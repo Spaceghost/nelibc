@@ -5,6 +5,7 @@
 #include <linux/mman.h>
 #include <stdint.h>
 
+#include "auxv_linux.h"
 #include "thread_linux_aarch64.h"
 
 #define TCB_SIZE 16UL
@@ -20,7 +21,6 @@ extern fini_fn __fini_array_start[] __attribute__((weak));
 extern fini_fn __fini_array_end[] __attribute__((weak));
 extern fini_fn nelibc_exit_fini_hook;
 extern void nelibc_stdio_init(void);
-const Elf64_auxv_t *nelibc_initial_auxv;
 extern _Noreturn void exit(int);
 
 static void run_fini_array(void) {
@@ -107,7 +107,7 @@ int nelibc_boot_linux_aarch64(int argc, char **argv, char **envp) {
   struct nelibc_aarch64_tls tls;
   const Elf64_auxv_t *auxv = (const Elf64_auxv_t *)(end + 1);
 #ifdef NELIBC_STANDALONE
-  nelibc_initial_auxv = auxv;
+  nelibc_init_auxv(auxv);
 #endif
   if (find_tls_template(auxv) ||
       nelibc_aarch64_allocate_tls(&tls)) return 127;
