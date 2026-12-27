@@ -87,6 +87,14 @@ TinyCC is optional. See the [quickstart](docs/quickstart.md) for requirements
 and profile-specific commands. The 2026-11-17 integration compiler is pinned
 with an x87 argument fix; see [the compiler patch and reproducer](tools/toolchains/README.md).
 
+## Static Linux armhf programs
+
+The experimental [ARMv7-A subset](docs/linux-armv7.md) starts single-threaded
+static executables with their initial TLS image. It provides byte and string
+routines, environment lookup, a clock and basic descriptor and socket I/O.
+Run `make smoke-standalone-armv7-gcc ARMV7_RUN=qemu-arm-static` with an armhf
+cross compiler and Nelua installed.
+
 ## Build Nelua's Lua runtime against standalone Nelibc
 
 With a built x86-64 standalone Zig archive and a Spaceghost Nelua source
