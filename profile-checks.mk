@@ -125,7 +125,11 @@ extension-shootout: $(EXTENSION_BINS) tools/profile_shootout.py
 	python3 tools/profile_shootout.py --out $(OUT)/extension-shootout.csv \
 		$(foreach p,$(EXTENSION_PROFILES),$(p)=$(CHECK_DIR)/extension_bench-$(p))
 
-shootout-matrix: extension-shootout dns-packet-shootout
+.PHONY: profile-shootout-check
+profile-shootout-check:
+	python3 -B tools/test_profile_shootout.py
+
+shootout-matrix: profile-shootout-check extension-shootout dns-packet-shootout
 
 .PHONY: smoke-pty-session
 $(CHECK_DIR)/pty_session_smoke-%: private CHECK_FLAGS += -Wl,--wrap=fork,--wrap=setsid,--wrap=dup2

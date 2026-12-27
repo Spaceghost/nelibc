@@ -16,12 +16,20 @@ def main():
     parser.add_argument("--samples", type=int, default=5)
     parser.add_argument("programs", nargs="+", metavar="PROFILE=PATH")
     args = parser.parse_args()
-    programs = dict(item.split("=", 1) for item in args.programs)
-    if len(programs) != len(args.programs) or args.samples < 1:
-        parser.error("expected distinct profiles and a positive sample count")
+    programs = {}
+    for item in args.programs:
+        profile, _, path = item.partition("=")
+        if not profile or not path or profile in programs:
+            parser.error("expected distinct PROFILE=PATH arguments")
+        programs[profile] = path
+    if args.samples < 1:
+        parser.error("expected a positive sample count")
+    if args.cpu not in os.sched_getaffinity(0):
+        parser.error(f"CPU {args.cpu} is outside the current affinity mask")
     os.sched_setaffinity(0, {args.cpu})
     times = {}
     checks = {}
+    cases = {}
     rows = []
     for sample in range(1, args.samples + 1):
         # Alternate the order to distribute slow machine-wide drift.
@@ -32,7 +40,11 @@ def main():
             raw = subprocess.check_output([programs[profile]], text=True, timeout=120)
             if not raw.strip():
                 raise ValueError(f"{profile} produced no samples")
+            seen = set()
             for name, count, elapsed, checksum in csv.reader(raw.splitlines()):
+                if not name or name in seen:
+                    raise ValueError(f"{profile} sample {sample}: missing or duplicate case {name!r}")
+                seen.add(name)
                 n, ns = int(count), int(elapsed)
                 if n <= 0 or ns <= 0:
                     raise ValueError(f"invalid timing for {profile} {name}")
@@ -40,8 +52,11 @@ def main():
                     raise ValueError(f"different results for {profile} {name}")
                 times.setdefault((name, profile), []).append(ns / n)
                 rows.append((name, profile, args.cpu, sample, n, ns, checksum))
-    if any(len(values) != args.samples for values in times.values()):
-        raise ValueError("incomplete or duplicate benchmark observations")
+            # Profiles may offer different APIs, but each must run the same
+            # cases once per sample. Check before aggregating across samples.
+            if cases.setdefault(profile, seen) != seen:
+                changed = sorted(cases[profile] ^ seen)
+                raise ValueError(f"{profile} sample {sample}: changed cases {changed}")
     with args.out.open("w", newline="") as stream:
         writer = csv.writer(stream, lineterminator="\n")
         writer.writerow(("case", "profile", "cpu", "sample", "calls", "elapsed_ns", "checksum"))
