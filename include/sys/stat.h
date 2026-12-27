@@ -130,6 +130,11 @@ struct stat {
 #ifndef S_ISSOCK
 #define S_ISSOCK(mode) (((mode) & S_IFMT) == S_IFSOCK)
 #endif
+/* Linux gives these objects no distinct stat file type. */
+#define S_TYPEISMQ(buf) ((void)(buf), 0)
+#define S_TYPEISSEM(buf) ((void)(buf), 0)
+#define S_TYPEISSHM(buf) ((void)(buf), 0)
+
 #ifndef UTIME_NOW
 #define UTIME_NOW  ((1L << 30) - 1L)
 #endif

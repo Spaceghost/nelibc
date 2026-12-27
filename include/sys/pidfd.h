@@ -2,12 +2,7 @@
 #define NELIBC_SYS_PIDFD_WRAPPER_H
 
 #include <fcntl.h>
-#ifdef NELIBC_STANDALONE
-#include <sys/types.h>
-#include <signal.h>
-struct siginfo;
-typedef struct siginfo siginfo_t;
-#elif defined(__GLIBC__)
+#if defined(__GLIBC__) && !defined(NELIBC_STANDALONE)
 #include_next <sys/pidfd.h>
 #else
 #include <sys/types.h>

@@ -14,10 +14,6 @@
 #define SCHED_IDLE 5
 #define SCHED_RESET_ON_FORK 0x40000000
 
-struct sched_param {
-  int sched_priority;
-};
-
 #define CPU_SETSIZE 1024
 #define __NELIBC_CPU_BITS (8 * sizeof(unsigned long))
 

@@ -69,8 +69,8 @@ struct rusage {
 int getrlimit(int resource, struct rlimit *limits);
 int setrlimit(int resource, const struct rlimit *limits);
 int getrusage(int who, struct rusage *usage);
-int getpriority(int which, int who);
-int setpriority(int which, int who, int priority);
+int getpriority(int which, id_t who);
+int setpriority(int which, id_t who, int priority);
 int prlimit(pid_t pid, int resource, const struct rlimit *new_limit,
             struct rlimit *old_limit);
 

@@ -12,6 +12,8 @@ struct dirent {
   char d_name[256];
 };
 typedef struct __dirstream DIR;
+int readdir_r(DIR *__restrict dirp, struct dirent *__restrict entry,
+              struct dirent **__restrict result);
 
 #ifndef DT_UNKNOWN
 #define DT_UNKNOWN 0

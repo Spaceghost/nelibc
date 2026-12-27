@@ -7,8 +7,6 @@
 #include <sys/socket.h>
 #include <arpa/inet.h>
 
-typedef uint16_t in_port_t;
-
 struct sockaddr_in {
   sa_family_t sin_family;
   in_port_t sin_port;
@@ -57,6 +55,7 @@ struct group_source_req {
   struct sockaddr_storage gsr_source;
 };
 
+#define IPPORT_RESERVED 1024
 #define IPPROTO_IP 0
 #define IPPROTO_ICMP 1
 #define IPPROTO_TCP 6
@@ -98,13 +97,57 @@ extern const struct in6_addr in6addr_loopback;
 #define IPV6_RECVERR 25
 #define IPV6_V6ONLY 26
 
-#define IN6_IS_ADDR_UNSPECIFIED(a) \
-  ((a)->s6_addr32[0] == 0 && (a)->s6_addr32[1] == 0 && \
-   (a)->s6_addr32[2] == 0 && (a)->s6_addr32[3] == 0)
-#define IN6_IS_ADDR_LOOPBACK(a) \
-  ((a)->s6_addr32[0] == 0 && (a)->s6_addr32[1] == 0 && \
-   (a)->s6_addr32[2] == 0 && (a)->s6_addr[12] == 0 && \
-   (a)->s6_addr[13] == 0 && (a)->s6_addr[14] == 0 && (a)->s6_addr[15] == 1)
+/* Inspect network-order bytes and evaluate each public argument once. */
+static inline int __nelibc_in6_prefix96_zero(const struct in6_addr *a)
+{
+  return !(a->s6_addr32[0] | a->s6_addr32[1] | a->s6_addr32[2]);
+}
+
+static inline int __nelibc_in6_unspecified(const struct in6_addr *a)
+{
+  return __nelibc_in6_prefix96_zero(a) && !a->s6_addr32[3];
+}
+
+static inline int __nelibc_in6_loopback(const struct in6_addr *a)
+{
+  return __nelibc_in6_prefix96_zero(a) && !a->s6_addr16[6] &&
+         !a->s6_addr[14] && a->s6_addr[15] == 1;
+}
+
+static inline int __nelibc_in6_v4mapped(const struct in6_addr *a)
+{
+  return !(a->s6_addr32[0] | a->s6_addr32[1] | a->s6_addr16[4]) &&
+         a->s6_addr16[5] == 0xffff;
+}
+
+static inline int __nelibc_in6_v4compat(const struct in6_addr *a)
+{
+  return __nelibc_in6_prefix96_zero(a) &&
+         (a->s6_addr16[6] || a->s6_addr[14] || a->s6_addr[15] > 1);
+}
+
+static inline int __nelibc_in6_local(const struct in6_addr *a, unsigned scope)
+{
+  return a->s6_addr[0] == 0xfe && (a->s6_addr[1] & 0xc0) == scope;
+}
+
+static inline int __nelibc_in6_mc(const struct in6_addr *a, unsigned scope)
+{
+  return a->s6_addr[0] == 0xff && (a->s6_addr[1] & 15) == scope;
+}
+
+#define IN6_IS_ADDR_UNSPECIFIED(a) __nelibc_in6_unspecified(a)
+#define IN6_IS_ADDR_LOOPBACK(a) __nelibc_in6_loopback(a)
+#define IN6_IS_ADDR_V4MAPPED(a) __nelibc_in6_v4mapped(a)
+#define IN6_IS_ADDR_V4COMPAT(a) __nelibc_in6_v4compat(a)
+#define IN6_IS_ADDR_LINKLOCAL(a) __nelibc_in6_local((a), 0x80)
+#define IN6_IS_ADDR_SITELOCAL(a) __nelibc_in6_local((a), 0xc0)
+#define IN6_IS_ADDR_MULTICAST(a) ((a)->s6_addr[0] == 0xff)
+#define IN6_IS_ADDR_MC_NODELOCAL(a) __nelibc_in6_mc((a), 1)
+#define IN6_IS_ADDR_MC_LINKLOCAL(a) __nelibc_in6_mc((a), 2)
+#define IN6_IS_ADDR_MC_SITELOCAL(a) __nelibc_in6_mc((a), 5)
+#define IN6_IS_ADDR_MC_ORGLOCAL(a) __nelibc_in6_mc((a), 8)
+#define IN6_IS_ADDR_MC_GLOBAL(a) __nelibc_in6_mc((a), 14)
 
 #else
 

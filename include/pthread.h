@@ -10,91 +10,13 @@
 #include <limits.h>
 #include <sched.h>
 #include <signal.h>
+#include <sys/types.h>
 #include <time.h>
 
-typedef struct __nelibc_pthread *pthread_t;
 int pthread_kill(pthread_t thread, int signal);
 int pthread_atfork(void (*prepare)(void), void (*parent)(void),
                    void (*child)(void));
 int pthread_getcpuclockid(pthread_t thread, clockid_t *clock_id);
-typedef volatile int pthread_spinlock_t;
-typedef unsigned int pthread_key_t;
-typedef int pthread_once_t;
-typedef struct {
-  uintptr_t __magic;
-  int __detachstate;
-  int __scope;
-  size_t __stacksize;
-  size_t __guardsize;
-  int __inheritsched;
-  int __schedpolicy;
-  struct sched_param __schedparam;
-  void *__stackaddr;
-} pthread_attr_t;
-typedef struct {
-  uintptr_t __magic;
-  int __type;
-  int __pshared;
-  int __robust;
-  int __protocol;
-  int __prioceiling;
-} pthread_mutexattr_t;
-typedef struct {
-  uintptr_t __magic;
-  int __pshared;
-  clockid_t __clock;
-} pthread_condattr_t;
-typedef struct {
-  uintptr_t __magic;
-  int __state;
-  int __type;
-  int __owner;
-  int __count;
-  int __pshared;
-  int __robust;
-  int __robust_state;
-  int __protocol;
-  void *__robust_next;
-  int __prioceiling;
-  void *__protect_next;
-} pthread_mutex_t;
-typedef struct {
-  uintptr_t __magic;
-  int __sequence;
-  int __waiters;
-  int __pshared;
-  clockid_t __clock;
-} pthread_cond_t;
-typedef struct {
-  uintptr_t __magic;
-  int __pshared;
-} pthread_barrierattr_t;
-typedef struct {
-  uintptr_t __magic;
-  int __count;
-  int __arrived;
-  int __generation;
-  int __pshared;
-} pthread_barrier_t;
-typedef struct {
-  uintptr_t __magic;
-  int __pshared;
-  int __kind;
-} pthread_rwlockattr_t;
-typedef struct {
-  uintptr_t __magic;
-  int __state;
-  int __writer;
-  int __waiting_writers;
-  int __sequence;
-  int __pshared;
-  int __kind;
-  int __rt_waiting_writers;
-  int __waiting_writer_priority_counts[99];
-  int __waiting_readers;
-  int __rt_waiting_readers;
-  int __waiting_reader_priority_counts[99];
-} pthread_rwlock_t;
 
 #define PTHREAD_CREATE_JOINABLE 0
 #define PTHREAD_CREATE_DETACHED 1

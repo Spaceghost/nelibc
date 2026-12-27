@@ -3,8 +3,11 @@
 # against a Nelibc standalone archive, then compare the failing set with
 # tools/libc_test_expected_standalone_<cc>.txt.
 #
-# usage: tools/libc_test_standalone.sh CC LIBC_TEST_CHECKOUT [OUTPUT_DIR]
+# usage: tools/libc_test_standalone.sh [--api] CC LIBC_TEST_CHECKOUT [OUTPUT_DIR]
 #   CC  gcc | zig     build/libnelibc-standalone-<cc>.a
+#
+#   --api    compile the individual api/ header checks instead of running
+#            programs. Compare against libc_test_expected_api_<cc>.txt.
 #
 # libc-test's own Makefile assumes a hosted toolchain, so this driver compiles
 # each functional/, regression/ and math/ test itself (docs/libc-test.md,
@@ -37,7 +40,7 @@
 set -eu
 
 usage() {
-  echo "usage: $0 gcc|zig LIBC_TEST_CHECKOUT [OUTPUT_DIR]" >&2
+  echo "usage: $0 [--api] gcc|zig LIBC_TEST_CHECKOUT [OUTPUT_DIR]" >&2
   exit 2
 }
 
@@ -51,8 +54,20 @@ if [ "${1:-}" = "--one" ]; then
   case $name in
     functional/tls_align) extra=src/functional/tls_align_dso.o ;;
   esac
-  # shellcheck disable=SC2086
-  if ! $SA_CC $SA_CFLAGS -c -o "$o" "src/$name.c" > "$o.err" 2>&1; then
+  compile_test() {
+    # GCC only supplies the C99 implicit return 0 from main in hosted mode.
+    # Preprocess with freestanding headers first. The second pass reads
+    # preprocessed C and cannot search the host's include directories.
+    if [ "$SA_MODE" = runtime ] && [ "$SA_COMPILER" = gcc ]; then
+      $SA_CC $SA_CFLAGS -E -o "$o.i" "src/$name.c" || return 1
+      status=0
+      $SA_CC $SA_CFLAGS -fhosted -fno-builtin -c -o "$o" "$o.i" || status=$?
+      rm -f "$o.i"
+      return "$status"
+    fi
+    $SA_CC $SA_CFLAGS -c -o "$o" "src/$name.c"
+  }
+  if ! compile_test > "$o.err" 2>&1; then
     detail=$(sed -n \
       -e "s/.*fatal error: \([^:]*\): No such file or directory.*/header:\1/p" \
       -e "s/.*fatal error: '\([^']*\)' file not found.*/header:\1/p" \
@@ -64,6 +79,10 @@ if [ "${1:-}" = "--one" ]; then
       "$o.err" | sort -u | tr '\n' ' ')
     [ -n "$detail" ] || detail="other:$(grep -m1 'error' "$o.err" | sed 's/^[^ ]* //' | tr '\t' ' ')"
     printf '%s\tbuild\t%s\n' "$name" "$detail"
+    exit 0
+  fi
+  if [ "$SA_MODE" = api ]; then
+    printf '%s\tpass\t\n' "$name"
     exit 0
   fi
   # shellcheck disable=SC2086
@@ -86,13 +105,18 @@ if [ "${1:-}" = "--one" ]; then
     rm -f "$o" "$exe"
     exit 0
   fi
-  src/common/runtest.exe -w '' "$exe" > "src/$name.err" 2>&1 || true
+  status=0
+  src/common/runtest.exe -w '' "$exe" > "src/$name.err" 2>&1 || status=$?
   [ -n "${KEEP_BINARIES:-}" ] || rm -f "$o" "$exe"
   # A test that fails after printing a line with no newline leaves the FAIL
   # marker glued to its output, so match it anywhere on the line.
   verdict=$(grep -o "FAIL src/$name\\.exe \\[[^]]*\\]" "src/$name.err" | head -1 | sed 's/.*\[\(.*\)\]/\1/')
   case $verdict in
-    '') printf '%s\tpass\t\n' "$name" ;;
+    '') if [ "$status" -eq 0 ]; then
+          printf '%s\tpass\t\n' "$name"
+        else
+          printf '%s\tcrash\trunner status %s\n' "$name" "$status"
+        fi ;;
     status*) printf '%s\tfail\t%s\n' "$name" "$verdict" ;;
     'timed out') printf '%s\ttimeout\t\n' "$name" ;;
     signal*) printf '%s\tcrash\t%s\n' "$name" "$verdict" ;;
@@ -101,12 +125,22 @@ if [ "${1:-}" = "--one" ]; then
   exit 0
 fi
 
+SA_MODE=runtime
+if [ "${1:-}" = --api ]; then SA_MODE=api; shift; fi
 [ "$#" -ge 2 ] || usage
 CCNAME=$1
 SRC=$2
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 OUT=${3:-$ROOT/build/libc-test-standalone-$CCNAME}
 EXPECTED=$ROOT/tools/libc_test_expected_standalone_$CCNAME.txt
+SUITE="standalone $CCNAME"
+DIRS="common functional regression math"
+if [ "$SA_MODE" = api ]; then
+  SUITE="standalone API $CCNAME"
+  OUT=${3:-$ROOT/build/libc-test-api-$CCNAME}
+  EXPECTED=$ROOT/tools/libc_test_expected_api_$CCNAME.txt
+  DIRS="common api"
+fi
 ARCHIVE=${NELIBC_ARCHIVE:-$ROOT/build/libnelibc-standalone-$CCNAME.a}
 case $ARCHIVE in /*) ;; *) ARCHIVE=$PWD/$ARCHIVE ;; esac
 LIBC_TEST_FLAGS="-std=c99 -D_POSIX_C_SOURCE=200809L -Wall -Wno-unused-function \
@@ -129,7 +163,7 @@ case $CCNAME in
 esac
 NM=${NM:-nm}
 [ -d "$SRC/src/functional" ] || { echo "$SRC is not a libc-test checkout" >&2; exit 2; }
-[ -f "$ARCHIVE" ] || { echo "missing $ARCHIVE; run make $ARCHIVE first" >&2; exit 2; }
+[ "$SA_MODE" = api ] || [ -f "$ARCHIVE" ] || { echo "missing $ARCHIVE; run make $ARCHIVE first" >&2; exit 2; }
 UAPI_SRC=${UAPI_INCLUDE:-/usr/include}
 for d in linux asm-generic; do
   [ -d "$UAPI_SRC/$d" ] || { echo "no Linux UAPI headers at $UAPI_SRC/$d (set UAPI_INCLUDE)" >&2; exit 2; }
@@ -147,7 +181,7 @@ ln -s "$UAPI_ASM" "$OUT/uapi/asm"
 # Copy the sources only: a checkout that was built before holds stale objects.
 (cd "$SRC/src" && tar cf - --exclude='*.o' --exclude='*.lo' --exclude='*.so' \
   --exclude='*.a' --exclude='*.exe' --exclude='*.err' --exclude=REPORT \
-  common functional regression math) | (cd "$OUT/src" && tar xf -)
+  --exclude=options.h $DIRS) | (cd "$OUT/src" && tar xf -)
 cd "$OUT"
 
 SA_CFLAGS="$LIBC_TEST_FLAGS -DNELIBC_STANDALONE -nostdinc $CCINC -I$ROOT/include \
@@ -156,38 +190,70 @@ SA_LDFLAGS="-nostdlib -static -no-pie -fno-pie -fno-sanitize=all -Wl,-e,_start \
 -Wl,--build-id=none $TARGET_FLAGS"
 LC_ALL=C
 export LC_ALL
-
-# libc-test's support library: every source except the runner. A support
-# file that does not compile is left out and reported; a test that needs it
-# then fails to link on its t_* symbol.
 : > common.log
-objs=
-for f in src/common/*.c; do
-  b=${f%.c}
-  [ "$b" = src/common/runtest ] && continue
+
+if [ "$SA_MODE" = api ]; then
+  # libc-test does not include every installed Linux or extension header.
+  # Check that each public wrapper can stand alone without host headers.
+  mkdir headers
+  count=0
+  for path in "$ROOT"/include/*.h "$ROOT"/include/*/*.h; do
+    header=${path#"$ROOT/include/"}
+    case "$header" in nelibc_*) continue ;; esac
+    printf '#include <%s>\n' "$header" > headers/check.c
+    if ! $CC $SA_CFLAGS -D_GNU_SOURCE -Werror -c headers/check.c -o headers/check.o \
+        > headers/check.log 2>&1; then
+      echo "standalone header failed: $header" >&2
+      cat headers/check.log >&2
+      exit 1
+    fi
+    count=$((count+1))
+  done
+  echo "checked $count isolated public headers with $CCNAME"
+
+  SA_CFLAGS="$SA_CFLAGS -D_XOPEN_SOURCE=700 -D_FILE_OFFSET_BITS=64 -Werror"
+  # Generate option groups from the standalone <unistd.h>, as in libc-test.
+  $CC $SA_CFLAGS -E -x c - < src/common/options.h.in > options.i
+  awk '/optiongroups_unistd_end/ {s=1; next}
+       !s || !NF || /^#/ {next}
+       !a {a=$1; if(NF==1)next}
+       {print "#define "a" "$NF; a=""}' options.i > src/common/options.h
+  (cd src && ls api/*.c) | sed -e '/^api\/main\.c$/d' -e 's/\.c$//' > tests.txt
+  [ -s tests.txt ] || { echo "no libc-test API files" >&2; exit 2; }
+else
+  # libc-test's support library: every source except the runner. A support
+  # file that does not compile is left out and reported; a test that needs it
+  # then fails to link on its t_* symbol.
+  objs=
+  for f in src/common/*.c; do
+    b=${f%.c}
+    [ "$b" = src/common/runtest ] && continue
+    # shellcheck disable=SC2086
+    if $CC $SA_CFLAGS -c -o "$b.o" "$f" > "$b.o.err" 2>&1; then
+      objs="$objs $b.o"
+    else
+      echo "common: ${b#src/} does not compile: $(grep -m1 error "$b.o.err")" >> common.log
+    fi
+  done
   # shellcheck disable=SC2086
-  if $CC $SA_CFLAGS -c -o "$b.o" "$f" > "$b.o.err" 2>&1; then
-    objs="$objs $b.o"
-  else
-    echo "common: ${b#src/} does not compile: $(grep -m1 error "$b.o.err")" >> common.log
-  fi
-done
-# shellcheck disable=SC2086
-ar rc src/common/libtest.a $objs
-# shellcheck disable=SC2086
-$CC $SA_CFLAGS -c -o src/common/runtest.o src/common/runtest.c > src/common/runtest.o.err 2>&1 &&
-  $CC $SA_LDFLAGS -o src/common/runtest.exe src/common/runtest.o src/common/libtest.a \
-    -Wl,--whole-archive "$ARCHIVE" -Wl,--no-whole-archive > src/common/runtest.ld.err 2>&1 ||
-  { echo "the runner did not build; see $OUT/src/common/runtest.*err" >&2; exit 2; }
-[ -z "$($NM -u src/common/runtest.exe)" ] || { echo "the runner has undefined symbols" >&2; exit 2; }
-# shellcheck disable=SC2086
-$CC $SA_CFLAGS -c -o src/functional/tls_align_dso.o src/functional/tls_align_dso.c \
-  > src/functional/tls_align_dso.o.err 2>&1 || true
+  ar rc src/common/libtest.a $objs
+  # shellcheck disable=SC2086
+  $CC $SA_CFLAGS -c -o src/common/runtest.o src/common/runtest.c > src/common/runtest.o.err 2>&1 &&
+    $CC $SA_LDFLAGS -o src/common/runtest.exe src/common/runtest.o src/common/libtest.a \
+      -Wl,--whole-archive "$ARCHIVE" -Wl,--no-whole-archive > src/common/runtest.ld.err 2>&1 ||
+    { echo "the runner did not build; see $OUT/src/common/runtest.*err" >&2; exit 2; }
+  [ -z "$($NM -u src/common/runtest.exe)" ] || { echo "the runner has undefined symbols" >&2; exit 2; }
+  # shellcheck disable=SC2086
+  $CC $SA_CFLAGS -c -o src/functional/tls_align_dso.o src/functional/tls_align_dso.c \
+    > src/functional/tls_align_dso.o.err 2>&1 || true
 
-# Tests: every .c in the three directories except the shared-object helpers.
-(cd src && ls functional/*.c regression/*.c math/*.c) | sed 's/\.c$//' |
-  grep -v '_dso$' > tests.txt
+  # Tests: every .c in the three directories except the shared-object helpers.
+  (cd src && ls functional/*.c regression/*.c math/*.c) | sed 's/\.c$//' |
+    grep -v '_dso$' > tests.txt
+fi
 
+SA_COMPILER=$CCNAME
+export SA_MODE SA_COMPILER
 SA_OUT=$OUT SA_CC=$CC SA_CFLAGS=$SA_CFLAGS SA_LDFLAGS=$SA_LDFLAGS SA_ARCHIVE=$ARCHIVE SA_NM=$NM
 export SA_OUT SA_CC SA_CFLAGS SA_LDFLAGS SA_ARCHIVE SA_NM
 xargs -P "${JOBS:-$(nproc)}" -n 1 sh "$ROOT/tools/libc_test_standalone.sh" --one \
@@ -196,7 +262,7 @@ xargs -P "${JOBS:-$(nproc)}" -n 1 sh "$ROOT/tools/libc_test_standalone.sh" --one
   { echo "results.tsv has $(wc -l < results.tsv) rows for $(wc -l < tests.txt) tests" >&2; exit 2; }
 
 {
-  echo "libc-test standalone $CCNAME: $(wc -l < tests.txt) tests"
+  echo "libc-test $SUITE: $(wc -l < tests.txt) tests"
   cut -f2 results.tsv | sort | uniq -c | sort -rn
   cat common.log
   echo
@@ -232,7 +298,7 @@ awk 'NR == FNR { e[$0]; next } !($0 in e) { print $1 }' "$([ -f "$EXPECTED" ] &&
   sort -u | comm -12 - expected.names > changed-category.txt
 pick() { awk 'NR == FNR { n[$1]; next } ($1 in n)' "$1" failures.txt | sed 's/^/  /'; }
 
-echo "libc-test standalone $CCNAME: $(wc -l < tests.txt) tests, $(wc -l < failures.names) failing, $(wc -l < expected.names) expected"
+echo "libc-test $SUITE: $(wc -l < tests.txt) tests, $(wc -l < failures.names) failing, $(wc -l < expected.names) expected"
 cut -f2 results.tsv | sort | uniq -c | sort -rn | sed 's/^ */  /'
 [ ! -s common.log ] || sed 's/^/  /' common.log
 if [ -s changed-category.txt ]; then

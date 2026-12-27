@@ -648,8 +648,9 @@ local function getwchar_unlocked(): cuint <cexport, codename 'getwchar_unlocked'
   return fgetwc_unlocked(&stdin_FILE)
 end
 
-local function fputwc_unlocked(wide: cuint, stream: *FILE): cuint
+local function fputwc_unlocked(wc: cwchar_t, stream: *FILE): cuint
     <cexport, codename 'fputwc_unlocked'>
+  local wide = (@cuint)(wc)
   if stream_orient(stream, 1) < 0 then return ~0_cuint end
   if stream.fd == -7 then
     local position: csize = stream.read_position
@@ -706,27 +707,27 @@ local function fputwc_unlocked(wide: cuint, stream: *FILE): cuint
   return wide
 end
 
-local function fputwc(wide: cuint, stream: *FILE): cuint <cexport, codename 'fputwc'>
+local function fputwc(wide: cwchar_t, stream: *FILE): cuint <cexport, codename 'fputwc'>
   stream_lock(stream)
   local result: cuint = fputwc_unlocked(wide, stream)
   stream_unlock(stream)
   return result
 end
 
-local function putwc(wide: cuint, stream: *FILE): cuint <cexport, codename 'putwc'>
+local function putwc(wide: cwchar_t, stream: *FILE): cuint <cexport, codename 'putwc'>
   return fputwc(wide, stream)
 end
 
-local function putwc_unlocked(wide: cuint, stream: *FILE): cuint
+local function putwc_unlocked(wide: cwchar_t, stream: *FILE): cuint
     <cexport, codename 'putwc_unlocked'>
   return fputwc_unlocked(wide, stream)
 end
 
-local function putwchar(wide: cuint): cuint <cexport, codename 'putwchar'>
+local function putwchar(wide: cwchar_t): cuint <cexport, codename 'putwchar'>
   return fputwc(wide, &stdout_FILE)
 end
 
-local function putwchar_unlocked(wide: cuint): cuint
+local function putwchar_unlocked(wide: cwchar_t): cuint
     <cexport, codename 'putwchar_unlocked'>
   return fputwc_unlocked(wide, &stdout_FILE)
 end
@@ -762,7 +763,7 @@ local function fputws_unlocked(input: *const [0]cint, stream: *FILE): cint
   if input == nilptr then return -1 end
   local index: csize = 0
   while input[index] ~= 0 do
-    if fputwc_unlocked((@cuint)(input[index]), stream) == ~0_cuint then return -1 end
+    if fputwc_unlocked((@cwchar_t)(input[index]), stream) == ~0_cuint then return -1 end
     index = index + 1
   end
   return 0

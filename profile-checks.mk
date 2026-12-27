@@ -37,3 +37,10 @@ smoke-dns-name: $(addprefix $(CHECK_DIR)/dns_name_smoke-,$(CHECK_PROFILES))
 	done
 
 smoke-matrix: smoke-dns-name
+
+.PHONY: smoke-standalone-api
+$(CHECK_DIR)/standalone_api_smoke-%: private CHECK_FLAGS += -Wl,--wrap=nelibc_sys3
+smoke-standalone-api: $(addprefix $(CHECK_DIR)/standalone_api_smoke-,$(CHECK_STATIC))
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+smoke-matrix: smoke-standalone-api

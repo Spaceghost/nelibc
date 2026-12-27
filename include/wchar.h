@@ -10,6 +10,7 @@
 
 #include <stddef.h>
 #include <stdarg.h>
+#include <stdint.h>
 
 typedef unsigned int wint_t;
 typedef union {
@@ -20,7 +21,7 @@ typedef union {
 
 #define WEOF ((wint_t)0xffffffffU)
 
-struct nelibc_FILE;
+typedef struct nelibc_FILE FILE;
 int fwide(struct nelibc_FILE *, int);
 wint_t fgetwc(struct nelibc_FILE *);
 wint_t fgetwc_unlocked(struct nelibc_FILE *);
@@ -28,12 +29,12 @@ wint_t getwc(struct nelibc_FILE *);
 wint_t getwc_unlocked(struct nelibc_FILE *);
 wint_t getwchar(void);
 wint_t getwchar_unlocked(void);
-wint_t fputwc(wint_t, struct nelibc_FILE *);
-wint_t fputwc_unlocked(wint_t, struct nelibc_FILE *);
-wint_t putwc(wint_t, struct nelibc_FILE *);
-wint_t putwc_unlocked(wint_t, struct nelibc_FILE *);
-wint_t putwchar(wint_t);
-wint_t putwchar_unlocked(wint_t);
+wint_t fputwc(wchar_t, struct nelibc_FILE *);
+wint_t fputwc_unlocked(wchar_t, struct nelibc_FILE *);
+wint_t putwc(wchar_t, struct nelibc_FILE *);
+wint_t putwc_unlocked(wchar_t, struct nelibc_FILE *);
+wint_t putwchar(wchar_t);
+wint_t putwchar_unlocked(wchar_t);
 wint_t ungetwc(wint_t, struct nelibc_FILE *);
 wchar_t *fgetws(wchar_t *restrict, int, struct nelibc_FILE *restrict);
 wchar_t *fgetws_unlocked(wchar_t *restrict, int, struct nelibc_FILE *restrict);

@@ -9,6 +9,30 @@ libc's (the glibc baseline below tells them apart), and against the
 standalone archives, where every symbol and header is Nelibc's
 ("Standalone profile" below).
 
+## Current results
+
+On bak with libc-test at `63e36e9`, the x86-64 hybrid runs have 28 expected
+failure entries with GCC and 32 with Zig. Both standalone profiles pass 339
+of 343 runtime tests. The remaining four depend on a dynamic loader.
+
+The standalone targets also run `libc-test-api-gcc` and `libc-test-api-zig`.
+These targets compile the 78 individual `api/*.c` probes, excluding the
+aggregate `main.c`, with isolated standalone headers, C99, `_XOPEN_SOURCE=700`,
+64-bit file offsets and warnings as errors. The driver generates `options.h`
+from Nelibc's `<unistd.h>`. Each public header also compiles on its own
+with `_GNU_SOURCE`. These checks cover declarations only. The
+`tools/libc_test_expected_api_<cc>.txt` lists track failures separately from
+runtime tests. New failures stop the gate. Per-file diagnostics are under
+`build/libc-test-api-<cc>/src/api/`.
+
+GCC compiles 66 files and Zig compiles 62. Zig rejects the boolean switch
+expressions in the `iso646`, `stdlib`, `sys_stat` and `sys_wait` probes with
+`-Wswitch-bool`. Shared gaps include optional headers, legacy network and
+signal APIs, the Linux socket length types, and `gets`, `tmpnam` and
+`tempnam`. The smoke target `smoke-standalone-api` checks runtime behavior for
+the IPv6 predicates, unsigned priority IDs, wide character transforms and
+`readdir_r` in all three x86-64 standalone archives.
+
 ## Running it
 
 ```sh
@@ -248,7 +272,10 @@ helpers). It copies `src/common`, `functional`, `regression` and `math` into
   -fno-builtin -frounding-math -Werror=implicit-function-declaration` and
   the rest of `Makefile`/`config.mak.def`) minus the glibc-specific
   `-D_FILE_OFFSET_BITS=64`, plus the standalone smokes' `-DNELIBC_STANDALONE
-  -ffreestanding -fno-stack-protector -fno-pie`.
+  -ffreestanding -fno-stack-protector -fno-pie`. GCC preprocesses each
+  runtime test with those flags before compiling the resulting C with
+  `-fhosted -fno-builtin`. This gives `main` its C99 implicit zero return,
+  needed by `functional/mntent`, without adding host headers or libraries.
 - **Link: as the standalone smokes link.** `-nostdlib -static -no-pie
   -Wl,-e,_start`, Nelibc's own `_start`, the archive inside
   `--whole-archive`, no libgcc, no host libc. A binary with any `nm -u`
@@ -998,9 +1025,8 @@ SysV IPC, `iconv`, `getpwnam_r`).
 - Static hybrid test binaries (see above).
 - The standalone TinyCC archive: no `libc-test-standalone-tcc` target (the
   container's TinyCC 0.9.27 cannot build the TinyCC profile).
-- libc-test's `api/` header tests and `musl/` internal tests in the standalone
-  profile: the standalone driver runs only `functional`, `regression` and
-  `math`.
+- libc-test's `musl/` internal tests in the standalone profile.
+
 ## Standalone dynamic loading
 
 The standalone `dlfcn.h` and loader stubs let projects such as libuv link.

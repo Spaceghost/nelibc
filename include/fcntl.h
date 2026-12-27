@@ -6,6 +6,12 @@
 #include <stddef.h>
 #include <sys/types.h>
 #include <linux/fcntl.h>
+#include <sys/stat.h>
+#include "nelibc_seek.h"
+
+#define O_TTY_INIT 0
+#define O_EXEC O_PATH
+#define O_SEARCH O_PATH
 
 int fcntl(int fd, int command, ...);
 int open(const char *pathname, int flags, ...);

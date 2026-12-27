@@ -3754,6 +3754,37 @@ local function towupper_l(value: cwchar_t, locale: pointer): cwchar_t
   return towupper_for_mode(value, mode)
 end
 
+-- The C and UTF-8 locales support the same two transform descriptors.
+-- The conversion uses the caller's current or explicitly supplied locale.
+local function wctrans(name: *const [0]cchar): culong <cexport, codename 'wctrans'>
+  if name == nilptr then return 0 end
+  if nelibc_locale_name_is(name, "tolower") then return 1 end
+  if nelibc_locale_name_is(name, "toupper") then return 2 end
+  return 0
+end
+
+local function wctrans_l(name: *const [0]cchar, locale: pointer): culong
+    <cexport, codename 'wctrans_l'>
+  if nelibc_locale_ctype_mode(locale) < 0 then return 0 end
+  return wctrans(name)
+end
+
+local function towctrans_for_mode(value: cuint, desc: culong, mode: cint): cuint <inline>
+  if mode < 0 or value > 0x10ffff then return value end
+  if desc == 1 then return (@cuint)(towlower_for_mode((@cwchar_t)(value), mode)) end
+  if desc == 2 then return (@cuint)(towupper_for_mode((@cwchar_t)(value), mode)) end
+  return value
+end
+
+local function towctrans(value: cuint, desc: culong): cuint <cexport, codename 'towctrans'>
+  return towctrans_for_mode(value, desc, nelibc_multibyte_mode())
+end
+
+local function towctrans_l(value: cuint, desc: culong, locale: pointer): cuint
+    <cexport, codename 'towctrans_l'>
+  return towctrans_for_mode(value, desc, nelibc_locale_ctype_mode(locale))
+end
+
 local function wctype_isin(value: cwchar_t, ranges: *[0]cuint,
     count: csize): boolean <inline>
   if value < 0 or value > 0x10ffff or (value >= 0xd800 and value <= 0xdfff) then

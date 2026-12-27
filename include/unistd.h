@@ -5,6 +5,7 @@
 
 /* Hybrid callers keep host declarations while Nelibc replaces functions. */
 #ifdef NELIBC_STANDALONE
+#include "nelibc_seek.h"
 #ifndef STDIN_FILENO
 #define STDIN_FILENO 0
 #endif

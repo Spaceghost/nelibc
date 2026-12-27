@@ -1,5 +1,4 @@
 functional/dlopen [crash]
-functional/mntent [fail]
 functional/tls_align_dlopen [fail]
 functional/tls_init_dlopen [crash]
 regression/tls_get_new-dtv [crash]

@@ -5,13 +5,13 @@
 #include <stdarg.h>
 #include <wchar.h>
 
-#ifndef SEEK_SET
-#define SEEK_SET 0
-#define SEEK_CUR 1
-#define SEEK_END 2
-#endif
+#include <sys/types.h>
+#include "nelibc_seek.h"
 
-typedef struct nelibc_FILE {
+#define FILENAME_MAX 4096
+#define FOPEN_MAX 16
+
+struct nelibc_FILE {
   int fd;
   unsigned int flags;
   int pushback_value;
@@ -35,7 +35,7 @@ typedef struct nelibc_FILE {
   int wide_pushback_value;
   unsigned char scan_pushback[8];
   int scan_pushback_length;
-} FILE;
+};
 
 typedef long fpos_t;
 

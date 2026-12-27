@@ -1247,6 +1247,15 @@ libc-test-standalone-gcc: $(OUT)/libnelibc-standalone-gcc.a tools/libc_test_stan
 libc-test-standalone-zig: $(OUT)/libnelibc-standalone-zig.a tools/libc_test_standalone.sh tools/libc_test_expected_standalone_zig.txt
 	ZIG="$(ZIG)" ZIGFLAGS="$(ZIGFLAGS)" NELIBC_ARCHIVE="$(abspath $<)" tools/libc_test_standalone.sh zig "$(LIBC_TEST)" $(OUT)/libc-test-standalone-zig
 
+.PHONY: libc-test-api-gcc libc-test-api-zig
+libc-test-api-gcc:
+	tools/libc_test_standalone.sh --api gcc "$(LIBC_TEST)" $(OUT)/$@
+libc-test-api-zig:
+	ZIG="$(ZIG)" ZIGFLAGS="$(ZIGFLAGS)" tools/libc_test_standalone.sh --api zig "$(LIBC_TEST)" $(OUT)/$@
+
+libc-test-standalone-gcc: libc-test-api-gcc
+libc-test-standalone-zig: libc-test-api-zig
+
 lib-consumer-matrix: lib-adapter-symbols lib-consumer-zig lib-consumer-gcc lib-consumer-zig-musl musl-malloc-smoke-zig-musl lib-consumer-tcc getopt-diff-zig getopt-long-diff-zig getsubopt-diff-zig strerror-r-diff-zig multibyte-diff-matrix wide-int-diff-matrix wide-string-diff-matrix rand-r-diff-matrix strtok-thread-matrix strtok-diff-matrix strverscmp-diff-matrix
 
 strtok-thread-zig: $(OUT)/libnelibc-zig.a

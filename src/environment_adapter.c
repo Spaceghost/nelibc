@@ -42,13 +42,13 @@ void nelibc_timerid_store(void *output, int timer_id) {
   memcpy(output, &value, sizeof(value));
 }
 
-int nelibc_atfork_lock_try(int *lock) {
+int nelibc_private_lock_try(int *lock) {
   int expected = 0;
   return __atomic_compare_exchange_n(lock, &expected, 1, 0,
                                      __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
 }
 
-void nelibc_atfork_lock_reset(int *lock) {
+void nelibc_private_lock_reset(int *lock) {
   __atomic_store_n(lock, 0, __ATOMIC_RELEASE);
 }
 

@@ -8,11 +8,6 @@
 #include <sys/types.h>
 struct sigevent;
 
-#ifndef __timer_t_defined
-#define __timer_t_defined 1
-typedef int timer_t;
-#endif
-
 #ifndef _STRUCT_TIMESPEC
 #define _STRUCT_TIMESPEC 1
 struct timespec {

@@ -1,0 +1,83 @@
+#define _GNU_SOURCE
+#include <arpa/inet.h>
+#include <dirent.h>
+#include <errno.h>
+#include <locale.h>
+#include <netinet/in.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/resource.h>
+#include <wctype.h>
+#include "nelibc_sys.h"
+
+#define CHECK(expr) do { if (!(expr)) return __LINE__; } while (0)
+
+long __real_nelibc_sys3(unsigned long, unsigned long, unsigned long, unsigned long);
+long __wrap_nelibc_sys3(unsigned long op, unsigned long a, unsigned long b, unsigned long c)
+{
+  if (op == NELIBC_SYS_GETPRIORITY || op == NELIBC_SYS_SETPRIORITY) {
+    if (a != PRIO_USER || b != 0x80000001UL) return -EINVAL;
+    if (op == NELIBC_SYS_GETPRIORITY) return 17; /* nice value 3 */
+    return c == 3 ? 0 : -EINVAL;
+  }
+  return __real_nelibc_sys3(op, a, b, c);
+}
+
+int main(void)
+{
+  CHECK(getpriority(PRIO_USER, (id_t)0x80000001) == 3);
+  CHECK(setpriority(PRIO_USER, (id_t)0x80000001, 3) == 0);
+  struct in6_addr list[] = {IN6ADDR_ANY_INIT, IN6ADDR_LOOPBACK_INIT};
+  const struct in6_addr *p = list;
+  CHECK(IN6_IS_ADDR_UNSPECIFIED(p++) && p == list + 1);
+  CHECK(IN6_IS_ADDR_LOOPBACK(p++) && p == list + 2);
+  CHECK(!IN6_IS_ADDR_V4COMPAT(list) && !IN6_IS_ADDR_V4COMPAT(list+1));
+  struct in6_addr v = IN6ADDR_ANY_INIT;
+  v.s6_addr[15] = 2;
+  CHECK(IN6_IS_ADDR_V4COMPAT(&v) && !IN6_IS_ADDR_V4MAPPED(&v));
+  v.s6_addr[10] = v.s6_addr[11] = 255;
+  CHECK(IN6_IS_ADDR_V4MAPPED(&v) && !IN6_IS_ADDR_V4COMPAT(&v));
+  v.s6_addr[0] = 0xfe;
+  v.s6_addr[1] = 0xbf;
+  CHECK(IN6_IS_ADDR_LINKLOCAL(&v) && !IN6_IS_ADDR_SITELOCAL(&v));
+  v.s6_addr[1]++;
+  CHECK(!IN6_IS_ADDR_LINKLOCAL(&v) && IN6_IS_ADDR_SITELOCAL(&v));
+  for (int i = 0; i < 16; i++) {
+    v.s6_addr[0] = 0xff;
+    v.s6_addr[1] = 0x30 | i;
+    CHECK(IN6_IS_ADDR_MULTICAST(&v));
+    CHECK(IN6_IS_ADDR_MC_NODELOCAL(&v) == (i == 1));
+    CHECK(IN6_IS_ADDR_MC_LINKLOCAL(&v) == (i == 2));
+    CHECK(IN6_IS_ADDR_MC_SITELOCAL(&v) == (i == 5));
+    CHECK(IN6_IS_ADDR_MC_ORGLOCAL(&v) == (i == 8));
+    CHECK(IN6_IS_ADDR_MC_GLOBAL(&v) == (i == 14));
+    v.s6_addr[0] = 0;
+    CHECK(!IN6_IS_ADDR_MULTICAST(&v) && !IN6_IS_ADDR_MC_GLOBAL(&v));
+  }
+
+  CHECK(setlocale(LC_CTYPE, "C"));
+  wctrans_t lower = wctrans("tolower");
+  CHECK(lower && !wctrans("lower") && towctrans('Q', lower) == 'q');
+  CHECK(towctrans(WEOF, lower) == WEOF && towctrans(0xc4, lower) == 0xc4);
+  locale_t utf8 = newlocale(LC_CTYPE_MASK, "C.UTF-8", (locale_t)0);
+  CHECK(utf8);
+  wctrans_t upper = wctrans_l("toupper", utf8);
+  CHECK(upper && !wctrans_l("upper", utf8));
+  CHECK(towctrans_l(0xe4, upper, utf8) == 0xc4);
+  CHECK(towctrans_l(0xc4, lower, utf8) == 0xe4);
+  freelocale(utf8);
+
+  DIR *dir = opendir(".");
+  CHECK(dir);
+  struct dirent entry, *out;
+  int found_dot = 0;
+  for (;;) {
+    errno = EDOM;
+    CHECK(readdir_r(dir, &entry, &out) == 0 && errno == EDOM);
+    if (!out) break;
+    CHECK(out == &entry && memchr(entry.d_name, 0, sizeof entry.d_name));
+    if (!strcmp(entry.d_name, ".")) found_dot++;
+  }
+  CHECK(found_dot == 1 && !closedir(dir));
+  return 0;
+}

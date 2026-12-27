@@ -272,8 +272,8 @@ local function nelibc_cancellation_enter(): cint <cimport> end
 local function nelibc_cancellation_leave(previous_type: cint): void <cimport> end
 local function nelibc_cancellable_sys3(op: culong, arg1: culong, arg2: culong, arg3: culong): clong <cimport> end
 local function nelibc_cancellable_sys6(op: culong, arg1: culong, arg2: culong, arg3: culong, arg4: culong, arg5: culong, arg6: culong): clong <cimport> end
-local function nelibc_atfork_lock_try(value: *[0]cint): cint <cimport> end
-local function nelibc_atfork_lock_reset(value: *[0]cint): void <cimport> end
+local function nelibc_private_lock_try(value: *[0]cint): cint <cimport> end
+local function nelibc_private_lock_reset(value: *[0]cint): void <cimport> end
 local function nelibc_fork_prepare(): void <cimport> end
 local function nelibc_fork_parent(): void <cimport> end
 local function nelibc_fork_child(): void <cimport> end
@@ -289,16 +289,16 @@ local atfork_handlers_first: *AtforkHandler = nilptr
 local atfork_handlers_last: *AtforkHandler = nilptr
 local atfork_handlers_lock: cint = 0
 
-local function atfork_handlers_lock_acquire(): void <inline>
-  while nelibc_atfork_lock_try(&atfork_handlers_lock) == 0 do
-    nelibc_sys6(SYS_FUTEX, (@culong)((@usize)(&atfork_handlers_lock)),
+local function private_lock_acquire(lock: *[0]cint): void <inline>
+  while nelibc_private_lock_try(lock) == 0 do
+    nelibc_sys6(SYS_FUTEX, (@culong)((@usize)(lock)),
                         128_culong, 1_culong, 0_culong, 0_culong, 0_culong)
   end
 end
 
-local function atfork_handlers_lock_release(): void <inline>
-  nelibc_atfork_lock_reset(&atfork_handlers_lock)
-  nelibc_sys6(SYS_FUTEX, (@culong)((@usize)(&atfork_handlers_lock)),
+local function private_lock_release(lock: *[0]cint): void <inline>
+  nelibc_private_lock_reset(lock)
+  nelibc_sys6(SYS_FUTEX, (@culong)((@usize)(lock)),
                       129_culong, 1_culong, 0_culong, 0_culong, 0_culong)
 end
 
@@ -310,7 +310,7 @@ local function pthread_atfork(prepare: pointer, parent: pointer, child: pointer)
   handler.child = child
   handler.previous = nilptr
   handler.next = nilptr
-  atfork_handlers_lock_acquire()
+  private_lock_acquire(&atfork_handlers_lock)
   handler.previous = atfork_handlers_last
   if atfork_handlers_last == nilptr then
     atfork_handlers_first = handler
@@ -318,14 +318,14 @@ local function pthread_atfork(prepare: pointer, parent: pointer, child: pointer)
     atfork_handlers_last.next = handler
   end
   atfork_handlers_last = handler
-  atfork_handlers_lock_release()
+  private_lock_release(&atfork_handlers_lock)
   return 0
 end
 
 local function nelibc_atfork_prepare(): pointer
-  atfork_handlers_lock_acquire()
+  private_lock_acquire(&atfork_handlers_lock)
   local snapshot = atfork_handlers_last
-  atfork_handlers_lock_release()
+  private_lock_release(&atfork_handlers_lock)
   local handler = snapshot
   while handler ~= nilptr do
     if handler.prepare ~= nilptr then ((@function(): void)(handler.prepare))() end
@@ -346,7 +346,7 @@ end
 
 local function nelibc_atfork_child(snapshot: pointer): void
   -- The child contains only the forking thread; release an inherited lock.
-  nelibc_atfork_lock_reset(&atfork_handlers_lock)
+  nelibc_private_lock_reset(&atfork_handlers_lock)
   local handler = atfork_handlers_first
   local last = (@*AtforkHandler)(snapshot)
   while handler ~= nilptr do
@@ -3692,7 +3692,7 @@ local function prlimit(pid: cint, resource: cint, new_limit: *const void,
 end
 
 -- Linux getpriority returns 20 minus the POSIX nice value.
-local function getpriority(which: cint, who: cint): cint <cexport, codename 'getpriority'>
+local function getpriority(which: cint, who: cuint): cint <cexport, codename 'getpriority'>
   local kernel_priority = syscall_result(nelibc_sys3(
     SYS_GETPRIORITY,
     (@culong)(which),
@@ -3703,7 +3703,7 @@ local function getpriority(which: cint, who: cint): cint <cexport, codename 'get
   return (@cint)(20_clong - kernel_priority)
 end
 
-local function setpriority(which: cint, who: cint, priority: cint): cint <cexport, codename 'setpriority'>
+local function setpriority(which: cint, who: cuint, priority: cint): cint <cexport, codename 'setpriority'>
   return (@cint)(syscall_result(nelibc_sys3(
     SYS_SETPRIORITY,
     (@culong)(which),
@@ -3716,11 +3716,11 @@ local function nice(increment: cint): cint <cexport, codename 'nice'>
   local priority = increment
   -- Query only when the old priority can change the clamped result.
   if increment > -40_cint and increment < 40_cint then
-    priority = priority + getpriority(0_cint, 0_cint) -- PRIO_PROCESS
+    priority = priority + getpriority(0_cint, 0_cuint) -- PRIO_PROCESS
   end
   if priority > 19_cint then priority = 19_cint end
   if priority < -20_cint then priority = -20_cint end
-  if setpriority(0_cint, 0_cint, priority) ~= 0_cint then
+  if setpriority(0_cint, 0_cuint, priority) ~= 0_cint then
     if nelibc_errno_location()[0] == 13_cint then -- Linux EACCES
       nelibc_errno_location()[0] = 1_cint -- POSIX EPERM
     end
@@ -6073,6 +6073,7 @@ local Dirent64: type = @record{
 
 local DIRStream: type = @record{
   fd: cint,
+  lock: cint,
   length: csize,
   position: csize,
   location: clong,
@@ -6096,6 +6097,7 @@ local function nelibc_dir_stream_create(fd: cint): pointer <inline>
   local stream = (@*DIRStream)(malloc((@csize)(#DIRStream)))
   if stream == nilptr then return nilptr end
   stream.fd = fd
+  stream.lock = 0
   stream.length = 0
   stream.position = 0
   stream.location = 0
@@ -6161,6 +6163,36 @@ local function readdir(dirp: pointer): pointer <cexport, codename 'readdir'>
   stream.position = stream.position + record_length
   stream.location = entry.d_off
   return (@pointer)(entry)
+end
+
+-- readdir_r callers sharing a stream must finish copying an entry before
+-- another refill can replace it. Return errors directly and preserve errno.
+local function readdir_r(dirp: pointer, entry: pointer, result: *[0]pointer): cint
+    <cexport, codename 'readdir_r'>
+  result[0] = nilptr
+  if dirp == nilptr then return 9 end -- EBADF
+  local stream = (@*DIRStream)(dirp)
+  local saved = nelibc_errno_location()[0]
+  private_lock_acquire(&stream.lock)
+  nelibc_errno_location()[0] = 0
+  local item = (@*Dirent64)(readdir(dirp))
+  local err = nelibc_errno_location()[0]
+  if item ~= nilptr then
+    -- A Linux record can contain padding after the terminating NUL.
+    -- Never copy padding past the caller's d_name[256].
+    local n: csize = 0
+    while n < 256 and n + 19 < item.d_reclen and item.d_name[n] ~= 0 do n = n + 1 end
+    if n == 256 or n + 19 >= item.d_reclen then
+      err = 36 -- ENAMETOOLONG
+    else
+      memcpy(entry, (@pointer)(item), 20 + n)
+      result[0] = entry
+      err = 0
+    end
+  end
+  private_lock_release(&stream.lock)
+  nelibc_errno_location()[0] = saved
+  return err
 end
 
 local function closedir(dirp: pointer): cint <cexport, codename 'closedir'>

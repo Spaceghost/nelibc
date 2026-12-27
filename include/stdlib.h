@@ -5,6 +5,7 @@
 #include "nelibc_stdlib.h"
 #ifdef NELIBC_STANDALONE
 #include <stddef.h>
+#include "nelibc_wait_status.h"
 
 typedef struct { int quot; int rem; } div_t;
 typedef struct { long quot; long rem; } ldiv_t;

@@ -7,6 +7,12 @@
 #include <wchar.h>
 
 typedef unsigned long wctype_t;
+typedef unsigned long wctrans_t;
+
+wctrans_t wctrans(const char *);
+wctrans_t wctrans_l(const char *, locale_t);
+wint_t towctrans(wint_t, wctrans_t);
+wint_t towctrans_l(wint_t, wctrans_t, locale_t);
 
 int iswalnum(wint_t);
 int iswalpha(wint_t);

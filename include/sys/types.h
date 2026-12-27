@@ -3,7 +3,10 @@
 
 #ifdef NELIBC_STANDALONE
 
-/* Linux x86-64 public scalar types used by Nelibc's standalone headers. */
+#include <stddef.h>
+#include <stdint.h>
+
+/* Linux public scalar types used by standalone headers. */
 #ifndef __blkcnt_t_defined
 typedef long blkcnt_t;
 #define __blkcnt_t_defined 1
@@ -88,6 +91,13 @@ typedef unsigned long fsfilcnt_t;
 typedef unsigned int socklen_t;
 #define __socklen_t_defined 1
 #endif
+
+#ifndef __timer_t_defined
+#define __timer_t_defined 1
+typedef int timer_t;
+#endif
+
+#include "nelibc_pthread_types.h"
 
 #else
 
