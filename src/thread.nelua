@@ -284,7 +284,10 @@ local PTHREAD_KEY_INDEX_MASK: cuint <comptime> = 255
 local pthread_key_lock: cint = 0
 local pthread_robust_slot_lock: cint = 0
 local pthread_robust_slots: [1024]PthreadRobustSlot = {}
-local pthread_key_allocated: [128]cint = {}
+-- A zero token is vacant. Publishing the full generation + slot atomically
+-- lets get/set validate a thread-local value without taking the key lock.
+-- Key creation, deletion and destructor lookup still serialize on that lock.
+local pthread_key_tokens: [128]cint = {}
 local pthread_key_generations: [128]cuint = {}
 local pthread_key_destructors: [128]pointer = {}
 local initial_thread_context: PthreadContext = {}
@@ -316,6 +319,7 @@ local function nelibc_credential_sync_begin(): cint <cimport> end
 local function nelibc_credential_sync_serve(): void <cimport> end
 local function nelibc_credential_sync_end(): void <cimport> end
 local function nelibc_thread_tid_load(tid: pointer): cint <cimport> end
+local function nelibc_thread_current_tid(): cint <cimport> end
 local function nelibc_thread_current_identity(): pointer <cimport> end
 local function nelibc_thread_current_pthread_context(): *PthreadContext <cimport> end
 local function nelibc_thread_set_pthread_context(context: pointer): void <cimport> end
@@ -558,9 +562,8 @@ local function pthread_key_parts(key: cuint, index: *[0]csize): boolean <inline>
   return true
 end
 
-local function pthread_key_valid_locked(key: cuint, index: csize): boolean <inline>
-  return pthread_key_allocated[index] ~= 0 and
-         pthread_key_generations[index] == (key >> 8)
+local function pthread_key_valid(key: cuint, index: csize): boolean <inline>
+  return (@cuint)(nelibc_atomic_load_int(&pthread_key_tokens[index])) == key
 end
 
 local function pthread_key_reset_values(): void <inline>
@@ -583,7 +586,7 @@ local function pthread_key_run_destructors(): void
         local key_index: csize
         if pthread_key_parts(key, &key_index) then
           pthread_key_lock_acquire()
-          if pthread_key_valid_locked(key, key_index) then
+          if pthread_key_valid(key, key_index) then
             destructor = pthread_key_destructors[key_index]
           end
           pthread_key_lock_release()
@@ -611,7 +614,7 @@ local function pthread_key_create(key: *[0]cuint, destructor: pointer): cint <ce
   if key == nilptr then return 22 end -- EINVAL
   pthread_key_lock_acquire()
   local index: csize = 0
-  while index < PTHREAD_KEY_COUNT and pthread_key_allocated[index] ~= 0 do
+  while index < PTHREAD_KEY_COUNT and nelibc_atomic_load_int(&pthread_key_tokens[index]) ~= 0 do
     index = index + 1
   end
   if index == PTHREAD_KEY_COUNT then
@@ -622,8 +625,8 @@ local function pthread_key_create(key: *[0]cuint, destructor: pointer): cint <ce
   if generation == 0 or generation > 0xFFFFFF then generation = 1 end
   pthread_key_generations[index] = generation
   pthread_key_destructors[index] = destructor
-  pthread_key_allocated[index] = 1
   key[0] = (generation << 8) | (@cuint)(index + 1)
+  nelibc_atomic_store_int(&pthread_key_tokens[index], (@cint)(key[0]))
   pthread_key_lock_release()
   return 0
 end
@@ -632,11 +635,11 @@ local function pthread_key_delete(key: cuint): cint <cexport, codename 'pthread_
   local index: csize
   if not pthread_key_parts(key, &index) then return 22 end -- EINVAL
   pthread_key_lock_acquire()
-  if not pthread_key_valid_locked(key, index) then
+  if not pthread_key_valid(key, index) then
     pthread_key_lock_release()
     return 22 -- EINVAL
   end
-  pthread_key_allocated[index] = 0
+  nelibc_atomic_store_int(&pthread_key_tokens[index], 0)
   pthread_key_destructors[index] = nilptr
   pthread_key_lock_release()
   return 0
@@ -645,10 +648,7 @@ end
 local function pthread_getspecific(key: cuint): pointer <cexport, codename 'pthread_getspecific'>
   local index: csize
   if not pthread_key_parts(key, &index) then return nilptr end
-  pthread_key_lock_acquire()
-  local valid = pthread_key_valid_locked(key, index)
-  pthread_key_lock_release()
-  if not valid then return nilptr end
+  if not pthread_key_valid(key, index) then return nilptr end
   local values: *[0]PthreadKeyValue = (@*[0]PthreadKeyValue)(nelibc_thread_current_key_values())
   if values == nilptr or values[index].key ~= key then return nilptr end
   return values[index].value
@@ -657,14 +657,11 @@ end
 local function pthread_setspecific(key: cuint, value: pointer): cint <cexport, codename 'pthread_setspecific'>
   local index: csize
   if not pthread_key_parts(key, &index) then return 22 end -- EINVAL
-  pthread_key_lock_acquire()
-  local valid = pthread_key_valid_locked(key, index)
-  pthread_key_lock_release()
-  if not valid then return 22 end -- EINVAL
+  if not pthread_key_valid(key, index) then return 22 end -- EINVAL
   local values: *[0]PthreadKeyValue = (@*[0]PthreadKeyValue)(nelibc_thread_current_key_values())
   if values == nilptr and value == nilptr then return 0 end
   if values == nilptr then
-    local allocated = nelibc_malloc(PTHREAD_KEY_COUNT * 16_csize)
+    local allocated = nelibc_malloc(PTHREAD_KEY_COUNT * #PthreadKeyValue)
     if allocated == nilptr then return 12 end -- ENOMEM
     local slots = (@*[0]PthreadKeyValue)(allocated)
     local slot: csize = 0
@@ -1728,7 +1725,7 @@ local function pthread_mutex_destroy(mutex: *PthreadMutex): cint <cexport, coden
   if not pthread_mutex_valid(mutex) then return 22 end -- EINVAL
   local state = nelibc_atomic_load_int(&mutex.state)
   if state ~= 0 and mutex.robust == PTHREAD_MUTEX_ROBUST and
-      (state & FUTEX_TID_MASK) == (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong)) then
+      (state & FUTEX_TID_MASK) == nelibc_thread_current_tid() then
     -- glibc and musl let a robust mutex's owner destroy it (libc-test
     -- functional/pthread_robust). Take it off this thread's robust list
     -- first, so the kernel never walks into the freed memory at exit.
@@ -2405,7 +2402,7 @@ end
 
 local function pthread_mutex_lock(mutex: *PthreadMutex): cint <cexport, codename 'pthread_mutex_lock'>
   if not pthread_mutex_valid(mutex) then return 22 end -- EINVAL
-  local tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
+  local tid = nelibc_thread_current_tid()
   if mutex.protocol == PTHREAD_PRIO_INHERIT then
     return pthread_mutex_lock_pi(mutex, tid, nilptr, CLOCK_REALTIME)
   end
@@ -2429,7 +2426,7 @@ local function pthread_mutex_clocklock(mutex: *PthreadMutex, clock_id: cint,
      abstime.tv_nsec < 0 or abstime.tv_nsec >= 1000000000 then
     return 22 -- EINVAL
   end
-  local tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
+  local tid = nelibc_thread_current_tid()
   if mutex.protocol == PTHREAD_PRIO_INHERIT then
     return pthread_mutex_lock_pi(mutex, tid, abstime, clock_id)
   end
@@ -2481,7 +2478,7 @@ end
 
 local function pthread_mutex_trylock(mutex: *PthreadMutex): cint <cexport, codename 'pthread_mutex_trylock'>
   if not pthread_mutex_valid(mutex) then return 22 end -- EINVAL
-  local tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
+  local tid = nelibc_thread_current_tid()
   if mutex.protocol == PTHREAD_PRIO_INHERIT then
     return pthread_mutex_protect_finish(mutex,
         pthread_mutex_trylock_pi(mutex, tid))
@@ -2532,7 +2529,7 @@ end
 
 local function pthread_mutex_unlock(mutex: *PthreadMutex): cint <cexport, codename 'pthread_mutex_unlock'>
   if not pthread_mutex_valid(mutex) then return 22 end -- EINVAL
-  local tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
+  local tid = nelibc_thread_current_tid()
   if mutex.protocol == PTHREAD_PRIO_INHERIT then
     return pthread_mutex_unlock_pi(mutex, tid)
   end
@@ -2581,7 +2578,7 @@ local function pthread_mutex_unlock(mutex: *PthreadMutex): cint <cexport, codena
 end
 
 local function pthread_mutex_lock_for_ceiling(mutex: *PthreadMutex): cint
-  local tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
+  local tid = nelibc_thread_current_tid()
   if mutex.robust == PTHREAD_MUTEX_ROBUST then
     return pthread_mutex_lock_robust(mutex, tid, nilptr, CLOCK_REALTIME)
   end
@@ -2634,7 +2631,7 @@ end
 local function pthread_mutex_consistent(mutex: *PthreadMutex): cint <cexport, codename 'pthread_mutex_consistent'>
   if not pthread_mutex_valid(mutex) then return 22 end -- EINVAL
   if mutex.robust ~= PTHREAD_MUTEX_ROBUST then return 22 end -- EINVAL
-  local tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
+  local tid = nelibc_thread_current_tid()
   if nelibc_atomic_load_int(&mutex.robust_state) ~= 1 or
      (nelibc_atomic_load_int(&mutex.state) & FUTEX_TID_MASK) ~= tid then
     return 22 -- EINVAL
@@ -2668,7 +2665,7 @@ end
 local function pthread_spin_lock(lock: *[0]cint): cint
     <cexport, codename 'pthread_spin_lock'>
   if lock == nilptr then return 22 end -- EINVAL
-  local tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
+  local tid = nelibc_thread_current_tid()
   local attempts: cint = 0
   while true do
     local state = nelibc_atomic_load_int(lock)
@@ -2685,7 +2682,7 @@ end
 local function pthread_spin_trylock(lock: *[0]cint): cint
     <cexport, codename 'pthread_spin_trylock'>
   if lock == nilptr then return 22 end -- EINVAL
-  local tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
+  local tid = nelibc_thread_current_tid()
   local state = nelibc_atomic_load_int(lock)
   if state == -1 then return 22 end -- EINVAL: destroyed
   if state ~= 0 or nelibc_atomic_cas_int(lock, 0, tid) ~= 0 then return 16 end -- EBUSY
@@ -2697,7 +2694,7 @@ local function pthread_spin_unlock(lock: *[0]cint): cint
   if lock == nilptr then return 22 end -- EINVAL
   local state = nelibc_atomic_load_int(lock)
   if state == -1 then return 22 end -- EINVAL: destroyed
-  local tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
+  local tid = nelibc_thread_current_tid()
   if state ~= tid then return 1 end -- EPERM
   if nelibc_atomic_cas_int(lock, tid, 0) ~= 0 then return 1 end -- EPERM
   return 0
@@ -2789,7 +2786,7 @@ local function pthread_cond_wait_internal(cond: *PthreadCond, mutex: *PthreadMut
   if abstime ~= nilptr and (abstime.tv_nsec < 0 or abstime.tv_nsec >= 1000000000) then
     return 22 -- EINVAL
   end
-  local tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
+  local tid = nelibc_thread_current_tid()
   if nelibc_atomic_load_int(&mutex.owner) ~= tid then return 1 end -- EPERM
   if mutex.kind == 1 and mutex.count ~= 1 then return 22 end -- EINVAL
   local sequence = nelibc_atomic_load_int(&cond.sequence)
@@ -3148,7 +3145,7 @@ local function pthread_rwlock_rdlock_internal(rwlock: *PthreadRwlock,
     abstime: *Timespec, clock_id: cint, nonblocking: boolean): cint
   if not pthread_rwlock_valid(rwlock) then return 22 end -- EINVAL
   local context = pthread_rwlock_owner_context()
-  local tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
+  local tid = nelibc_thread_current_tid()
   if nelibc_atomic_load_int(&rwlock.state) < 0 and rwlock.writer == tid then
     if nonblocking then return 16 end -- EBUSY
     return 35 -- EDEADLK
@@ -3285,7 +3282,7 @@ end
 local function pthread_rwlock_wrlock_internal(rwlock: *PthreadRwlock,
     abstime: *Timespec, clock_id: cint, nonblocking: boolean): cint
   if not pthread_rwlock_valid(rwlock) then return 22 end -- EINVAL
-  local tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
+  local tid = nelibc_thread_current_tid()
   if not nonblocking and nelibc_atomic_load_int(&rwlock.state) < 0 and
       rwlock.writer == tid then
     return 35 -- EDEADLK
@@ -3392,7 +3389,7 @@ local function pthread_rwlock_unlock(rwlock: *PthreadRwlock): cint
   while true do
     local state = nelibc_atomic_load_int(&rwlock.state)
     if state < 0 then
-      local tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
+      local tid = nelibc_thread_current_tid()
       if rwlock.writer ~= tid then return 1 end -- EPERM
       nelibc_atomic_store_int(&rwlock.writer, 0)
       if nelibc_atomic_cas_int(&rwlock.state, -1, 0) ~= 0 then return 1 end
@@ -4021,8 +4018,11 @@ local function create_thread(thread: *[0]pointer, attr: *PthreadAttr,
   if signal_error ~= 0 then return signal_error end
   pthread_current_context()
   local object = nelibc_malloc(#PthreadObject)
-  -- POSIX gives EAGAIN, not ENOMEM, when pthread_create lacks resources.
-  if object == nilptr then return 11 end -- EAGAIN
+  -- Report actual allocation failures to C11. pthread_create maps them to EAGAIN.
+  if object == nilptr then
+    if c11_start ~= nilptr then return 12 end -- ENOMEM
+    return 11 -- EAGAIN
+  end
   local tid_word = nelibc_thread_tid_slot_alloc()
   if tid_word == nilptr then
     nelibc_free(object)
@@ -4085,7 +4085,7 @@ local function create_thread(thread: *[0]pointer, attr: *PthreadAttr,
     nelibc_free(object)
     nelibc_atomic_fetch_add_int((@*[0]cint)(&pthread_live_threads), -1)
     -- a stack or TLS map that fails with ENOMEM is a lack of resources too
-    if error_code == 0 or error_code == 12 then return 11 end -- EAGAIN
+    if error_code == 0 or (error_code == 12 and c11_start == nilptr) then return 11 end -- EAGAIN
     return error_code
   end
   if stackaddr ~= nilptr then

@@ -57,13 +57,23 @@ extern void nelibc_allocator_unlock(void) __attribute__((weak));
 extern void nelibc_stdio_fork_prepare(void) __attribute__((weak));
 extern void nelibc_stdio_fork_parent(void) __attribute__((weak));
 extern void nelibc_stdio_fork_child(void) __attribute__((weak));
-extern void nelibc_stdio_reset_tid(void) __attribute__((weak));
 extern void nelibc_thread_fork_prepare(void) __attribute__((weak));
 extern void nelibc_thread_fork_parent(void) __attribute__((weak));
 extern void nelibc_thread_fork_child(void) __attribute__((weak));
 void nelibc_thread_slots_fork_prepare(void);
 void nelibc_thread_slots_fork_parent(void);
 void nelibc_thread_slots_fork_child(void);
+
+#ifdef NELIBC_STANDALONE
+/* Each standalone thread or host lane starts with a zeroed TLS image.
+ * Both fork entry points repair the inherited owner ID before taking locks. */
+static _Thread_local int cached_tid __attribute__((tls_model("local-exec")));
+
+int nelibc_thread_current_tid(void) {
+  if (!cached_tid) cached_tid = (int)nelibc_sys3(NELIBC_SYS_GETTID, 0, 0, 0);
+  return cached_tid;
+}
+#endif
 
 void nelibc_fork_prepare(void) {
   if (nelibc_stdio_fork_prepare != NULL) nelibc_stdio_fork_prepare();
@@ -80,7 +90,9 @@ void nelibc_fork_parent(void) {
 }
 
 void nelibc_fork_child(void) {
-  if (nelibc_stdio_reset_tid != NULL) nelibc_stdio_reset_tid();
+#ifdef NELIBC_STANDALONE
+  cached_tid = 0;
+#endif
   if (nelibc_allocator_unlock != NULL) nelibc_allocator_unlock();
   nelibc_thread_slots_fork_child();
   if (nelibc_thread_fork_child != NULL) nelibc_thread_fork_child();
@@ -932,7 +944,7 @@ void nelibc_thread_slots_fork_parent(void) {
 
 void nelibc_thread_slots_fork_child(void) {
 #ifdef NELIBC_STANDALONE
-  int current_tid = (int)nelibc_sys3(NELIBC_SYS_GETTID, 0, 0, 0);
+  int current_tid = nelibc_thread_current_tid();
   for (size_t i = 0; i < sizeof(nelibc_thread_tid_slots) /
                           sizeof(nelibc_thread_tid_slots[0]); ++i) {
     nelibc_thread_tid_slot *slot = &nelibc_thread_tid_slots[i];

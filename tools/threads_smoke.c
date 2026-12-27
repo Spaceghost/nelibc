@@ -3,6 +3,9 @@
 #include <limits.h>
 #include <signal.h>
 #include <unistd.h>
+#ifdef NELIBC_STANDALONE
+#include <sys/wait.h>
+#endif
 
 #define CHECK(expr) do { if (!(expr)) return __LINE__; } while (0)
 
@@ -35,6 +38,9 @@ static int worker(void *arg)
   local = task->index;
   CHECK(tss_set(key, task) == thrd_success && tss_get(key) == task);
   CHECK(mtx_lock(&mutex) == thrd_success);
+#ifdef NELIBC_STANDALONE
+  CHECK(mutex.__owner == gettid());
+#endif
   task->identity = thrd_current();
   ++arrived;
   CHECK(cnd_signal(&ready) == thrd_success);
@@ -65,6 +71,30 @@ static int finish(void *arg)
   return 0;
 }
 
+#ifdef NELIBC_STANDALONE
+/* Warm the owner cache before copying TLS, then check the child against
+ * the kernel and verify the parent's owner ID is still its own. */
+static int fork_owner(void)
+{
+  for (int i = 0; i < 2; ++i) {
+    CHECK(mtx_lock(&mutex) == thrd_success && mutex.__owner == gettid());
+    CHECK(mtx_unlock(&mutex) == thrd_success);
+    int status;
+    pid_t pid = i ? _Fork() : fork();
+    CHECK(pid >= 0);
+    if (!pid) {
+      if (mtx_lock(&mutex) != thrd_success || mutex.__owner != gettid() ||
+          mtx_unlock(&mutex) != thrd_success) _exit(1);
+      _exit(0);
+    }
+    CHECK(waitpid(pid, &status, 0) == pid && status == 0);
+    CHECK(mtx_lock(&mutex) == thrd_success && mutex.__owner == gettid());
+    CHECK(mtx_unlock(&mutex) == thrd_success);
+  }
+  return 0;
+}
+#endif
+
 static volatile sig_atomic_t interrupted;
 static void interrupt(int sig) { interrupted = sig; }
 
@@ -87,6 +117,10 @@ int main(void)
   CHECK(thrd_equal(self, thrd_current()));
   CHECK(tss_create(&key, destructor) == thrd_success);
   CHECK(mtx_init(&mutex, mtx_timed) == thrd_success);
+#ifdef NELIBC_STANDALONE
+  int owner_error = fork_owner();
+  if (owner_error) return owner_error;
+#endif
   CHECK(cnd_init(&ready) == thrd_success && cnd_init(&proceed) == thrd_success);
   CHECK(mtx_lock(&mutex) == thrd_success);
   struct timespec expired = {1, 0};
@@ -115,6 +149,12 @@ int main(void)
   call_once(&once, initialize);
   CHECK(initialized == 1 && local == -1 && !tss_get(key));
   tss_delete(key);
+  /* Keep old values in this thread while repeatedly recycling a key slot. */
+  for (int i = 0; i < 300; ++i) {
+    CHECK(tss_create(&key, NULL) == thrd_success && !tss_get(key));
+    CHECK(tss_set(key, &mutex) == thrd_success && tss_get(key) == &mutex);
+    tss_delete(key);
+  }
 
   CHECK(thrd_create(threads, finish, NULL) == thrd_success);
   CHECK(thrd_join(threads[0], NULL) == thrd_success);
