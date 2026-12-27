@@ -200,7 +200,13 @@ def declaration_names(text: str) -> set[str]:
             continue
         if re.match(r"(?:static|inline)\b", declaration):
             continue
-        match = re.search(r"\b([A-Za-z_]\w*)\s*\(", declaration)
+        # Parenthesized names suppress a function-like macro, for example
+        # int (ns_msg_getflag)(ns_msg, int). Do not count the return type.
+        match = re.match(r"^[^()]*\(\s*([A-Za-z_]\w*)\s*\)\s*\(", declaration)
+        if not match:
+            # A (*name)(...) variable is not a function. A function that
+            # returns a pointer still has its own name followed by '('.
+            match = re.search(r"\b([A-Za-z_]\w*)\s*\((?!\s*\*)", declaration)
         if match:
             names.add(match.group(1))
     return names

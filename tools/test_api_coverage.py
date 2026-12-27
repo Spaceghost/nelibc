@@ -45,6 +45,14 @@ DEFINE_CALL(wrapper, other)
         self.assertIn("entry", source_names("entry:\n ret", ".S"))
         self.assertIn("fread", source_names("codename '__wrap_fread'", ".nelua"))
 
+    def test_parenthesized_declarators(self):
+        self.assertEqual(declaration_names("""
+int (ns_msg_getflag)(ns_msg, int);
+extern const char *( lookup ) (const char *);
+extern int (*callback)(int);
+void (*signal(int, void (*)(int)))(int);
+"""), {"ns_msg_getflag", "lookup", "signal"})
+
     def test_wrapper_scope(self):
         symbols = {"__wrap_test", "__wrap_free", "__wrap_fread", "fread"}
         self.assertEqual(wrapped_exports("zig_musl", symbols), {"free"})
