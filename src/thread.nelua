@@ -468,7 +468,7 @@ local function pthread_robust_register(context: *PthreadContext): boolean
   if context == nilptr or context.robust_slot == nilptr then return false end
   if context.robust_registered ~= 0 then return true end
   local slot = context.robust_slot
-  local tid = nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong)
+  local tid = nelibc_thread_current_tid()
   local result = nelibc_sys3(SYS_SET_ROBUST_LIST,
       (@culong)((@usize)(&slot.head)), 24_culong, 0_culong)
   slot.tid = (@cint)(tid)
@@ -481,6 +481,9 @@ end
 
 local function pthread_current_context(): *PthreadContext <inline>
   local context = nelibc_thread_current_pthread_context()
+  -- Both fork paths refresh the surviving context before returning to
+  -- application code. An already registered thread needs no PID/TID probes.
+  if context ~= nilptr and context.robust_registered ~= 0 then return context end
   if context == nilptr then
     context = &initial_thread_context
     initial_thread_context.cancel_state = PTHREAD_CANCEL_ENABLE
@@ -503,7 +506,7 @@ local function pthread_current_context(): *PthreadContext <inline>
   end
   pthread_robust_register(context)
   if context == &initial_thread_context then
-    initial_thread_tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
+    initial_thread_tid = nelibc_thread_current_tid()
   end
   return context
 end
@@ -3614,8 +3617,10 @@ local function nelibc_thread_fork_child(): void <cexport, codename 'nelibc_threa
   local context = nelibc_thread_current_pthread_context()
   local current_object: *PthreadObject = nilptr
   if context ~= nilptr then current_object = (@*PthreadObject)(context.object) end
+  local current_tid = nelibc_thread_current_tid()
+  if context == &initial_thread_context then initial_thread_tid = current_tid
+  else initial_thread_tid = 0 end
   if context ~= nilptr and context.robust_slot ~= nilptr then
-    local current_tid = (@cint)(nelibc_sys3(SYS_GETTID, 0_culong, 0_culong, 0_culong))
     local current_pid = (@cint)(nelibc_sys3(SYS_GETPID, 0_culong, 0_culong, 0_culong))
     local dummy_mutex: PthreadMutex = {}
     local robust_next_offset = (@usize)((@pointer)(&dummy_mutex.robust_next)) -

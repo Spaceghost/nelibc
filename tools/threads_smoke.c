@@ -4,6 +4,7 @@
 #include <signal.h>
 #include <unistd.h>
 #ifdef NELIBC_STANDALONE
+#include <pthread.h>
 #include <sys/wait.h>
 #endif
 
@@ -74,8 +75,16 @@ static int finish(void *arg)
 #ifdef NELIBC_STANDALONE
 /* Warm the owner cache before copying TLS, then check the child against
  * the kernel and verify the parent's owner ID is still its own. */
-static int fork_owner(void)
+static int child_peer(void *unused)
 {
+  (void)unused;
+  return 29;
+}
+
+static int fork_owner(void *unused)
+{
+  (void)unused;
+  thrd_t self = thrd_current();
   for (int i = 0; i < 2; ++i) {
     CHECK(mtx_lock(&mutex) == thrd_success && mutex.__owner == gettid());
     CHECK(mtx_unlock(&mutex) == thrd_success);
@@ -83,11 +92,20 @@ static int fork_owner(void)
     pid_t pid = i ? _Fork() : fork();
     CHECK(pid >= 0);
     if (!pid) {
+      /* The saved handle must already identify this child, even before
+       * another call to thrd_current. Creating a peer must not reuse it. */
+      if (pthread_kill(self, 0)) _exit(2);
+      thrd_t peer;
+      int result;
+      if (thrd_create(&peer, child_peer, NULL) != thrd_success ||
+          thrd_join(peer, &result) != thrd_success || result != 29) _exit(3);
+      if (pthread_kill(self, 0) || !thrd_equal(self, thrd_current())) _exit(4);
       if (mtx_lock(&mutex) != thrd_success || mutex.__owner != gettid() ||
           mtx_unlock(&mutex) != thrd_success) _exit(1);
       _exit(0);
     }
-    CHECK(waitpid(pid, &status, 0) == pid && status == 0);
+    CHECK(waitpid(pid, &status, 0) == pid && WIFEXITED(status));
+    if (WEXITSTATUS(status)) return 200 + i * 10 + WEXITSTATUS(status);
     CHECK(mtx_lock(&mutex) == thrd_success && mutex.__owner == gettid());
     CHECK(mtx_unlock(&mutex) == thrd_success);
   }
@@ -118,8 +136,11 @@ int main(void)
   CHECK(tss_create(&key, destructor) == thrd_success);
   CHECK(mtx_init(&mutex, mtx_timed) == thrd_success);
 #ifdef NELIBC_STANDALONE
-  int owner_error = fork_owner();
+  int owner_error = fork_owner(NULL);
   if (owner_error) return owner_error;
+  CHECK(thrd_create(threads, fork_owner, NULL) == thrd_success);
+  CHECK(thrd_join(threads[0], &owner_error) == thrd_success);
+  if (owner_error) return owner_error + 20;
 #endif
   CHECK(cnd_init(&ready) == thrd_success && cnd_init(&proceed) == thrd_success);
   CHECK(mtx_lock(&mutex) == thrd_success);

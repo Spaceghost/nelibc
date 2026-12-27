@@ -90,11 +90,8 @@ void nelibc_fork_parent(void) {
 }
 
 void nelibc_fork_child(void) {
-#ifdef NELIBC_STANDALONE
-  cached_tid = 0;
-#endif
-  if (nelibc_allocator_unlock != NULL) nelibc_allocator_unlock();
   nelibc_thread_slots_fork_child();
+  if (nelibc_allocator_unlock != NULL) nelibc_allocator_unlock();
   if (nelibc_thread_fork_child != NULL) nelibc_thread_fork_child();
   if (nelibc_stdio_fork_child != NULL) nelibc_stdio_fork_child();
 }
@@ -932,6 +929,8 @@ char *nelibc_standalone_setlocale(int category, const char *name) {
 
 void nelibc_thread_slots_fork_prepare(void) {
 #ifdef NELIBC_STANDALONE
+  /* Remember the caller even if it has never taken a lock. */
+  nelibc_thread_current_tid();
   nelibc_thread_tid_slots_acquire();
 #endif
 }
@@ -944,12 +943,16 @@ void nelibc_thread_slots_fork_parent(void) {
 
 void nelibc_thread_slots_fork_child(void) {
 #ifdef NELIBC_STANDALONE
+  /* Only the caller survives. Its slot still contains the parent TID. */
+  int parent_tid = cached_tid;
+  cached_tid = 0;
   int current_tid = nelibc_thread_current_tid();
   for (size_t i = 0; i < sizeof(nelibc_thread_tid_slots) /
                           sizeof(nelibc_thread_tid_slots[0]); ++i) {
     nelibc_thread_tid_slot *slot = &nelibc_thread_tid_slots[i];
     if (slot->allocated &&
-        __atomic_load_n(&slot->tid, __ATOMIC_ACQUIRE) == current_tid) {
+        __atomic_load_n(&slot->tid, __ATOMIC_ACQUIRE) == parent_tid) {
+      __atomic_store_n(&slot->tid, current_tid, __ATOMIC_RELEASE);
       slot->released = 0;
     } else {
       __atomic_store_n(&slot->tid, 0, __ATOMIC_RELEASE);

@@ -35,6 +35,9 @@ static int run(void)
 int main(void)
 {
   enum { LOOPS = 200000 };
+  thrd_t self = thrd_current();
+  thrd_t (*volatile current)(void) = thrd_current;
+  SAMPLE("thrd_current_equal", LOOPS, thrd_equal(self, current()));
   mtx_t mutex;
   if (mtx_init(&mutex, mtx_plain) != thrd_success) return 1;
   SAMPLE("mtx_lock_unlock", LOOPS,
