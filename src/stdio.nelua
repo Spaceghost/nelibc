@@ -86,10 +86,15 @@ local function nelibc_stdio_lock(word: *cint, owner: *cint, depth: *cint): void 
 local function nelibc_stdio_trylock(word: *cint, owner: *cint, depth: *cint): cint <cimport> end
 local function nelibc_stdio_unlock(word: *cint, owner: *cint, depth: *cint): void <cimport> end
 local function nelibc_host_format_write(stream: pointer, buffer: *const void, count: csize): csize <cimport> end
-local function memchr(s: *const void, value: cint, n: csize): pointer <cimport> end
-local function memcpy(dest: pointer, src: *const void, n: csize): pointer <cimport> end
-local function memmove(dest: pointer, src: *const void, n: csize): pointer <cimport> end
-local function memset(dest: pointer, value: cint, n: csize): pointer <cimport> end
+
+-- C23 headers can define memchr as a type-generic macro. Use the header's
+-- declarations so it cannot expand inside a generated prototype.
+## cinclude '<string.h>'
+local function memchr(s: *const void, value: cint, n: csize): pointer <cimport,nodecl> end
+local function memcpy(dest: pointer, src: *const void, n: csize): pointer <cimport,nodecl> end
+local function memmove(dest: pointer, src: *const void, n: csize): pointer <cimport,nodecl> end
+local function memset(dest: pointer, value: cint, n: csize): pointer <cimport,nodecl> end
+
 local function mbrtowc(wide: *cint, input: *const [0]cchar, count: csize,
     state: pointer): csize <cimport> end
 local function wcrtomb(output: *[0]cchar, wide: cint, state: pointer): csize <cimport> end
