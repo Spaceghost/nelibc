@@ -1565,22 +1565,20 @@ end
 
 local function getenv(name: *const [0]cchar): *[0]cchar <cexport, codename 'getenv'>
   local name: *[0]cchar = (@*[0]cchar)(name)
-  if name == nilptr or name[0] == 0 then return nilptr end
-  local name_length: csize = 0
-  while name[name_length] ~= 0 do
-    if name[name_length] == 61 then return nilptr end -- '=' is not valid in a variable name.
-    name_length = name_length + 1
-  end
-  local environment: *[0]*[0]cchar = (@*[0]*[0]cchar)(nelibc_environment_vector())
+  if name == nilptr or name[0] == 0 or name[0] == 61 then return nilptr end
+  local environment = (@*[0]*[0]cchar)(nelibc_environment_vector())
   if environment == nilptr then return nilptr end
+  local first = name[0]
   local index: csize = 0
   while environment[index] ~= nilptr do
-    local character: csize = 0
-    while character < name_length and environment[index][character] == name[character] do
-      character = character + 1
-    end
-    if character == name_length and environment[index][character] == 61 then
-      return &environment[index][character + 1]
+    local entry = environment[index]
+    if entry[0] == first then
+      local n: csize = 1
+      while name[n] ~= 0 and name[n] == entry[n] do
+        if name[n] == 61 then return nilptr end -- '=' in a name is invalid.
+        n = n + 1
+      end
+      if name[n] == 0 and entry[n] == 61 then return &entry[n + 1] end
     end
     index = index + 1
   end

@@ -7,14 +7,23 @@
 
 static const nelibc_auxv_t *initial_auxv;
 static int secure = 1;
+/* Keep the first matching entry for the common Linux keys. A pointer
+ * distinguishes a present zero from a missing key without extra flags. */
+static const nelibc_auxv_t *common[AT_EXECFN + 1];
+static unsigned long last_type;
 
 /* Run once before constructors. On x86-64 this also precedes TLS setup,
  * so do not touch errno or call functions that depend on libc startup. */
 void nelibc_init_auxv(const nelibc_auxv_t *vector)
 {
   unsigned long uid = 0, euid = 0, gid = 0, egid = 0, flag = 0;
+  if (initial_auxv)
+    for (unsigned int i = 0; i <= AT_EXECFN; ++i) common[i] = NULL;
   initial_auxv = vector;
+  last_type = 0;
   for (const nelibc_auxv_t *p = vector; p->a_type != AT_NULL; ++p) {
+    if (p->a_type > last_type) last_type = p->a_type;
+    if (p->a_type <= AT_EXECFN && !common[p->a_type]) common[p->a_type] = p;
     switch (p->a_type) {
       case AT_UID: uid = p->a_un.a_val; break;
       case AT_EUID: euid = p->a_un.a_val; break;
@@ -28,9 +37,10 @@ void nelibc_init_auxv(const nelibc_auxv_t *vector)
 
 const nelibc_auxv_t *nelibc_find_auxv(unsigned long type)
 {
-  if (initial_auxv)
-    for (const nelibc_auxv_t *p = initial_auxv; p->a_type != AT_NULL; ++p)
-      if (p->a_type == type) return p;
+  if (type <= AT_EXECFN) return common[type];
+  if (type > last_type) return NULL;
+  for (const nelibc_auxv_t *p = initial_auxv; p->a_type != AT_NULL; ++p)
+    if (p->a_type == type) return p;
   return NULL;
 }
 
