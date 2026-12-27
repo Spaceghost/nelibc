@@ -11,6 +11,14 @@ HYBRID_HOST_SYMBOLS := --localize-symbol=fork --localize-symbol=_Fork --localize
 NM ?= nm
 OBJDUMP ?= objdump
 OUT ?= build
+
+# Nelua writes <module>.c in its cache while the compiler reads it. Two
+# profiles compiling the same module concurrently must use separate paths.
+# Serial builds keep the caller's normal cache (including --cache-dir).
+NELUA_COMMAND := $(NELUA)
+NELUA_PARALLEL_CACHE ?= $(abspath $(OUT))/nelua-cache
+override NELUA = $(NELUA_COMMAND)$(if $(and $@,$(filter-out -j1,$(filter -j%,$(MAKEFLAGS)))), --cache-dir $(NELUA_PARALLEL_CACHE)/$(@F))
+
 PATHCONF_PATHS ?= . /proc /dev/shm /boot
 SOURCE := src/string.nelua
 COLLATION_LOCALE ?= C
@@ -641,6 +649,7 @@ AARCH64_LIBC_ADAPTERS := $(addprefix $(OUT)/,$(addsuffix -aarch64-gcc.o,\
 $(AARCH64_STDIO_NELUA_OBJECTS) $(AARCH64_LIBC_NELUA_OBJECTS): $(OUT)/%-aarch64-gcc.o: src/%.nelua Makefile | $(OUT)
 	$(NELUA) -B -r --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS) -DNELIBC_STANDALONE -mno-outline-atomics' -o $@ $<
 
+$(OUT)/stdlib-aarch64-gcc.o: src/stdlib_int.nelua
 $(OUT)/netdb-aarch64-gcc.o $(OUT)/netdb_dns-aarch64-gcc.o $(OUT)/netdb_services-aarch64-gcc.o: src/netdb_internal.h include/netdb.h include/net/if.h
 $(OUT)/dns_name-aarch64-gcc.o: include/resolv.h
 $(OUT)/netif-aarch64-gcc.o: include/net/if.h

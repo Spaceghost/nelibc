@@ -9,17 +9,22 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include "integer_checks.h"
 #ifndef __COSMOPOLITAN__
 #error "Consumer must use Cosmopolitan headers"
 #endif
 static void *worker(void *unused) {
   (void)unused;
+  errno = 0;
+  assert(strtol("999999999999999999999", NULL, 10) == LONG_MAX && errno == ERANGE);
   char text[] = "thread:local";
   assert(strcmp(strtok(text, ":"), "thread") == 0);
   assert(strcmp(strtok(NULL, ":"), "local") == 0);
   return NULL;
 }
 int main(void) {
+  int error = check_integers();
+  if (error) return error;
   char bytes[64];
   memset(bytes, 0, sizeof bytes);
   memcpy(bytes, "nelibc", 7);
@@ -59,9 +64,11 @@ int main(void) {
   freeaddrinfo(result);
   char tokens[] = "main:state";
   assert(strcmp(strtok(tokens, ":"), "main") == 0);
+  errno = EDOM;
   pthread_t thread;
   assert(pthread_create(&thread, NULL, worker, NULL) == 0);
   assert(pthread_join(thread, NULL) == 0);
+  assert(errno == EDOM);
   assert(strcmp(strtok(NULL, ":"), "state") == 0);
   puts("nelibc + Cosmopolitan: core, errno, stdio, allocator, resolver, threads OK");
   return 0;

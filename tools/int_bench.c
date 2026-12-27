@@ -1,5 +1,10 @@
 #define _POSIX_C_SOURCE 200809L
+#ifdef NELIBC_RAW_BENCH
+#include <inttypes.h>
+#include <stdlib.h>
+#else
 #include "nelibc_stdlib.h"
+#endif
 #include <stdint.h>
 #include <stdio.h>
 #include <time.h>
@@ -31,25 +36,37 @@ static unsigned long long bench_strtoul(const char *s, char **e, int b) { return
 static unsigned long long bench_strtoll(const char *s, char **e, int b) { return (unsigned long long)strtoll(s, e, b); }
 static unsigned long long bench_strtoull(const char *s, char **e, int b) { return strtoull(s, e, b); }
 
-static double now_seconds(void) {
+static unsigned long long now_ns(void) {
   struct timespec ts;
-  if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0.0;
-  return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
+  if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0;
+  return (unsigned long long)ts.tv_sec * 1000000000 + ts.tv_nsec;
 }
 
+static unsigned long long measure(parse_fn fn) {
+  unsigned long long sum = 0, start = now_ns();
+  for (size_t i = 0; i < ITERATIONS; ++i) {
+    const input_case *item = &inputs[i % (sizeof inputs / sizeof inputs[0])];
+    char *end;
+    unsigned long long value = fn(item->text, &end, item->base);
+    sum += value + (unsigned long long)(end - item->text);
+  }
+  unsigned long long end = now_ns();
+  sink = sum;
+  return start && end > start ? end - start : 0;
+}
+
+#ifdef NELIBC_RAW_BENCH
+static unsigned long long bench_strtoimax(const char *s, char **e, int b) { return (unsigned long long)strtoimax(s, e, b); }
+static unsigned long long bench_strtoumax(const char *s, char **e, int b) { return strtoumax(s, e, b); }
+static void report(const char *function, parse_fn fn) {
+  unsigned long long elapsed = measure(fn);
+  printf("%s,%d,%llu,%llu\n", function, ITERATIONS, elapsed, sink);
+}
+#else
 static double median_ns(parse_fn fn) {
   double samples[SAMPLES];
-  for (size_t sample = 0; sample < SAMPLES; ++sample) {
-    unsigned long long local = 0;
-    double start = now_seconds();
-    for (size_t i = 0; i < ITERATIONS; ++i) {
-      const input_case *item = &inputs[i % (sizeof inputs / sizeof inputs[0])];
-      char *end;
-      local += fn(item->text, &end, item->base) + (unsigned long long)(end - item->text);
-    }
-    samples[sample] = (now_seconds() - start) * 1e9 / ITERATIONS;
-    sink ^= local;
-  }
+  for (size_t sample = 0; sample < SAMPLES; ++sample)
+    samples[sample] = (double)measure(fn) / ITERATIONS;
   for (size_t i = 1; i < SAMPLES; ++i) {
     double value = samples[i];
     size_t j = i;
@@ -61,14 +78,22 @@ static double median_ns(parse_fn fn) {
 
 static void report(const char *function, parse_fn fn) {
   printf("%s,%s,%s,%s,%zu,%.2f\n", BENCH_COMPILER, BENCH_LIBC,
-         BENCH_IMPLEMENTATION, function, ITERATIONS, median_ns(fn));
+         BENCH_IMPLEMENTATION, function, (size_t)ITERATIONS, median_ns(fn));
 }
 
+#endif
+
 int main(void) {
+#ifndef NELIBC_RAW_BENCH
   puts("compiler,libc,implementation,function,iterations,median_ns_per_call");
+#endif
   report("strtol", bench_strtol);
   report("strtoul", bench_strtoul);
   report("strtoll", bench_strtoll);
   report("strtoull", bench_strtoull);
+#ifdef NELIBC_RAW_BENCH
+  report("strtoimax", bench_strtoimax);
+  report("strtoumax", bench_strtoumax);
+#endif
   return 0;
 }

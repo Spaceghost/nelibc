@@ -592,6 +592,13 @@ full standalone archive remain in progress.
   `-pthread -ldl`.
 - `make api-coverage` refreshes `build/api-coverage.csv`. It tracks declared
   APIs and archive exports; a listed export is not proof of full conformance.
+- `make smoke-integers` exercises integer conversions on all seven x86-64
+  Linux profiles. `make int-profile-shootout` adds pinned samples and
+  checksum checks for the six `strto*` integer functions.
+- Parallel Make runs isolate Nelua's generated C by target under
+  `build/nelua-cache`. Set `NELUA_PARALLEL_CACHE` to choose another root.
+  Serial runs keep the caller's cache. The Cosmopolitan build has its own
+  `COSMO_NELUA_CACHE` in both modes.
 - `make shootout-matrix` runs performance comparisons. Treat these as local
   microbenchmarks and compare runs on the same machine.
 

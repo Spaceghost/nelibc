@@ -4,7 +4,7 @@ COSMOAR ?= ar
 READELF ?= readelf
 COSMOFLAGS ?= -O2 -fno-builtin -fno-stack-protector -fno-tree-loop-distribute-patterns
 COSMO_NELUA_CACHE ?= $(OUT)/cosmo/nelua-cache
-COSMO_MODULES := string memory ctype stdlib_float inet math_core
+COSMO_MODULES := string memory ctype stdlib_int stdlib_float inet math_core
 COSMO_OBJECTS := $(addprefix $(OUT)/cosmo/,$(addsuffix .o,$(COSMO_MODULES))) \
  $(OUT)/cosmo/memory_x86_64.o $(OUT)/cosmo/math_core_x86_64.o $(OUT)/cosmo/cosmopolitan_adapter.o $(OUT)/cosmo/complex_abi.o
 
@@ -15,7 +15,7 @@ $(COSMO_NELUA_CACHE):
 	mkdir -p $@
 
 $(OUT)/cosmo/%.o: src/%.nelua cosmopolitan.mk | $(OUT)/cosmo $(COSMO_NELUA_CACHE)
-	$(NELUA) --cache-dir '$(COSMO_NELUA_CACHE)' -B -r --cc '$(COSMOCC)' --cflags='$(COSMOFLAGS)' -o $@ $<
+	$(NELUA_COMMAND) --cache-dir '$(COSMO_NELUA_CACHE)' -B -r --cc '$(COSMOCC)' --cflags='$(COSMOFLAGS)' -o $@ $<
 
 $(OUT)/cosmo/%.o: src/%.S cosmopolitan.mk | $(OUT)/cosmo
 	$(COSMOCC) -c $< -o $@
@@ -29,7 +29,7 @@ $(OUT)/libnelibc-cosmo.a: $(COSMO_OBJECTS)
 
 lib-cosmo: $(OUT)/libnelibc-cosmo.a
 
-$(OUT)/cosmo/smoke: tools/cosmopolitan_smoke.c $(OUT)/libnelibc-cosmo.a
+$(OUT)/cosmo/smoke: tools/cosmopolitan_smoke.c tools/integer_checks.h $(OUT)/libnelibc-cosmo.a
 	$(COSMOCC) $(COSMOFLAGS) $< $(OUT)/libnelibc-cosmo.a -Wl,-Map,$@.map -o $@
 
 cosmo-link-check: $(OUT)/cosmo/smoke
@@ -47,6 +47,10 @@ cosmo-link-check: $(OUT)/cosmo/smoke
 	@grep -q 'libnelibc-cosmo.a(math_core.o)' $<.map
 	@grep -q 'libnelibc-cosmo.a(ctype.o)' $<.map
 	@grep -q 'libnelibc-cosmo.a(stdlib_float.o)' $<.map
+	@grep -Fq 'libnelibc-cosmo.a(stdlib_int.o)' $<.map
+	@set -e; for name in strtol strtoll strtoul strtoull strtoimax strtoumax atoi atol atoll; do \
+		grep -q " T $$name\$$" $<.symbols; \
+	done
 	@echo 'Cosmopolitan fallback: static link, Nelibc core selected, no glibc dependency'
 
 .PHONY: lib-cosmo smoke-cosmo dogfood-cosmo cosmo-link-check
@@ -69,7 +73,7 @@ complex-math-smoke-cosmo: $(OUT)/cosmo/complex-math-smoke
 
 # Force every archive member into one consumer to check the complete fallback
 # closure, including modules the ordinary consumer would not extract.
-$(OUT)/cosmo/whole-smoke: tools/cosmopolitan_smoke.c $(OUT)/libnelibc-cosmo.a
+$(OUT)/cosmo/whole-smoke: tools/cosmopolitan_smoke.c tools/integer_checks.h $(OUT)/libnelibc-cosmo.a
 	$(COSMOCC) $(COSMOFLAGS) $< -Wl,--whole-archive $(OUT)/libnelibc-cosmo.a -Wl,--no-whole-archive -o $@
 
 whole-smoke-cosmo: $(OUT)/cosmo/whole-smoke
@@ -77,3 +81,14 @@ whole-smoke-cosmo: $(OUT)/cosmo/whole-smoke
 
 smoke-cosmo: whole-smoke-cosmo
 .PHONY: whole-smoke-cosmo
+
+$(OUT)/cosmo/int-host: tools/int_bench.c cosmopolitan.mk | $(OUT)/cosmo
+	$(COSMOCC) $(COSMOFLAGS) -DNELIBC_RAW_BENCH $< -o $@
+$(OUT)/cosmo/int-nelibc: tools/int_bench.c $(OUT)/libnelibc-cosmo.a
+	$(COSMOCC) $(COSMOFLAGS) -DNELIBC_RAW_BENCH $^ -Wl,-Map,$@.map -o $@
+	@grep -Fq 'libnelibc-cosmo.a(stdlib_int.o)' $@.map
+
+.PHONY: int-shootout-cosmo
+int-shootout-cosmo: $(OUT)/cosmo/int-host $(OUT)/cosmo/int-nelibc tools/profile_shootout.py
+	python3 tools/profile_shootout.py --out $(OUT)/int-shootout-cosmo.csv \
+		cosmo=$(OUT)/cosmo/int-host nelibc-cosmo=$(OUT)/cosmo/int-nelibc

@@ -79,3 +79,21 @@ smoke-pty-session: $(addprefix $(CHECK_DIR)/pty_session_smoke-,$(CHECK_PROFILES)
 	done
 
 smoke-matrix: smoke-pty-session
+
+.PHONY: smoke-integers
+INTEGER_SMOKES := $(addprefix $(CHECK_DIR)/integer_smoke-,$(CHECK_PROFILES))
+$(INTEGER_SMOKES): tools/integer_checks.h
+smoke-integers: $(INTEGER_SMOKES)
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+smoke-matrix: smoke-integers
+
+# Keep the existing per-compiler median CSVs. This variant also checks
+# the intmax_t conversions and records interleaved standalone samples.
+$(CHECK_DIR)/int_bench-%: private CHECK_FLAGS += -DNELIBC_RAW_BENCH
+.PHONY: int-profile-shootout
+int-profile-shootout: $(addprefix $(CHECK_DIR)/int_bench-,$(EXTENSION_PROFILES)) tools/profile_shootout.py
+	python3 tools/profile_shootout.py --out $(OUT)/int-profile-shootout.csv \
+		$(foreach p,$(EXTENSION_PROFILES),$(p)=$(CHECK_DIR)/int_bench-$(p))
+
+shootout-matrix: int-profile-shootout

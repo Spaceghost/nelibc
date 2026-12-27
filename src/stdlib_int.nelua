@@ -1,0 +1,270 @@
+-- Narrow integer conversions for LP64. Linux builds also use these parsers
+-- in locale wrappers. Cosmopolitan can link this module on its own.
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+global nelibc_integer: type = @record{}
+-- Shared with the including stdlib module.
+global function nelibc_errno_location(): *[0]cint <cimport> end
+
+local function digit_value(character: cchar): cint <inline>
+  if character >= 48 and character <= 57 then return (@cint)(character - 48) end
+  if character >= 65 and character <= 90 then return (@cint)(character - 65) + 10 end
+  if character >= 97 and character <= 122 then return (@cint)(character - 97) + 10 end
+  return 36
+end
+
+local function parse_integer(text: *[0]cchar <const>, end_text: **cchar, base: cint,
+    c23: boolean,
+    positive_limit: culonglong, negative_limit: culonglong,
+    negative_result: *cint, overflow_result: *cint, digits_result: *cint): culonglong <inline>
+  local end_pointer: *[0]*cchar = (@*[0]*cchar)(end_text)
+  local negative_pointer: *[0]cint = (@*[0]cint)(negative_result)
+  local overflow_pointer: *[0]cint = (@*[0]cint)(overflow_result)
+  local digits_pointer: *[0]cint = (@*[0]cint)(digits_result)
+  negative_pointer[0] = 0
+  overflow_pointer[0] = 0
+  digits_pointer[0] = 0
+  if text == nilptr then
+    nelibc_errno_location()[0] = 22 -- EINVAL
+    if end_text ~= nilptr then end_pointer[0] = text end
+    return 0
+  end
+  if base < 0 or base == 1 or base > 36 then
+    nelibc_errno_location()[0] = 22 -- EINVAL
+    if end_text ~= nilptr then end_pointer[0] = text end
+    return 0
+  end
+  local cursor: csize = 0
+  while text[cursor] == 32 or (text[cursor] >= 9 and text[cursor] <= 13) do cursor = cursor + 1 end
+  local negative: boolean = false
+  if text[cursor] == 45 then negative = true; cursor = cursor + 1
+  elseif text[cursor] == 43 then cursor = cursor + 1 end
+  if negative then negative_pointer[0] = 1 end
+  local actual_base: cint = base
+  if actual_base == 0 then
+    if text[cursor] == 48 then
+      actual_base = 8
+      if (text[cursor + 1] == 120 or text[cursor + 1] == 88) and digit_value(text[cursor + 2]) < 16 then
+        actual_base = 16
+        cursor = cursor + 2
+      elseif c23 and (text[cursor + 1] == 98 or text[cursor + 1] == 66) and
+          (text[cursor + 2] == 48 or text[cursor + 2] == 49) then
+        actual_base = 2
+        cursor = cursor + 2
+      end
+    else
+      actual_base = 10
+    end
+  elseif actual_base == 16 and text[cursor] == 48 and
+      (text[cursor + 1] == 120 or text[cursor + 1] == 88) and digit_value(text[cursor + 2]) < 16 then
+    cursor = cursor + 2
+  elseif c23 and actual_base == 2 and text[cursor] == 48 and
+      (text[cursor + 1] == 98 or text[cursor + 1] == 66) and
+      (text[cursor + 2] == 48 or text[cursor + 2] == 49) then
+    cursor = cursor + 2
+  end
+  local limit: culonglong = positive_limit
+  if negative then limit = negative_limit end
+  local magnitude: culonglong = 0
+  local overflow: boolean = false
+  if actual_base == 10 then
+    -- Keep common bases constant at division sites. A variable divide before
+    -- this dispatch prevents the C backend from using reciprocal/shift code.
+    local cutoff: culonglong = limit // 10_culonglong
+    local cutlim: cint = (@cint)(limit % 10_culonglong)
+    while true do
+      local character: cchar = text[cursor]
+      local digit: cuint = (@cuint)(character) - 48
+      if digit > 9 then break end
+      digits_pointer[0] = 1
+      if not overflow then
+        if magnitude > cutoff or (magnitude == cutoff and (@cint)(digit) > cutlim) then
+          overflow = true
+          magnitude = limit
+        else
+          magnitude = magnitude * 10_culonglong + (@culonglong)(digit)
+        end
+      end
+      cursor = cursor + 1
+    end
+  elseif actual_base == 8 then
+    local cutoff: culonglong = limit // 8_culonglong
+    local cutlim: cint = (@cint)(limit % 8_culonglong)
+    while true do
+      local character: cchar = text[cursor]
+      local digit: cuint = (@cuint)(character) - 48
+      if digit > 7 then break end
+      digits_pointer[0] = 1
+      if not overflow then
+        if magnitude > cutoff or (magnitude == cutoff and (@cint)(digit) > cutlim) then
+          overflow = true
+          magnitude = limit
+        else
+          magnitude = magnitude * 8_culonglong + (@culonglong)(digit)
+        end
+      end
+      cursor = cursor + 1
+    end
+  elseif actual_base == 16 then
+    local cutoff: culonglong = limit // 16_culonglong
+    local cutlim: cint = (@cint)(limit % 16_culonglong)
+    while true do
+      local character: cchar = text[cursor]
+      -- Fold letters only. Folding digits would also admit control bytes.
+      local digit: cuint = (@cuint)(character) - 48
+      if digit > 9 then
+        local letter: cuint = ((@cuint)(character) | 32) - 97
+        if letter > 5 then break end
+        digit = letter + 10
+      end
+      digits_pointer[0] = 1
+      if not overflow then
+        if magnitude > cutoff or (magnitude == cutoff and (@cint)(digit) > cutlim) then
+          overflow = true
+          magnitude = limit
+        else
+          magnitude = magnitude * 16_culonglong + (@culonglong)(digit)
+        end
+      end
+      cursor = cursor + 1
+    end
+  else
+    local cutoff: culonglong = limit // (@culonglong)(actual_base)
+    local cutlim: cint = (@cint)(limit % (@culonglong)(actual_base))
+    while true do
+      local digit: cint = digit_value(text[cursor])
+      if digit >= actual_base then break end
+      digits_pointer[0] = 1
+      if not overflow then
+        if magnitude > cutoff or (magnitude == cutoff and digit > cutlim) then
+          overflow = true
+          magnitude = limit
+        else
+          magnitude = magnitude * (@culonglong)(actual_base) + (@culonglong)(digit)
+        end
+      end
+      cursor = cursor + 1
+    end
+  end
+  if digits_pointer[0] == 0 then
+    if end_text ~= nilptr then end_pointer[0] = text end
+    return 0
+  end
+  if overflow then
+    overflow_pointer[0] = 1
+    nelibc_errno_location()[0] = 34 -- ERANGE
+  end
+  if end_text ~= nilptr then end_pointer[0] = &text[cursor] end
+  return magnitude
+end
+
+function nelibc_integer.parse_long(text: *[0]cchar <const>, end_text: **cchar, base: cint,
+    c23: boolean): clonglong <inline>
+  local negative: cint = 0
+  local overflow: cint = 0
+  local digits: cint = 0
+  local magnitude: culonglong = parse_integer(text, end_text, base, c23,
+    0x7FFFFFFFFFFFFFFF_culonglong, 0x8000000000000000_culonglong,
+    &negative, &overflow, &digits)
+  if digits == 0 then return 0 end
+  if overflow ~= 0 then
+    if negative ~= 0 then return -0x7FFFFFFFFFFFFFFF_clonglong - 1 end
+    return 0x7FFFFFFFFFFFFFFF_clonglong
+  end
+  if negative ~= 0 then
+    if magnitude == 0x8000000000000000_culonglong then return -0x7FFFFFFFFFFFFFFF_clonglong - 1 end
+    return -(@clonglong)(magnitude)
+  end
+  return (@clonglong)(magnitude)
+end
+
+function nelibc_integer.parse_ulong(text: *[0]cchar <const>, end_text: **cchar, base: cint,
+    c23: boolean): culonglong <inline>
+  local negative: cint = 0
+  local overflow: cint = 0
+  local digits: cint = 0
+  local magnitude: culonglong = parse_integer(text, end_text, base, c23,
+    0xFFFFFFFFFFFFFFFF_culonglong, 0xFFFFFFFFFFFFFFFF_culonglong,
+    &negative, &overflow, &digits)
+  if overflow ~= 0 then return 0xFFFFFFFFFFFFFFFF_culonglong end
+  if negative ~= 0 then return 0_culonglong - magnitude end
+  return magnitude
+end
+
+local function strtol(text: *const [0]cchar, end_text: **cchar, base: cint): clong <cexport, codename 'strtol'>
+  local text: *[0]cchar = (@*[0]cchar)(text)
+  return (@clong)(nelibc_integer.parse_long(text, end_text, base, false))
+end
+
+local function isoc23_strtol(text: *const [0]cchar, end_text: **cchar, base: cint): clong <cexport, codename '__isoc23_strtol'>
+  local text: *[0]cchar = (@*[0]cchar)(text)
+  return (@clong)(nelibc_integer.parse_long(text, end_text, base, true))
+end
+
+local function strtoll(text: *const [0]cchar, end_text: **cchar, base: cint): clonglong <cexport, codename 'strtoll'>
+  local text: *[0]cchar = (@*[0]cchar)(text)
+  return nelibc_integer.parse_long(text, end_text, base, false)
+end
+
+local function isoc23_strtoll(text: *const [0]cchar, end_text: **cchar, base: cint): clonglong <cexport, codename '__isoc23_strtoll'>
+  local text: *[0]cchar = (@*[0]cchar)(text)
+  return nelibc_integer.parse_long(text, end_text, base, true)
+end
+
+local function strtoul(text: *const [0]cchar, end_text: **cchar, base: cint): culong <cexport, codename 'strtoul'>
+  local text: *[0]cchar = (@*[0]cchar)(text)
+  return (@culong)(nelibc_integer.parse_ulong(text, end_text, base, false))
+end
+
+local function isoc23_strtoul(text: *const [0]cchar, end_text: **cchar, base: cint): culong <cexport, codename '__isoc23_strtoul'>
+  local text: *[0]cchar = (@*[0]cchar)(text)
+  return (@culong)(nelibc_integer.parse_ulong(text, end_text, base, true))
+end
+
+local function strtoull(text: *const [0]cchar, end_text: **cchar, base: cint): culonglong <cexport, codename 'strtoull'>
+  local text: *[0]cchar = (@*[0]cchar)(text)
+  return nelibc_integer.parse_ulong(text, end_text, base, false)
+end
+
+-- intmax_t is long on these LP64 targets. Keep these aliases in
+-- Nelua so inttypes consumers can replace the host conversion symbols too.
+local function strtoimax(text: *const [0]cchar, end_text: **cchar, base: cint): clong <cexport, codename 'strtoimax'>
+  local text: *[0]cchar = (@*[0]cchar)(text)
+  return (@clong)(nelibc_integer.parse_long(text, end_text, base, false))
+end
+
+local function strtoumax(text: *const [0]cchar, end_text: **cchar, base: cint): culong <cexport, codename 'strtoumax'>
+  local text: *[0]cchar = (@*[0]cchar)(text)
+  return (@culong)(nelibc_integer.parse_ulong(text, end_text, base, false))
+end
+
+local function isoc23_strtoimax(text: *[0]cchar <const>, end_text: **cchar, base: cint): clong
+    <cexport, codename '__isoc23_strtoimax'>
+  return (@clong)(nelibc_integer.parse_long(text, end_text, base, true))
+end
+
+local function isoc23_strtoumax(text: *[0]cchar <const>, end_text: **cchar, base: cint): culong
+    <cexport, codename '__isoc23_strtoumax'>
+  return (@culong)(nelibc_integer.parse_ulong(text, end_text, base, true))
+end
+
+local function isoc23_strtoull(text: *const [0]cchar, end_text: **cchar, base: cint): culonglong <cexport, codename '__isoc23_strtoull'>
+  local text: *[0]cchar = (@*[0]cchar)(text)
+  return nelibc_integer.parse_ulong(text, end_text, base, true)
+end
+
+local function atoi(text: *const [0]cchar): cint <cexport, codename 'atoi'>
+  local text: *[0]cchar = (@*[0]cchar)(text)
+  return (@cint)(nelibc_integer.parse_long(text, nilptr, 10, false))
+end
+
+local function atol(text: *const [0]cchar): clong <cexport, codename 'atol'>
+  local text: *[0]cchar = (@*[0]cchar)(text)
+  return (@clong)(nelibc_integer.parse_long(text, nilptr, 10, false))
+end
+
+local function atoll(text: *const [0]cchar): clonglong <cexport, codename 'atoll'>
+  local text: *[0]cchar = (@*[0]cchar)(text)
+  return nelibc_integer.parse_long(text, nilptr, 10, false)
+end
