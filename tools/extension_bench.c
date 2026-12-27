@@ -1,0 +1,64 @@
+/* Each case emits raw elapsed time plus a checked result. Run the same
+ * consumer against each archive and its system reference, pinned by Python. */
+#define _GNU_SOURCE
+#include <resolv.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/auxv.h>
+#include <time.h>
+
+static unsigned long long now_ns(void)
+{
+  struct timespec t;
+  if (clock_gettime(CLOCK_MONOTONIC, &t)) return 0;
+  return (unsigned long long)t.tv_sec * 1000000000 + t.tv_nsec;
+}
+
+#define MEASURE(name, count, call, expected) do {                             \
+  unsigned long long sum = 0, start = now_ns();                              \
+  for (int i = 0; i < (count); ++i) sum += (call);                          \
+  unsigned long long end = now_ns();                                         \
+  if (!start || end <= start || sum != (unsigned long long)(count) * (expected)) \
+    return __LINE__;                                                        \
+  printf("%s,%d,%llu,%llu\n", name, count, end - start, sum);               \
+} while (0)
+
+int main(void)
+{
+  static const unsigned char msg[] = {
+    7,'e','x','a','m','p','l','e',3,'c','o','m',0,3,'w','w','w',0xc0,0
+  };
+  char name[256];
+  const unsigned char *end = msg + sizeof msg;
+  MEASURE("dn_expand", 500000, dn_expand(msg, end, msg+13, name, sizeof name), 6);
+  if (strcmp(name, "www.example.com")) return 1;
+  MEASURE("dn_skipname", 2000000, dn_skipname(msg+13, end), 6);
+
+#if defined(NELIBC_STANDALONE) || defined(NELIBC_REFERENCE)
+  unsigned long page = getauxval(AT_PAGESZ);
+  if (!page) return 2;
+  MEASURE("getauxval", 1000000, getauxval(AT_PAGESZ), page);
+  enum { BYTES = 262144 };
+  static char data[BYTES];
+  FILE *f = tmpfile();
+  if (!f) return 3;
+  MEASURE("fputc", BYTES, fputc('a', f), 'a');
+  rewind(f);
+  MEASURE("fgetc", BYTES, fgetc(f), 'a');
+  rewind(f);
+  flockfile(f);
+  MEASURE("fputc_unlocked", BYTES, fputc_unlocked('b', f), 'b');
+  rewind(f);
+  MEASURE("fgetc_unlocked", BYTES, fgetc_unlocked(f), 'b');
+  rewind(f);
+  memset(data, 'x', sizeof data);
+  MEASURE("fwrite_unlocked_32", BYTES / 32, fwrite_unlocked(data, 1, 32, f), 32);
+  rewind(f);
+  memset(data, 0, sizeof data);
+  MEASURE("fread_unlocked_32", BYTES / 32, fread_unlocked(data + 32*i, 1, 32, f), 32);
+  funlockfile(f);
+  if (ferror(f) || fclose(f)) return 4;
+  for (size_t i = 0; i < sizeof data; ++i) if (data[i] != 'x') return 5;
+#endif
+  return 0;
+}

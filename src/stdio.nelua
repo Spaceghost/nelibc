@@ -273,9 +273,11 @@ end
 
 local function read_bytes(stream: *FILE, buffer: pointer, count: csize): csize <inline>
   if (stream.flags & READABLE) == 0 then
+    nelibc_errno_location()[0] = 9 -- EBADF
     stream.flags = stream.flags | STREAM_ERROR
     return 0
   end
+  if (stream.flags & STREAM_EOF) ~= 0 then return 0 end
   if (stream.flags & LAST_WRITE) ~= 0 and flush_write_buffer(stream) < 0 then return 0 end
   stream.flags = (stream.flags & ~LAST_WRITE) | LAST_READ
   local destination: *[0]byte = (@*[0]byte)(buffer)
@@ -295,7 +297,6 @@ local function read_bytes(stream: *FILE, buffer: pointer, count: csize): csize <
     offset = offset + 1
   end
   if stream.fd == -4 or stream.fd == -5 then
-    local memory: *[0]byte = (@*[0]byte)(stream.user_buffer)
     while offset < count do
       if stream.read_position >= stream.read_length then
         stream.flags = stream.flags | STREAM_EOF
@@ -341,6 +342,7 @@ end
 
 local function write_bytes(stream: *FILE, buffer: *const void, count: csize): csize <inline>
   if (stream.flags & WRITABLE) == 0 then
+    nelibc_errno_location()[0] = 9 -- EBADF
     stream.flags = stream.flags | STREAM_ERROR
     return 0
   end
@@ -489,28 +491,37 @@ local function reset_wide_stream_state(stream: *FILE): void <inline>
 end
 
 local function read_char_unoriented(stream: *FILE): cint <inline>
+  -- Avoid a one-byte memcpy on buffered input. Pushback and direction
+  -- changes still go through the full read path.
+  if (stream.flags & (LAST_READ | STREAM_EOF)) == LAST_READ and
+      stream.read_position < stream.read_length and stream.has_pushback == 0 and
+      stream.scan_pushback_length == 0 then
+    local input = (@*[0]byte)(stream_buffer(stream))
+    local value = input[stream.read_position]
+    stream.read_position = stream.read_position + 1
+    return (@cint)(value)
+  end
   local value: byte = 0
   if read_bytes(stream, (@pointer)(&value), 1) ~= 1 then return -1 end
   return (@cint)(value)
 end
 
-local function fgetc(stream: *FILE): cint <cexport, codename 'fgetc'>
-  stream_lock(stream)
-  stream_orient(stream, -1)
-  local result: cint = read_char_unoriented(stream)
-  stream_unlock(stream)
-  return result
+local function fgetc_unlocked(stream: *FILE): cint <cexport, codename 'fgetc_unlocked'>
+  if stream_orient(stream, -1) > 0 then return -1 end
+  return read_char_unoriented(stream)
 end
 
-local function fgetc_unlocked(stream: *FILE): cint <inline>
-  stream_orient(stream, -1)
-  return read_char_unoriented(stream)
+local function fgetc(stream: *FILE): cint <cexport, codename 'fgetc'>
+  stream_lock(stream)
+  local result = fgetc_unlocked(stream)
+  stream_unlock(stream)
+  return result
 end
 
 local function scan_read_wide_unlocked(stream: *FILE, state: pointer,
     wide: *[0]cint, bytes: *[0]byte, byte_count: *[0]csize): cint <inline>
   while true do
-    local character: cint = fgetc_unlocked(stream)
+    local character: cint = read_char_unoriented(stream)
     if character == -1 then return 0 end
     if byte_count[0] >= 4 then
       nelibc_errno_location()[0] = 84 -- EILSEQ
@@ -2366,32 +2377,6 @@ local function getc_unlocked(stream: *FILE): cint <cexport, codename 'getc_unloc
   return fgetc_unlocked(stream)
 end
 
-local function fgets(buffer: *[0]cchar, count: cint, stream: *FILE): *[0]cchar <cexport, codename 'fgets'>
-  if count <= 0 then return nilptr end
-  local destination: *[0]byte = (@*[0]byte)(buffer)
-  if count == 1 then
-    destination[0] = 0
-    return buffer
-  end
-  stream_lock(stream)
-  local length: csize = 0
-  local limit: csize = (@csize)(count - 1)
-  while length < limit do
-    local value: byte = 0
-    if read_bytes(stream, (@pointer)(&value), 1) ~= 1 then break end
-    destination[length] = value
-    length = length + 1
-    if value == 10 then break end
-  end
-  if length == 0 then
-    stream_unlock(stream)
-    return nilptr
-  end
-  destination[length] = 0
-  stream_unlock(stream)
-  return buffer
-end
-
 local function fgets_unlocked(buffer: *[0]cchar, count: cint, stream: *FILE): *[0]cchar
     <cexport, codename 'fgets_unlocked'>
   if count <= 0 then return nilptr end
@@ -2400,18 +2385,26 @@ local function fgets_unlocked(buffer: *[0]cchar, count: cint, stream: *FILE): *[
     destination[0] = 0
     return buffer
   end
+  if stream_orient(stream, -1) > 0 then return nilptr end
   local length: csize = 0
   local limit: csize = (@csize)(count - 1)
   while length < limit do
-    local value: byte = 0
-    if read_bytes(stream, (@pointer)(&value), 1) ~= 1 then break end
-    destination[length] = value
+    local value = read_char_unoriented(stream)
+    if value < 0 then break end
+    destination[length] = (@byte)(value)
     length = length + 1
     if value == 10 then break end
   end
   if length == 0 then return nilptr end
   destination[length] = 0
   return buffer
+end
+
+local function fgets(buffer: *[0]cchar, count: cint, stream: *FILE): *[0]cchar <cexport, codename 'fgets'>
+  stream_lock(stream)
+  local result = fgets_unlocked(buffer, count, stream)
+  stream_unlock(stream)
+  return result
 end
 
 local function ungetc(character: cint, stream: *FILE): cint <cexport, codename 'ungetc'>
@@ -2421,32 +2414,45 @@ local function ungetc(character: cint, stream: *FILE): cint <cexport, codename '
   return result
 end
 
-local function fread(buffer: pointer, size: csize, count: csize, stream: *FILE): csize <cexport, codename 'fread'>
+local function transfer_size(stream: *FILE, size: csize, count: csize): csize <inline>
   if size == 0 or count == 0 then return 0 end
   if count > MAX_CSIZE // size then
     nelibc_errno_location()[0] = 75 -- EOVERFLOW
     stream.flags = stream.flags | STREAM_ERROR
     return 0
   end
+  if stream_orient(stream, -1) > 0 then return 0 end
+  return size * count
+end
+
+local function fread_unlocked(buffer: pointer, size: csize, count: csize, stream: *FILE): csize
+    <cexport, codename 'fread_unlocked'>
+  local bytes = transfer_size(stream, size, count)
+  if bytes == 0 then return 0 end
+  return read_bytes(stream, buffer, bytes) // size
+end
+
+local function fread(buffer: pointer, size: csize, count: csize, stream: *FILE): csize <cexport, codename 'fread'>
+  if size == 0 or count == 0 then return 0 end
   stream_lock(stream)
-  stream_orient(stream, -1)
-  local bytes_read = read_bytes(stream, buffer, size * count)
+  local result = fread_unlocked(buffer, size, count, stream)
   stream_unlock(stream)
-  return bytes_read // size
+  return result
+end
+
+local function fwrite_unlocked(buffer: *const void, size: csize, count: csize, stream: *FILE): csize
+    <cexport, codename 'fwrite_unlocked'>
+  local bytes = transfer_size(stream, size, count)
+  if bytes == 0 then return 0 end
+  return write_bytes(stream, buffer, bytes) // size
 end
 
 local function fwrite(buffer: *const void, size: csize, count: csize, stream: *FILE): csize <cexport, codename 'fwrite'>
   if size == 0 or count == 0 then return 0 end
-  if count > MAX_CSIZE // size then
-    nelibc_errno_location()[0] = 75 -- EOVERFLOW
-    stream.flags = stream.flags | STREAM_ERROR
-    return 0
-  end
   stream_lock(stream)
-  stream_orient(stream, -1)
-  local bytes_written = write_bytes(stream, buffer, size * count)
+  local result = fwrite_unlocked(buffer, size, count, stream)
   stream_unlock(stream)
-  return bytes_written // size
+  return result
 end
 
 local function getw(stream: *FILE): cint <cexport, codename 'getw'>
@@ -2459,32 +2465,31 @@ local function putw(value: cint, stream: *FILE): cint <cexport, codename 'putw'>
   return (@cint)(fwrite(&value, 4_csize, 1_csize, stream)) - 1_cint
 end
 
+local function fputc_unlocked(character: cint, stream: *FILE): cint
+    <cexport, codename 'fputc_unlocked'>
+  if stream_orient(stream, -1) > 0 then return -1 end
+  local value = (@byte)(character)
+  if stream.fd >= 0 and (stream.flags & (WRITABLE | UNBUFFERED | LAST_READ)) == WRITABLE and
+      stream.write_length < stream.buffer_size then
+    local output = (@*[0]byte)(stream_buffer(stream))
+    output[stream.write_length] = value
+    stream.write_length = stream.write_length + 1
+    stream.flags = stream.flags | LAST_WRITE
+    if stream.write_length == stream.buffer_size or
+        (value == 10 and (stream.flags & LINE_BUFFERED) ~= 0) then
+      if flush_write_buffer(stream) < 0 then return -1 end
+    end
+  elseif write_bytes(stream, (@pointer)(&value), 1) ~= 1 then
+    return -1
+  end
+  return (@cint)(value)
+end
+
 local function fputc(character: cint, stream: *FILE): cint <cexport, codename 'fputc'>
   stream_lock(stream)
-  stream_orient(stream, -1)
-  local value: byte = (@byte)(character)
-  if write_bytes(stream, (@pointer)(&value), 1) ~= 1 then stream_unlock(stream); return -1 end
+  local result = fputc_unlocked(character, stream)
   stream_unlock(stream)
-  return (@cint)(value)
-end
-
-local function fputc_unlocked(character: cint, stream: *FILE): cint <inline>
-  stream_orient(stream, -1)
-  local value: byte = (@byte)(character)
-  if write_bytes(stream, (@pointer)(&value), 1) ~= 1 then return -1 end
-  return (@cint)(value)
-end
-
-local function fputs(string: *const [0]cchar, stream: *FILE): cint <cexport, codename 'fputs'>
-  local string: *[0]cchar = (@*[0]cchar)(string)
-  local bytes: *[0]byte = (@*[0]byte)(string)
-  local length: csize = 0
-  while bytes[length] ~= 0 do length = length + 1 end
-  stream_lock(stream)
-  stream_orient(stream, -1)
-  if write_bytes(stream, (@pointer)(string), length) ~= length then stream_unlock(stream); return -1 end
-  stream_unlock(stream)
-  return 0
+  return result
 end
 
 local function fputs_unlocked(string: *const [0]cchar, stream: *FILE): cint
@@ -2492,9 +2497,16 @@ local function fputs_unlocked(string: *const [0]cchar, stream: *FILE): cint
   local bytes: *[0]byte = (@*[0]byte)(string)
   local length: csize = 0
   while bytes[length] ~= 0 do length = length + 1 end
-  stream_orient(stream, -1)
+  if stream_orient(stream, -1) > 0 then return -1 end
   if write_bytes(stream, (@pointer)(string), length) ~= length then return -1 end
   return 0
+end
+
+local function fputs(string: *const [0]cchar, stream: *FILE): cint <cexport, codename 'fputs'>
+  stream_lock(stream)
+  local result = fputs_unlocked(string, stream)
+  stream_unlock(stream)
+  return result
 end
 
 local function putchar(character: cint): cint <cexport, codename 'putchar'>
@@ -2518,30 +2530,43 @@ end
 local function puts(string: *const [0]cchar): cint <cexport, codename 'puts'>
   local string: *[0]cchar = (@*[0]cchar)(string)
   stream_lock(&stdout_FILE)
-  if fputs(string, &stdout_FILE) == -1 or fputc(10, &stdout_FILE) == -1 then stream_unlock(&stdout_FILE); return -1 end
+  if fputs_unlocked(string, &stdout_FILE) < 0 or fputc_unlocked(10, &stdout_FILE) < 0 then
+    stream_unlock(&stdout_FILE)
+    return -1
+  end
   stream_unlock(&stdout_FILE)
   return 0
 end
 
+local function feof_unlocked(stream: *FILE): cint <cexport, codename 'feof_unlocked'>
+  return (stream.flags & STREAM_EOF) ~= 0 and 1 or 0
+end
+
 local function feof(stream: *FILE): cint <cexport, codename 'feof'>
   stream_lock(stream)
-  local result: cint = 0
-  if (stream.flags & STREAM_EOF) ~= 0 then result = 1 end
+  local result = feof_unlocked(stream)
   stream_unlock(stream)
   return result
+end
+
+local function ferror_unlocked(stream: *FILE): cint <cexport, codename 'ferror_unlocked'>
+  return (stream.flags & STREAM_ERROR) ~= 0 and 1 or 0
 end
 
 local function ferror(stream: *FILE): cint <cexport, codename 'ferror'>
   stream_lock(stream)
-  local result: cint = 0
-  if (stream.flags & STREAM_ERROR) ~= 0 then result = 1 end
+  local result = ferror_unlocked(stream)
   stream_unlock(stream)
   return result
 end
 
+local function clearerr_unlocked(stream: *FILE): void <cexport, codename 'clearerr_unlocked'>
+  stream.flags = stream.flags & ~(STREAM_EOF | STREAM_ERROR)
+end
+
 local function clearerr(stream: *FILE): void <cexport, codename 'clearerr'>
   stream_lock(stream)
-  stream.flags = stream.flags & 0xFFFFFFFC_cuint
+  clearerr_unlocked(stream)
   stream_unlock(stream)
 end
 
@@ -2859,16 +2884,20 @@ local function fdopen(fd: cint, mode: *const [0]cchar): *FILE <cexport, codename
   return stream
 end
 
-local function fileno(stream: *FILE): cint <cexport, codename 'fileno'>
-  if stream == nilptr then
+local function fileno_unlocked(stream: *FILE): cint <cexport, codename 'fileno_unlocked'>
+  if stream == nilptr or stream.fd < 0 then
     nelibc_errno_location()[0] = 9 -- EBADF
     return -1
   end
+  return stream.fd
+end
+
+local function fileno(stream: *FILE): cint <cexport, codename 'fileno'>
+  if stream == nilptr then return fileno_unlocked(stream) end
   stream_lock(stream)
-  local fd: cint = stream.fd
+  local result = fileno_unlocked(stream)
   stream_unlock(stream)
-  if fd < 0 then nelibc_errno_location()[0] = 9; return -1 end
-  return fd
+  return result
 end
 
 local function tmpfile(): *FILE <cexport, codename 'tmpfile'>
@@ -4816,40 +4845,42 @@ local function sprintf(buffer: *[0]cchar, format: *const [0]cchar, ...: cvarargs
   return result
 end
 
-local function fflush(stream: *FILE): cint <cexport, codename 'fflush'>
+local function flush_stream(stream: *FILE): cint <inline>
+  if stream.fd == -5 or stream.fd == -7 or (stream.flags & LAST_WRITE) ~= 0 then
+    return flush_write_buffer(stream)
+  elseif (stream.flags & LAST_READ) ~= 0 or stream.has_pushback ~= 0 or
+      stream.scan_pushback_length ~= 0 or stream.has_wide_pushback ~= 0 then
+    return discard_read_buffer(stream)
+  end
+  return 0
+end
+
+local function fflush_unlocked(stream: *FILE): cint <cexport, codename 'fflush_unlocked'>
   if stream == nilptr then
+    -- The global traversal owns the list and each stream it visits.
     stream_list_lock()
-    local cursor: *FILE = all_streams
+    local cursor = all_streams
     local status: cint = 0
     while cursor ~= nilptr do
       stream_lock(cursor)
-      if cursor.fd == -5 or cursor.fd == -7 or (cursor.flags & LAST_WRITE) ~= 0 then
-        if flush_write_buffer(cursor) < 0 then status = -1 end
-      elseif (cursor.flags & LAST_READ) ~= 0 or cursor.has_pushback ~= 0 or
-          cursor.scan_pushback_length ~= 0 or
-          cursor.has_wide_pushback ~= 0 then
-        if discard_read_buffer(cursor) < 0 then status = -1 end
-      end
+      if flush_stream(cursor) < 0 then status = -1 end
       stream_unlock(cursor)
       cursor = cursor.next
     end
     stream_list_unlock()
     return status
   end
-  stream_lock(stream)
   if stream.fd < 0 and stream.fd ~= -4 and stream.fd ~= -5 and stream.fd ~= -7 then
     nelibc_errno_location()[0] = 9 -- EBADF
-    stream_unlock(stream)
     return -1
   end
-  local result: cint = 0
-  if stream.fd == -5 or stream.fd == -7 or (stream.flags & LAST_WRITE) ~= 0 then
-    result = flush_write_buffer(stream)
-  elseif (stream.flags & LAST_READ) ~= 0 or stream.has_pushback ~= 0 or
-      stream.scan_pushback_length ~= 0 or
-      stream.has_wide_pushback ~= 0 then
-    result = discard_read_buffer(stream)
-  end
+  return flush_stream(stream)
+end
+
+local function fflush(stream: *FILE): cint <cexport, codename 'fflush'>
+  if stream == nilptr then return fflush_unlocked(nilptr) end
+  stream_lock(stream)
+  local result = fflush_unlocked(stream)
   stream_unlock(stream)
   return result
 end

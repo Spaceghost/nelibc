@@ -57,6 +57,7 @@ extern void nelibc_allocator_unlock(void) __attribute__((weak));
 extern void nelibc_stdio_fork_prepare(void) __attribute__((weak));
 extern void nelibc_stdio_fork_parent(void) __attribute__((weak));
 extern void nelibc_stdio_fork_child(void) __attribute__((weak));
+extern void nelibc_stdio_reset_tid(void) __attribute__((weak));
 extern void nelibc_thread_fork_prepare(void) __attribute__((weak));
 extern void nelibc_thread_fork_parent(void) __attribute__((weak));
 extern void nelibc_thread_fork_child(void) __attribute__((weak));
@@ -79,6 +80,7 @@ void nelibc_fork_parent(void) {
 }
 
 void nelibc_fork_child(void) {
+  if (nelibc_stdio_reset_tid != NULL) nelibc_stdio_reset_tid();
   if (nelibc_allocator_unlock != NULL) nelibc_allocator_unlock();
   nelibc_thread_slots_fork_child();
   if (nelibc_thread_fork_child != NULL) nelibc_thread_fork_child();

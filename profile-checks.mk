@@ -20,7 +20,7 @@ $(CHECK_DIR)/%-zig: tools/%.c $(OUT)/libnelibc-zig.a | $(CHECK_DIR)
 $(CHECK_DIR)/%-zig-musl: tools/%.c $(OUT)/libnelibc-zig-musl.a | $(CHECK_DIR)
 	$(CHECK_MUSL) $(CHECK_FLAGS) -Iinclude $(MUSL_STDIO_WRAP_FLAGS) $(filter %.c %.a,$^) -o $@
 $(CHECK_DIR)/%-tcc: tools/%.c $(OUT)/libnelibc-tcc.a | $(CHECK_DIR)
-	$(CHECK_ZIG) $(CHECK_FLAGS) -Iinclude $(filter %.c %.a,$^) -o $@
+	$(CHECK_ZIG) $(CHECK_FLAGS) -Iinclude $(filter %.c %.a,$^) $(TCC_LIBTCC1) -o $@
 $(CHECK_DIR)/%-standalone-gcc: tools/%.c $(OUT)/libnelibc-standalone-gcc.a | $(CHECK_DIR)
 	gcc $(CHECK_FLAGS) $(CHECK_STANDALONE) -Iinclude $< -Wl,--whole-archive $(filter %.a,$^) -Wl,--no-whole-archive -o $@
 $(CHECK_DIR)/%-standalone-zig: tools/%.c $(OUT)/libnelibc-standalone-zig.a | $(CHECK_DIR)
@@ -44,3 +44,26 @@ smoke-standalone-api: $(addprefix $(CHECK_DIR)/standalone_api_smoke-,$(CHECK_STA
 	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
 
 smoke-matrix: smoke-standalone-api
+
+.PHONY: smoke-stdio-unlocked
+$(CHECK_DIR)/stdio_unlocked_smoke-%: private CHECK_FLAGS += -Wl,--wrap=nelibc_stdio_lock
+smoke-stdio-unlocked: $(addprefix $(CHECK_DIR)/stdio_unlocked_smoke-,$(CHECK_STATIC))
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+smoke-matrix: smoke-stdio-unlocked
+
+$(CHECK_DIR)/%-host-gcc: tools/%.c | $(CHECK_DIR)
+	gcc $(CHECK_FLAGS) -DNELIBC_REFERENCE $< -lresolv -o $@
+$(CHECK_DIR)/%-host-zig: tools/%.c | $(CHECK_DIR)
+	$(CHECK_ZIG) $(CHECK_FLAGS) -DNELIBC_REFERENCE $< -lresolv -o $@
+$(CHECK_DIR)/%-host-musl: tools/%.c | $(CHECK_DIR)
+	$(CHECK_MUSL) $(CHECK_FLAGS) -DNELIBC_REFERENCE $< -o $@
+
+EXTENSION_PROFILES := host-gcc gcc standalone-gcc host-zig zig standalone-zig tcc standalone-tcc host-musl zig-musl
+EXTENSION_BINS := $(addprefix $(CHECK_DIR)/extension_bench-,$(EXTENSION_PROFILES))
+.PHONY: extension-shootout
+extension-shootout: $(EXTENSION_BINS) tools/profile_shootout.py
+	python3 tools/profile_shootout.py --out $(OUT)/extension-shootout.csv \
+		$(foreach p,$(EXTENSION_PROFILES),$(p)=$(CHECK_DIR)/extension_bench-$(p))
+
+shootout-matrix: extension-shootout

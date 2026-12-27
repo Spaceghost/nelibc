@@ -84,6 +84,8 @@ int fputc(int character, FILE *stream);
 int putc(int character, FILE *stream);
 int putc_unlocked(int character, FILE *stream);
 int getc_unlocked(FILE *stream);
+int fgetc_unlocked(FILE *stream);
+int fputc_unlocked(int character, FILE *stream);
 int fputs(const char *restrict string, FILE *restrict stream);
 int fputs_unlocked(const char *restrict string, FILE *restrict stream);
 int fprintf(FILE *restrict stream, const char *restrict format, ...);
@@ -94,6 +96,8 @@ int scanf(const char *restrict format, ...);
 int vscanf(const char *restrict format, va_list arguments);
 int sscanf(const char *restrict input, const char *restrict format, ...);
 int vsscanf(const char *restrict input, const char *restrict format, va_list arguments);
+size_t fread_unlocked(void *restrict buffer, size_t size, size_t count, FILE *restrict stream);
+size_t fwrite_unlocked(const void *restrict buffer, size_t size, size_t count, FILE *restrict stream);
 size_t fread(void *restrict buffer, size_t size, size_t count, FILE *restrict stream);
 size_t fwrite(const void *restrict buffer, size_t size, size_t count, FILE *restrict stream);
 int getw(FILE *stream);
@@ -106,6 +110,7 @@ FILE *fdopen(int fd, const char *restrict mode);
 FILE *popen(const char *command, const char *mode);
 int pclose(FILE *stream);
 int fileno(FILE *stream);
+int fileno_unlocked(FILE *stream);
 FILE *tmpfile(void);
 int remove(const char *path);
 int rename(const char *old_path, const char *new_path);
@@ -118,6 +123,7 @@ int renameat2(int old_dirfd, const char *old_path, int new_dirfd, const char *ne
 #endif
 int fclose(FILE *stream);
 int fflush(FILE *stream);
+int fflush_unlocked(FILE *stream);
 int setvbuf(FILE *restrict stream, char *restrict buffer, int mode, size_t size);
 void setbuf(FILE *restrict stream, char *restrict buffer);
 void setbuffer(FILE *restrict stream, char *restrict buffer, size_t size);
@@ -135,6 +141,9 @@ void funlockfile(FILE *stream);
 int feof(FILE *stream);
 int ferror(FILE *stream);
 void clearerr(FILE *stream);
+int feof_unlocked(FILE *stream);
+int ferror_unlocked(FILE *stream);
+void clearerr_unlocked(FILE *stream);
 void perror(const char *string);
 
 #endif
