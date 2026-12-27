@@ -1,0 +1,133 @@
+# Using Nelibc with FTLC
+
+[FTLC](https://github.com/rysana-os/ftlc) can compile the C that Nelua
+generates and link a static Linux executable. Use this profile to try
+Nelibc's memory, string, character, integer, decimal and IP address
+functions in an FTLC program. FTLC still supplies startup, the heap,
+streams, threads, the resolver and math.
+
+This is an optional **x86-64 Linux hybrid**. The default build stays
+Cosmopolitan. The [27 December run](../benchmarks/results/2026-12-27-ftlc/README.md)
+used [Spaceghost's Nelua fork](https://github.com/Spaceghost/nelua/commit/3c6ac0956149655597f67ecad17348a1ae6a1618)
+and FTLC 0.4.26. That compiler targets Haswell by default. See
+[older CPUs](#older-cpus) if your processor lacks AVX2.
+
+## Build and check
+
+Install Nelua, FTLC, Make, Python 3 and GNU binutils. With `nelua` and
+`ftlc` on your path, run these commands from the Nelibc checkout.
+
+```sh
+make dogfood-ftlc
+make smoke-ftlc
+```
+
+The first target builds `build/libnelibc-ftlc.a`. It links and runs a C
+program twice, from source and from a separately compiled object. It
+checks for a static executable, inspects FTLC's decoded program and
+verifies that `strtok` advances Nelibc's thread-local cursor. The smoke
+also checks memory operations at guard pages and runs the comparison
+consumer's correctness checks.
+
+To build only the archive, use `make lib-ftlc`. You can set
+`FTLC=/path/to/ftlc` and `NELUA=/path/to/nelua`. Use a fresh `OUT`
+directory when changing toolchains or flags.
+
+## Link a C program
+
+Save this as `app.c`. Use FTLC's own headers and driver for the entire
+build. Each member in the archive contains an FTLC translation unit.
+GCC and Zig cannot link it as an ordinary native object.
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    char *end;
+    long count = strtol("42 requests", &end, 10);
+    printf("%ld%s\n", count, end);
+    return count != 42;
+}
+```
+
+```sh
+ftlc app.c build/libnelibc-ftlc.a -o app
+./app
+
+ftlc -c app.c -o app.o
+ftlc app.o -Lbuild -lnelibc-ftlc -o app
+./app
+```
+
+Both programs print `42 requests`.
+
+## Call Nelibc from Nelua
+
+Use `--cc ftlc` to choose the C compiler. Pass the archive separately
+to link Nelibc. The explicit `nelibc_strcasecmp` symbol makes the
+dependency easy to check. The example prints zero because the strings
+are equal when case is ignored.
+
+```sh
+make lib-ftlc
+cat > example.nelua <<'EOF'
+local function nelibc_strcasecmp(a: cstring, b: cstring): cint <cimport> end
+print(nelibc_strcasecmp('NElibc', 'nelibc'))
+EOF
+nelua -r --cc ftlc --ldflags=build/libnelibc-ftlc.a -o example example.nelua
+./example
+```
+
+## Older CPUs
+
+The default FTLC runtime checks for AVX2 on startup. Set the baseline
+on **both** the library and the consumer. Reusing objects built for
+Haswell can leave the AVX2 requirement in place.
+
+```sh
+make smoke-ftlc OUT=build/x86 FTLCFLAGS="-O3 -march=x86-64"
+ftlc -march=x86-64 app.c build/x86/libnelibc-ftlc.a -o app
+./app
+```
+
+The baseline build passed under QEMU's Nehalem CPU model. Nelibc's
+memory code selects SSE2 or AVX2 at runtime. This profile omits AVX-512
+because FTLC 0.4.26 rejected the EVEX instructions. The Makefile embeds
+the preprocessed assembly in the memory translation unit so precompiled
+callers can pull the helpers from the archive.
+
+## Coverage
+
+The [measured archive](../benchmarks/results/2026-12-27-ftlc/coverage.json)
+supplied 145 of the 1,502 names in the musl 1.2.5 reference list. The
+[reader](../benchmarks/comparison/ftlc.py) checks both a `NELUA_CEXPORT`
+declaration in the embedded C and a matching definition in the same
+FTLC version 1 unit. A name outside the archive can still come from FTLC.
+This count excludes FTLC's runtime and says nothing about test outcomes.
+
+The adapter uses C-locale byte collation, a decimal point and FTLC's
+`errno`. Nelibc's real and complex math modules are excluded. FTLC 0.4.26
+rejected the `long double` argument in the assembly interface for
+`nelibc_sqrtl_hw`. The consumer's sine and square-root calls use FTLC.
+
+## Runtime measurements
+
+```sh
+make shootout-ftlc
+```
+
+The integer suite checks six parsers on mixed inputs and saves
+`build/int-shootout-ftlc.csv`. The comparison suite runs 57 cases with
+and without the archive. Its raw pairs, summaries, checks and archive
+census go in `build/ftlc/comparison/`. Set `FTLC_BENCH_CPU` to pin the
+two suites to another allowed CPU. FTLC keeps its builtins enabled, so
+the results apply to the two complete programs.
+
+## Compiler builds
+
+The [build comparison](../benchmarks/results/2026-12-27-ftlc/README.md#compiler-builds)
+measures how long it takes to compile and link the same C program with
+six prebuilt archives. The [reproduction commands](../benchmarks/comparison/README.md#ftlc-and-compiler-builds)
+also cover the paired libc-test run and checking the archive without
+collecting timings.

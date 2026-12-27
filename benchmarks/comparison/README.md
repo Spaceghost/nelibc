@@ -35,6 +35,42 @@ previous and new implementations with identical consumers. Summary rows add
 `previous_ns`, `speedup_vs_previous` and observed before/after ratio ranges.
 The original two-build mode retains its alternating order.
 
+## FTLC and compiler builds
+
+The optional FTLC comparison uses the same consumer and test corpus.
+FTLC 0.4.26 keeps builtins enabled. Its numbers describe the two linked
+programs. The [FTLC guide](../../docs/ftlc.md) explains archive inspection,
+CPU requirements and the profile's scope.
+
+```sh
+make lib-ftlc
+python3 -B benchmarks/comparison/test_ftlc.py
+python3 -B benchmarks/comparison/run.py --profile ftlc --out build/ftlc-pairs --cpu 0
+python3 -B benchmarks/comparison/conformance.py --profile ftlc \
+  --source /path/to/libc-test --out build/ftlc-conformance
+```
+
+Pass `--ftlc /path/to/ftlc` to use an explicit driver and `--archive-dir DIR`
+for archives built with `OUT=DIR`. Use `--build-only` on `run.py` for a
+checked build, paired program listings and a name census without timing.
+
+To measure a fresh C compile and link against all six prebuilt archives,
+set `ZIG`, `TCC`, `TCC_LIBTCC1`, `COSMOCC` and `FTLC` to the matching tools.
+Use the x86-64 Cosmopolitan wrapper. Choose a free CPU in the affinity mask.
+
+```sh
+make lib-gcc lib-zig lib-tcc lib-zig-musl lib-cosmo lib-ftlc
+python3 -B benchmarks/comparison/build_times.py --cpu 0 --rounds 12 --out build/compiler-times
+```
+
+Each round copies the same `consumer.c` bytes to a new path. The script
+rotates build order and discards one warm-up round. The clock includes the
+compiler driver and link step, including Zig cc for TinyCC. It excludes
+archive generation, copying and executing each binary's `--check`. The
+script checks every result and saves the raw durations, as-built file
+sizes, commands and archive hashes. The runtimes, default CPU settings,
+debug information and linkage differ across profiles.
+
 `tools/strcmp_bench.py --old-archive PATH --pairs 7 --cpu 10 --out DIR`
 adds alignment and mismatch-position measurements for GCC/glibc. Add
 `--source tools/memory_bench.c` for bounded copy/fill/compare size and alignment

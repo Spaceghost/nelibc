@@ -1,0 +1,18 @@
+{
+  "ftlc-baseline": {
+    "exit": 0,
+    "result": {
+      "checks": 1995,
+      "failures": 0
+    },
+    "stderr": ""
+  },
+  "ftlc-nelibc": {
+    "exit": 0,
+    "result": {
+      "checks": 1995,
+      "failures": 0
+    },
+    "stderr": ""
+  }
+}

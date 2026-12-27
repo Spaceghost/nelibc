@@ -1,0 +1,68 @@
+{
+  "date_utc": "2026-12-27T22:00:31Z",
+  "cpu": 0,
+  "cpu_model": "Intel(R) Core(TM) i5-10400 CPU @ 2.90GHz",
+  "pairs": 7,
+  "compiler_versions": {
+    "ftlc": "ftlc 0.4.26 (x64-linux)"
+  },
+  "benchmark_sha256": "a796458fdea7eccf5e13f62dd0d82377473877418258eefb14d4e7a4be6f7372",
+  "source_base": "727de1f1bd82b3eef4b635830c3c4a64b6e551d4",
+  "source_diff_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "binary_bytes": {
+    "ftlc": {
+      "baseline": 86336,
+      "nelibc": 92544
+    }
+  },
+  "archive_sha256": {
+    "ftlc": "800819f40b4889174a507f69feeaea980e94960137edeeb854008c60f1d50931"
+  },
+  "machine": "bak",
+  "platform": "Debian 12.15 x86-64 Linux 6.18.54-0-lts",
+  "nelua_commit": "3c6ac0956149655597f67ecad17348a1ae6a1618",
+  "ftlc_sha256": "35bc9b7788f7ef1c1d06a6cd2fb5c19b9ebf605885cfb7be2b5abb9445e9a61c",
+  "consumer_flags": [
+    "-O3"
+  ],
+  "libc_test_commit": "63e36e934e8f2bedf645303a90b64098e2af6c8f",
+  "inventory_sha256": "e12ada27614b2ebeafe15a6e798952bd34baf15abe459899992178ff59f5453c",
+  "commands": [
+    "make smoke-ftlc",
+    "make shootout-ftlc FTLC_BENCH_CPU=0",
+    "python3 -B benchmarks/comparison/conformance.py --profile ftlc --source \"$LIBC_TEST\" --out build/ftlc-conformance",
+    "python3 -B benchmarks/comparison/build_times.py --cpu 0 --rounds 12 --out build/compiler-times"
+  ],
+  "build_comparison": {
+    "driver_commit": "c8228c1caa2c3bf8b80df1b71e1ab7be6b7d0eb7",
+    "date_utc": "2026-12-27T22:07:56Z",
+    "archive_sha256": {
+      "gcc": "bdf885505b0d1ad31c77a58735f84dbb9d78e6e9cb701f6bd4e15ad0d09c774c",
+      "zig": "895792a7749228be97b8a02ebe3a5d804623fe099d0e6801d728667a67b21ffe",
+      "tcc": "26b4b1d0830045a70d80351a2d22452a94e253aea67f9a6c08c47d43ec45ee45",
+      "zig-musl": "50d7a4ab78a1d0f9d1235ae3ca44637e1fa32d7261358d828b2af8f145a0db8b",
+      "cosmo": "6185a17ac0a2585944f4d3e49ce816c9e14535567eb3329473a16e45f422c1d5",
+      "ftlc": "800819f40b4889174a507f69feeaea980e94960137edeeb854008c60f1d50931"
+    },
+    "rounds": 12,
+    "warmups": 1,
+    "versions": {
+      "gcc": "GCC 12.2.0",
+      "zig": "Zig 0.17.0",
+      "tcc": "TinyCC 0.9.28rc + Zig 0.17.0",
+      "zig-musl": "Zig 0.17.0",
+      "cosmo": "Cosmopolitan 4.0.2 / GCC 14.1",
+      "ftlc": "FTLC 0.4.26"
+    }
+  },
+  "files_sha256": {
+    "builds.csv": "95f51d8ccd6c4115d09f827bb38d759f9354c0332254bf98faf2a9675205e2ef",
+    "checks.json": "d4bbf7ac4e89ea639d37ebd1ded27014d0d91a4e7920c021ba9a6fd700087a15",
+    "conformance.json": "83ea0957b99786fe6ce11546a824a13722fc49328ee5fac6807d52f6ebf3f9bf",
+    "coverage.json": "735875024ecfda42e4dda30e691991a54d11497922febf76796a783484be4462",
+    "integers.csv": "d0d54d32ebf9c62879e7746914c8e4d44491adafb452c2aede5e012bc1432cce",
+    "raw.csv": "d1a43bc940c4f0fa365441307a33696d959f38ee166b7a848c4747029ffdd32e",
+    "summary.csv": "09093ef0a9103bcbe42120feff8dd75e4fd146cc5dce4958e25a4126611e4e10",
+    "summary.json": "7612219fab58e734439a9234e650f1379f9f83ec8edc0dcd953426cb4f945ff1"
+  }
+}

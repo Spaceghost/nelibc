@@ -6,7 +6,7 @@
 
 Replace selected libc functions with Nelua implementations. Resolve the rest from
 Cosmopolitan libc in the default build, without a GNU libc dependency.
-Glibc and musl remain available as comparison profiles.
+You can also keep glibc, musl or [FTLC's bundled runtime](docs/ftlc.md).
 
 [Quickstart](docs/quickstart.md) ·
 [API coverage](docs/musl-1.2.5-api-coverage.csv) ·
@@ -39,7 +39,10 @@ x86_64-unknown-cosmo-cc -fno-builtin app.c build/libnelibc-cosmo.a -o app
 ```
 
 `-fno-builtin` directs calls to the library symbols under evaluation. The
-[quickstart](docs/quickstart.md) includes GCC, musl, and optional TinyCC setups.
+[quickstart](docs/quickstart.md) includes GCC, musl and TinyCC setups.
+Already using FTLC on x86-64 Linux? Run `make dogfood-ftlc` with Nelua and
+FTLC on your path. The [FTLC guide](docs/ftlc.md) shows how to link C and
+Nelua programs against the same archive.
 
 ## What works today
 
@@ -57,8 +60,8 @@ threads as cooperative lanes on one hardware thread. The consumer checks
 include the unmodified [Bend](https://github.com/bendlang/bend) 2 runtime
 used by [Writ](https://github.com/Spaceghost/writ).
 
-The [musl 1.2.5 inventory](docs/musl-1.2.5-api-coverage.csv) compares 1,502
-function names against each x86-64 build. With the same scanner and
+The [musl 1.2.5 inventory](docs/musl-1.2.5-api-coverage.csv) lists 1,502
+function names. With the same scanner and
 compiler fork, the [December comparison](docs/integration-gate-20261227.md)
 found 99 additions per standalone profile, 12 per glibc or musl hybrid and
 nine in the default Cosmopolitan archive.
@@ -66,11 +69,13 @@ nine in the default Cosmopolitan archive.
 | Profile | Direct exports | Linker wrappers |
 | --- | ---: | ---: |
 | Cosmopolitan | 420 | 0 |
+| [FTLC on Linux x86-64](docs/ftlc.md#coverage) | 145 | 0 |
 | GCC, Zig or TinyCC with glibc | 925 | 0 |
 | Zig with static musl | 899 | 26 |
 | Standalone GCC, Zig or TinyCC | 1,362 | 0 |
 
-These counts describe symbol availability. See the
+The FTLC count requires a matching Nelua export and compiler definition in
+the same archive member. These counts describe name availability. See the
 [coverage notes](docs/api-coverage.md) for host delegation and the 140
 undeclared names, and [libc-test](docs/libc-test.md) for runtime results.
 The ARM subsets have separate consumer checks.
@@ -80,7 +85,8 @@ The ARM subsets have separate consumer checks.
 The default `make` target runs the Cosmopolitan hybrid smoke checks.
 [Cosmopolitan profile](docs/cosmopolitan.md) documents symbol ownership and
 ABI requirements. Zig, GCC, and TinyCC remain comparison profiles for
-glibc, musl, standalone, and host builds.
+glibc, musl, standalone, and host builds. The FTLC targets run separately
+and use FTLC's own headers, compiler and static linker.
 
 ```sh
 make dogfood-matrix

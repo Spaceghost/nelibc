@@ -8,6 +8,10 @@ TinyCC is unavailable, `make api-coverage-available` refreshes
 When all four hybrid toolchains are available, `make api-coverage-hybrid`
 also includes TinyCC/glibc in `build/api-coverage-hybrid.csv`.
 
+[FTLC coverage](ftlc.md#coverage) uses the same musl reference names in
+a separate comparison. Its translation units carry compiler definitions
+and embedded source in place of a conventional ELF symbol table.
+
 The manifest records declarations, source locations, per-profile exports and
 files that mention each API in a smoke, differential test, probe or shared
 test header. Use the references to locate tests and inspect what they cover.

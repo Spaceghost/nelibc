@@ -2,7 +2,8 @@
 
 Nelibc replaces selected C library functions with implementations compiled
 from Nelua. The default x86-64 build links the rest from
-[Cosmopolitan](cosmopolitan.md). The other hybrid builds use glibc or musl.
+[Cosmopolitan](cosmopolitan.md). The other hybrid builds use glibc, musl
+or [FTLC's bundled runtime](ftlc.md).
 Standalone Linux uses Nelibc's own headers and startup code. It covers
 x86-64 and parts of AArch64, with a [smaller ARMv7 subset](linux-armv7.md).
 
@@ -13,6 +14,7 @@ x86-64 and parts of AArch64, with a [smaller ARMv7 subset](linux-armv7.md).
 - Cosmopolitan's `x86_64-unknown-cosmo-cc` wrapper for the default build
 - Zig for the Zig profiles and final linking of TinyCC objects
 - GCC for the GCC comparison profile
+- FTLC for the optional x86-64 Linux profile, plus Python 3 and GNU binutils
 - TinyCC and its `libtcc1.a` for the TinyCC profile; the profile needs the
   current mob branch (0.9.28 development). The 0.9.27 release packaged by
   Debian 12 lacks `__thread` and rejects `INFINITY`/`NAN` in static
@@ -27,6 +29,21 @@ spurious floating-point exceptions when passing long-double arguments.
 Zig builds default to `-mcpu=x86_64`, so binaries run on baseline x86-64
 machines. Override this with `make ZIGFLAGS='-mcpu=x86_64_v3'` when you
 intentionally want a newer CPU baseline.
+
+## Build with FTLC
+
+On x86-64 Linux with Nelua and FTLC on your path, run the following from
+the repository root. FTLC 0.4.26 targets Haswell by default.
+
+```sh
+make dogfood-ftlc
+make smoke-ftlc
+```
+
+This profile builds a static executable with Nelibc's memory, string,
+character, numeric and address routines. FTLC supplies the remaining
+runtime. See [the FTLC guide](ftlc.md) for older CPUs, link commands,
+the functions included and the measured tradeoffs.
 
 ## Build and run a real C consumer
 
