@@ -1108,18 +1108,18 @@ end
 
 local function wcrtomb(output: *[0]cchar, wide: cint, state: pointer): csize
     <cexport, codename 'wcrtomb'>
-  local mode: cint = nelibc_multibyte_mode()
   local active_state: pointer = state
   if active_state == nilptr then active_state = nelibc_thread_state(2, 256) end
+  -- Only a reset needs special handling. Normal calls select the locale
+  -- once in encode_multibyte, including the host fallback for other codesets.
   if output == nilptr then
-    if mode == 2 then
+    if nelibc_multibyte_mode() == 2 then
       local reset_output: [64]cchar = {}
-      return encode_multibyte(active_state, (@*[0]cchar)(&reset_output[0]), 0)
+      return nelibc_multibyte_encode(active_state, (@*[0]cchar)(&reset_output[0]), 0)
     end
     local words: *[0]cuint = (@*[0]cuint)(active_state)
     words[0] = 0
-    local reset_output: [4]cchar = {}
-    return encode_multibyte(active_state, (@*[0]cchar)(&reset_output[0]), 0)
+    return 1 -- C and UTF-8 both encode NUL as one byte
   end
   local converted: csize = encode_multibyte(active_state, output, wide)
   if converted == ~0_csize then nelibc_errno_location()[0] = 84 end -- EILSEQ
