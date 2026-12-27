@@ -69,6 +69,12 @@ void nelibc_thread_slots_fork_child(void);
  * Both fork entry points repair the inherited owner ID before taking locks. */
 static _Thread_local int cached_tid __attribute__((tls_model("local-exec")));
 
+/* One independent conversion word per <uchar.h> function when ps is null. */
+unsigned int *nelibc_uchar_state(unsigned int slot) {
+  static _Thread_local unsigned int states[4] __attribute__((tls_model("local-exec")));
+  return &states[slot];
+}
+
 int nelibc_thread_current_tid(void) {
   if (!cached_tid) cached_tid = (int)nelibc_sys3(NELIBC_SYS_GETTID, 0, 0, 0);
   return cached_tid;

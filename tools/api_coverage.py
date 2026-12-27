@@ -34,6 +34,7 @@ HOST_DELEGATED = {
         "setprotoent", "endprotoent", "getprotoent", "getprotobyname", "getprotobynumber",
         "setservent", "endservent", "getservent", "getservbyname", "getservbyport",
         "getservbyname_r", "getservbyport_r",
+        "mbrtoc16", "mbrtoc32", "c16rtomb", "c32rtomb",
         "wctrans", "wctrans_l", "towctrans", "towctrans_l",
         "_flushlbf", "__fsetlocking", "__freading", "__fwriting", "__freadable",
         "__fwritable", "__flbf", "__fbufsize", "__fpending", "__fpurge",

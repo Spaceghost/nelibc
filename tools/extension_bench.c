@@ -2,6 +2,7 @@
  * consumer against each archive and its system reference, pinned by Python. */
 #define _GNU_SOURCE
 #include <arpa/inet.h>
+#include <locale.h>
 #include <netdb.h>
 #include <pty.h>
 #include <resolv.h>
@@ -13,6 +14,9 @@
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
+#if defined(NELIBC_STANDALONE) || defined(NELIBC_REFERENCE)
+#include <uchar.h>
+#endif
 
 static unsigned long long now_ns(void)
 {
@@ -138,6 +142,23 @@ int main(void)
 #endif
   if (ferror(f) || fclose(f)) return 4;
   for (size_t i = 0; i < sizeof data; ++i) if (data[i] != 'x') return 5;
+
+  if (!setlocale(LC_CTYPE, "C.UTF-8")) return 12;
+  mbstate_t state = {0};
+  char bytes[8];
+  char32_t scalar;
+  char16_t unit;
+  MEASURE("mbrtoc32_ascii", 500000, mbrtoc32(&scalar, "a", 1, &state) == 1 && scalar == 'a', 1);
+  MEASURE("mbrtoc32_utf8", 500000,
+      mbrtoc32(&scalar, "\xf0\x9f\x8c\x8d", 4, &state) == 4 && scalar == 0x1f30d, 1);
+  MEASURE("c32rtomb_utf8", 500000, c32rtomb(bytes, 0x1f30d, &state), 4);
+  if (memcmp(bytes, "\xf0\x9f\x8c\x8d", 4)) return 13;
+  MEASURE("mbrtoc16_pair", 500000,
+      mbrtoc16(&unit, "\xf0\x9f\x8c\x8d", 4, &state) == 4 && unit == 0xd83c &&
+      mbrtoc16(&unit, "", 1, &state) == (size_t)-3 && unit == 0xdf0d, 1);
+  MEASURE("c16rtomb_pair", 500000,
+      c16rtomb(bytes, 0xd83c, &state) == 0 && c16rtomb(bytes, 0xdf0d, &state) == 4, 1);
+  if (memcmp(bytes, "\xf0\x9f\x8c\x8d", 4)) return 14;
 
   /* Use a fixed vector so the lookup cost is independent of the launcher. */
   char *env[] = {"LANG=C", "USER=build", "SHELL=/bin/sh", "TIME_STYLE=iso", "TZ=UTC", NULL};

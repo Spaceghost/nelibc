@@ -53,6 +53,14 @@ smoke-standalone-api: $(addprefix $(CHECK_DIR)/standalone_api_smoke-,$(CHECK_STA
 
 smoke-matrix: smoke-standalone-api
 
+.PHONY: smoke-uchar
+UCHAR_SMOKES := $(addprefix $(CHECK_DIR)/uchar_smoke-,host-gcc host-musl $(CHECK_STATIC))
+$(UCHAR_SMOKES): include/uchar.h include/nelibc_mbstate.h
+smoke-uchar: $(UCHAR_SMOKES)
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+smoke-matrix: smoke-uchar
+
 .PHONY: smoke-stdio-ext
 smoke-stdio-ext: $(addprefix $(CHECK_DIR)/stdio_ext_smoke-,host-gcc host-musl $(CHECK_STATIC))
 	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done

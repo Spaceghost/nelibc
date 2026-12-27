@@ -13,11 +13,7 @@
 #include <stdint.h>
 
 typedef unsigned int wint_t;
-typedef union {
-    unsigned int __nelibc_state;
-    unsigned long __nelibc_align;
-    unsigned char __nelibc_storage[128];
-} mbstate_t;
+#include "nelibc_mbstate.h"
 
 #define WEOF ((wint_t)0xffffffffU)
 

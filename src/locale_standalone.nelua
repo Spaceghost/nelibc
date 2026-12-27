@@ -1,8 +1,9 @@
 ## pragmas.nogc = true
 ## pragmas.noentrypoint = true
 
+require './uchar_standalone.nelua'
+
 local function nelibc_multibyte_mode(): cint <cimport> end
-local function nelibc_errno_location(): *[0]cint <cimport> end
 local function nelibc_thread_state(slot: cuint, size: csize): pointer <cimport> end
 local function nelibc_standalone_numeric_is_de(): cint <cimport> end
 local function nelibc_standalone_global_ctype_mode(): cint <cimport> end

@@ -1,0 +1,63 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- Standalone mbrtowc stores unfinished UTF-8 sequences in the first state
+-- word with a high tag. A bare UTF-16 surrogate is therefore unambiguous,
+-- and mbsinit sees either kind of pending work.
+local function nelibc_uchar_state(slot: cuint): *[0]cuint <cimport> end
+global function nelibc_errno_location(): *[0]cint <cimport> end
+local function mbrtowc(out: *[0]cint, text: *const [0]cchar, size: csize, state: pointer): csize <cimport> end
+local function wcrtomb(out: *[0]cchar, wide: cint, state: pointer): csize <cimport> end
+
+local function mbrtoc32(out: *[0]cuint, text: *const [0]cchar, size: csize,
+    state: *[0]cuint): csize <cexport, codename 'mbrtoc32'>
+  if state == nilptr then state = nelibc_uchar_state(0) end
+  return mbrtowc((@*[0]cint)(out), text, size, state)
+end
+
+local function c32rtomb(out: *[0]cchar, unit: cuint, state: *[0]cuint): csize
+    <cexport, codename 'c32rtomb'>
+  if state == nilptr then state = nelibc_uchar_state(1) end
+  return wcrtomb(out, (@cint)(unit), state)
+end
+
+local function mbrtoc16(out: *[0]cushort, text: *const [0]cchar, size: csize,
+    state: *[0]cuint): csize <cexport, codename 'mbrtoc16'>
+  if state == nilptr then state = nelibc_uchar_state(2) end
+  if text == nilptr then out = nilptr end
+  if state[0] >= 0xdc00 and state[0] <= 0xdfff then
+    if out ~= nilptr then out[0] = (@cushort)(state[0]) end
+    state[0] = 0
+    return ~2_csize -- low surrogate, consumed no input
+  end
+  local wide: cint = 0
+  local n = mbrtowc(&wide, text, size, state)
+  if n == ~0_csize or n == ~1_csize then return n end
+  if wide >= 0x10000 then
+    wide = wide - 0x10000
+    state[0] = 0xdc00_cuint | ((@cuint)(wide) & 0x3ff_cuint)
+    wide = 0xd800 | (wide >> 10)
+  end
+  if out ~= nilptr then out[0] = (@cushort)(wide) end
+  return n
+end
+
+local function c16rtomb(out: *[0]cchar, unit: cushort, state: *[0]cuint): csize
+    <cexport, codename 'c16rtomb'>
+  if state == nilptr then state = nelibc_uchar_state(3) end
+  local wide = (@cint)(unit)
+  if out == nilptr then wide = 0 end
+  if state[0] ~= 0 then
+    local high = (@cint)(state[0])
+    state[0] = 0
+    if high < 0xd800 or high > 0xdbff or wide < 0xdc00 or wide > 0xdfff then
+      nelibc_errno_location()[0] = 84 -- EILSEQ
+      return ~0_csize
+    end
+    wide = 0x10000 + ((high - 0xd800) << 10) + (wide - 0xdc00)
+  elseif wide >= 0xd800 and wide <= 0xdbff then
+    state[0] = (@cuint)(wide)
+    return 0
+  end
+  return wcrtomb(out, wide, state)
+end
