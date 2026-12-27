@@ -67,9 +67,11 @@ def main():
         start = sample % len(builds)
         for order, (name, program, steps) in enumerate(builds[start:] + builds[:start], 1):
             commands.setdefault(name, [list(map(str, step)) for step in steps])
+            # A subprocess timeout can make wait() poll in 50 ms steps.
+            # Block on process exit inside the timed region.
             before = time.monotonic_ns()
             for step in steps:
-                subprocess.run(step, check=True, timeout=120)
+                subprocess.run(step, check=True)
             elapsed = time.monotonic_ns() - before
             result = json.loads(subprocess.check_output([program.resolve(), '--check'], timeout=30))
             if expected is None:
