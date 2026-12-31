@@ -1,0 +1,18 @@
+-- Standalone stat and getdents64 layouts used by the directory APIs.
+-- The AArch64 syscall adapter converts kernel stat to this same public ABI.
+global FileStat: type = @record{
+  st_dev: uint64, st_ino: uint64, st_nlink: uint64,
+  st_mode: cuint, st_uid: cuint, st_gid: cuint, st_pad0: cint,
+  st_rdev: uint64, st_size: clong, st_blksize: clong, st_blocks: clong,
+  st_atime: clong, st_atime_nsec: clong, st_mtime: clong,
+  st_mtime_nsec: clong, st_ctime: clong, st_ctime_nsec: clong,
+  st_reserved: [3]clong
+}
+
+global Dirent64: type = @record{
+  d_ino: uint64,
+  d_off: clong,
+  d_reclen: cushort,
+  d_type: byte,
+  d_name: [256]byte
+}

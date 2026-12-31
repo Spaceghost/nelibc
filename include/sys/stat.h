@@ -109,26 +109,27 @@ struct stat {
 #ifndef S_IXOTH
 #define S_IXOTH 00001
 #endif
+/* Keep the file tests integer constant expressions for C and C++ callers. */
 #ifndef S_ISREG
-#define S_ISREG(mode) (((mode) & S_IFMT) == S_IFREG)
+#define S_ISREG(mode) (((mode) & S_IFMT) == S_IFREG ? 1 : 0)
 #endif
 #ifndef S_ISDIR
-#define S_ISDIR(mode) (((mode) & S_IFMT) == S_IFDIR)
+#define S_ISDIR(mode) (((mode) & S_IFMT) == S_IFDIR ? 1 : 0)
 #endif
 #ifndef S_ISCHR
-#define S_ISCHR(mode) (((mode) & S_IFMT) == S_IFCHR)
+#define S_ISCHR(mode) (((mode) & S_IFMT) == S_IFCHR ? 1 : 0)
 #endif
 #ifndef S_ISBLK
-#define S_ISBLK(mode) (((mode) & S_IFMT) == S_IFBLK)
+#define S_ISBLK(mode) (((mode) & S_IFMT) == S_IFBLK ? 1 : 0)
 #endif
 #ifndef S_ISFIFO
-#define S_ISFIFO(mode) (((mode) & S_IFMT) == S_IFIFO)
+#define S_ISFIFO(mode) (((mode) & S_IFMT) == S_IFIFO ? 1 : 0)
 #endif
 #ifndef S_ISLNK
-#define S_ISLNK(mode) (((mode) & S_IFMT) == S_IFLNK)
+#define S_ISLNK(mode) (((mode) & S_IFMT) == S_IFLNK ? 1 : 0)
 #endif
 #ifndef S_ISSOCK
-#define S_ISSOCK(mode) (((mode) & S_IFMT) == S_IFSOCK)
+#define S_ISSOCK(mode) (((mode) & S_IFMT) == S_IFSOCK ? 1 : 0)
 #endif
 /* Linux gives these objects no distinct stat file type. */
 #define S_TYPEISMQ(buf) ((void)(buf), 0)

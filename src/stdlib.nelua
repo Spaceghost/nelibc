@@ -334,6 +334,12 @@ local function fnmatch(pattern: *const [0]cchar, text: *const [0]cchar, flags: c
     if pattern_byte == 0 then
       if string_byte == 0 or ((flags & 8) ~= 0 and string_byte == 47) then return 0 end
     elseif pattern_byte == 42 then
+      -- Even a zero-length star makes a following dot non-initial. It
+      -- cannot supply the explicit leading dot required by FNM_PERIOD.
+      if (flags & 4) ~= 0 and string_byte == 46 and
+          (string_index == 0 or ((flags & 1) ~= 0 and s[string_index - 1] == 47)) then
+        return 1
+      end
       while p[pattern_index] == 42 do pattern_index = pattern_index + 1 end
       star_pattern = pattern_index
       star_string = string_index

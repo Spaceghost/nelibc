@@ -1,0 +1,253 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- Standalone <ftw.h>. The traversal stack lives on the heap. When a child
+-- needs the last available directory descriptor, pack the remaining sibling
+-- names before closing the parent. No seeking or replaying callbacks.
+require './path_buffer.nelua'
+
+local Text: type = @*const [0]cchar
+local Position: type = @record{base: cint, level: cint}
+local Visit: type = @function(Text, *const FileStat, cint): cint
+local VisitAt: type = @function(Text, *const FileStat, cint, *Position): cint
+local Directory: type = @record{
+  parent: *Directory, length: csize, position: Position, info: FileStat,
+  stream: pointer, siblings: PathBuffer, cursor: csize
+}
+local Walk: type = @record{
+  path: PathBuffer, top: *Directory, device: uint64,
+  visit: Visit, visit_at: VisitAt, flags: cint, limit: cint,
+  origin: cint, origin_path: *[0]cchar
+}
+
+local function calloc(count: csize, size: csize): pointer <cimport> end
+local function free(p: pointer): void <cimport> end
+local function strlen(s: Text): csize <cimport, cattribute '__pure__'> end
+local function stat(path: Text, info: *FileStat): cint <cimport> end
+local function lstat(path: Text, info: *FileStat): cint <cimport> end
+local function opendir(path: Text): pointer <cimport> end
+local function readdir(dir: pointer): *Dirent64 <cimport> end
+local function closedir(dir: pointer): cint <cimport> end
+local function open(path: Text, flags: cint, mode: cuint): cint <cimport> end
+local function close(fd: cint): cint <cimport> end
+local function get_current_dir_name(): *[0]cchar <cimport> end
+local function chdir(path: Text): cint <cimport> end
+local function fchdir(fd: cint): cint <cimport> end
+
+local FTW_F: cint <comptime> = 1
+local FTW_D: cint <comptime> = 2
+local FTW_DNR: cint <comptime> = 3
+local FTW_NS: cint <comptime> = 4
+local FTW_SL: cint <comptime> = 5
+local FTW_DP: cint <comptime> = 6
+local FTW_SLN: cint <comptime> = 7
+local FTW_PHYS: cint <comptime> = 1
+local FTW_MOUNT: cint <comptime> = 2
+local FTW_CHDIR: cint <comptime> = 4
+local FTW_DEPTH: cint <comptime> = 8
+
+local function fail(code: cint): cint
+  nelibc_errno_location()[0] = code
+  return -1
+end
+
+-- Present the parent directory only for the duration of a callback. All
+-- lookups use the original working directory, even with relative roots.
+local function call(w: *Walk, info: *FileStat, kind: cint, pos: Position): cint
+  local path = w.path.data
+  if w.visit ~= nilptr then
+    if kind == FTW_SLN then kind = FTW_SL end
+    return w.visit(path, info, kind)
+  end
+  if (w.flags & FTW_CHDIR) == 0 or pos.base == 0 then
+    return w.visit_at(path, info, kind, &pos)
+  end
+  local first = path[pos.base]
+  path[pos.base] = 0
+  local changed = chdir(path)
+  path[pos.base] = first
+  if changed ~= 0 then return -1 end
+  local status = w.visit_at(path, info, kind, &pos)
+  local saved = nelibc_errno_location()[0]
+  if w.origin >= 0 then
+    if fchdir(w.origin) ~= 0 then return -1 end
+  elseif chdir(w.origin_path) ~= 0 then
+    return -1
+  end
+  nelibc_errno_location()[0] = saved
+  return status
+end
+
+local function read_name(stream: pointer): Text
+  local err = nelibc_errno_location()
+  err[0] = 0
+  while true do
+    local entry = readdir(stream)
+    if entry == nilptr then return nilptr end
+    local name = (@Text)(&entry.d_name[0])
+    if name[0] ~= 46 or (name[1] ~= 0 and (name[1] ~= 46 or name[2] ~= 0)) then
+      return name
+    end
+  end
+end
+
+local function spill(dir: *Directory): cint
+  while true do
+    local name = read_name(dir.stream)
+    if name == nilptr then
+      if nelibc_errno_location()[0] ~= 0 then return -1 end
+      break
+    end
+    if not PathBuffer.append(&dir.siblings, name, strlen(name) + 1) then return -1 end
+  end
+  local stream = dir.stream
+  dir.stream = nilptr
+  return closedir(stream)
+end
+
+local function next_name(dir: *Directory): Text
+  if dir.stream ~= nilptr then return read_name(dir.stream) end
+  if dir.cursor == dir.siblings.length then
+    nelibc_errno_location()[0] = 0
+    return nilptr
+  end
+  local name = (@Text)(&dir.siblings.data[dir.cursor])
+  dir.cursor = dir.cursor + strlen(name) + 1
+  return name
+end
+
+local function pop(w: *Walk): cint
+  local dir = w.top
+  w.top = dir.parent
+  local status: cint = 0
+  if dir.stream ~= nilptr then status = closedir(dir.stream) end
+  free(dir.siblings.data)
+  free(dir)
+  return status
+end
+
+local function enter(w: *Walk, pos: Position): cint
+  local info: FileStat
+  local path = w.path.data
+  local physical = (w.flags & FTW_PHYS) ~= 0
+  -- Compute the basename even when the root is a dangling link or stat
+  -- fails with EACCES. Preserve trailing slashes for the kernel lookup.
+  local length = w.path.length
+  if pos.level == 0 then
+    while length > 1 and path[length - 1] == 47 do length = length - 1 end
+    pos.base = (@cint)(length)
+    while pos.base > 0 and path[pos.base - 1] ~= 47 do pos.base = pos.base - 1 end
+  end
+  local status: cint
+  if physical then status = lstat(path, &info) else status = stat(path, &info) end
+  if status < 0 then
+    local code = nelibc_errno_location()[0]
+    if code == 13 then return call(w, &info, FTW_NS, pos) end -- EACCES
+    if not physical and (code == 2 or code == 20) and lstat(path, &info) == 0 and
+        (info.st_mode & 0xf000) == 0xa000 then
+      if (w.flags & FTW_MOUNT) ~= 0 and pos.level > 0 and info.st_dev ~= w.device then return 0 end
+      return call(w, &info, FTW_SLN, pos)
+    end
+    return fail(code)
+  end
+
+  if pos.level == 0 then
+    PathBuffer.truncate(&w.path, length)
+    w.device = info.st_dev
+  elseif (w.flags & FTW_MOUNT) ~= 0 and info.st_dev ~= w.device then
+    return 0
+  end
+
+  local kind = info.st_mode & 0xf000
+  if kind == 0xa000 then return call(w, &info, FTW_SL, pos) end
+  if kind ~= 0x4000 then return call(w, &info, FTW_F, pos) end
+  if not physical then
+    -- An alias in a different branch is legal. Only ancestors form cycles.
+    local ancestor = w.top
+    while ancestor ~= nilptr do
+      if ancestor.info.st_ino == info.st_ino and ancestor.info.st_dev == info.st_dev then
+        return 0
+      end
+      ancestor = ancestor.parent
+    end
+  end
+
+  if pos.level >= w.limit and w.top.stream ~= nilptr and spill(w.top) ~= 0 then return -1 end
+  local stream = opendir(path)
+  if stream == nilptr then
+    if nelibc_errno_location()[0] == 13 then return call(w, &info, FTW_DNR, pos) end
+    return -1
+  end
+  local dir = (@*Directory)(calloc(1, (@csize)(#Directory)))
+  if dir == nilptr then
+    closedir(stream)
+    return fail(12)
+  end
+  dir.parent = w.top
+  dir.length = w.path.length
+  dir.position = pos
+  dir.info = info
+  dir.stream = stream
+  w.top = dir
+  if (w.flags & FTW_DEPTH) == 0 then return call(w, &dir.info, FTW_D, pos) end
+  return 0
+end
+
+local function descend(w: *Walk): cint
+  local root: Position
+  local status = enter(w, root)
+  while status == 0 and w.top ~= nilptr do
+    local dir = w.top
+    PathBuffer.truncate(&w.path, dir.length)
+    local name = next_name(dir)
+    if name == nilptr then
+      if nelibc_errno_location()[0] ~= 0 then return -1 end
+      if (w.flags & FTW_DEPTH) ~= 0 then
+        status = call(w, &dir.info, FTW_DP, dir.position)
+        if status ~= 0 then return status end
+      end
+      if pop(w) ~= 0 then return -1 end
+    else
+      if w.path.data[dir.length - 1] ~= 47 and not PathBuffer.append(&w.path, "/", 1) then
+        return -1
+      end
+      local pos: Position = {base = (@cint)(w.path.length), level = dir.position.level + 1}
+      if not PathBuffer.append(&w.path, name, strlen(name)) then return -1 end
+      status = enter(w, pos)
+    end
+  end
+  return status
+end
+
+local function walk(path: Text, visit: Visit, visit_at: VisitAt, limit: cint, flags: cint): cint
+  if limit < 1 or (flags & ~15_cint) ~= 0 then return fail(22) end
+  local w: Walk = {visit = visit, visit_at = visit_at, flags = flags, limit = limit, origin = -1}
+  if (flags & FTW_CHDIR) ~= 0 then
+    if limit == 1 then
+      w.origin_path = get_current_dir_name()
+      if w.origin_path == nilptr then return -1 end
+    else
+      w.origin = open(".", 0x280000, 0) -- O_PATH | O_CLOEXEC
+      if w.origin < 0 then return -1 end
+      w.limit = limit - 1
+    end
+  end
+  local status: cint = -1
+  if PathBuffer.append(&w.path, path, strlen(path)) then status = descend(&w) end
+  local saved = nelibc_errno_location()[0]
+  while w.top ~= nilptr do pop(&w) end
+  if w.origin >= 0 then close(w.origin) end
+  free(w.origin_path)
+  free(w.path.data)
+  nelibc_errno_location()[0] = saved
+  return status
+end
+
+local function ftw(path: Text, visit: Visit, limit: cint): cint <cexport, codename 'ftw'>
+  return walk(path, visit, nilptr, limit, 0)
+end
+
+local function nftw(path: Text, visit: VisitAt, limit: cint, flags: cint): cint
+    <cexport, codename 'nftw'>
+  return walk(path, nilptr, visit, limit, flags)
+end

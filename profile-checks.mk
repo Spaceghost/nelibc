@@ -70,6 +70,32 @@ smoke-standalone-api: $(addprefix $(CHECK_DIR)/standalone_api_smoke-,$(CHECK_STA
 
 smoke-matrix: smoke-standalone-api
 
+PATH_PROFILES := host-gcc host-musl $(CHECK_STATIC)
+# Zig's bundled musl does not descend into a second directory at limit 1.
+# Do not compare its partial traversal with profiles that visit all files.
+$(CHECK_DIR)/paths_smoke-host-musl $(CHECK_DIR)/paths_bench-host-musl: private CHECK_FLAGS += -DNELIBC_MUSL_REFERENCE
+PATH_SMOKES := $(addprefix $(CHECK_DIR)/paths_smoke-,$(PATH_PROFILES))
+$(PATH_SMOKES): include/ftw.h include/glob.h include/sys/stat.h
+.PHONY: smoke-paths
+smoke-paths: $(PATH_SMOKES)
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+PATH_FAULTS := $(addprefix $(CHECK_DIR)/paths_fault_smoke-,$(CHECK_STATIC))
+$(PATH_FAULTS): private CHECK_FLAGS += -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free \
+	-Wl,--wrap=opendir,--wrap=readdir,--wrap=closedir
+.PHONY: smoke-path-errors
+smoke-path-errors: $(PATH_FAULTS)
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+smoke-matrix: smoke-paths smoke-path-errors
+
+PATH_BENCH := $(addprefix $(CHECK_DIR)/paths_bench-,$(PATH_PROFILES))
+$(PATH_BENCH): tools/profile_bench.h include/ftw.h include/glob.h
+.PHONY: paths-shootout
+paths-shootout: $(PATH_BENCH) tools/profile_shootout.py
+	python3 tools/profile_shootout.py --out $(OUT)/paths-shootout.csv \
+		$(foreach p,$(PATH_PROFILES),$(p)=$(CHECK_DIR)/paths_bench-$(p))
+
 .PHONY: smoke-quick-exit
 smoke-quick-exit: $(addprefix $(CHECK_DIR)/quick_exit_smoke-,host-gcc host-musl $(CHECK_STATIC))
 	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done

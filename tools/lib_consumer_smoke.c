@@ -2014,6 +2014,10 @@ static int fnmatch_bracket_probe(void) {
       fnmatch("[a-c]", "b", 0) != 0 || fnmatch("[!a-c]", "b", 0) != FNM_NOMATCH ||
       fnmatch("[[:alpha:]]", "q", 0) != 0 || fnmatch("[[:bogus:]]", "[", 0) != FNM_NOMATCH ||
       fnmatch("*[![:digit:]]*/[[:d-d]", "a/[", FNM_PATHNAME) != FNM_NOMATCH) return 2;
+  if (fnmatch("*.x", ".x", FNM_PERIOD) != FNM_NOMATCH ||
+      fnmatch("dir/**.x", "dir/.x", FNM_PATHNAME | FNM_PERIOD) != FNM_NOMATCH ||
+      fnmatch("dir/*.x", "dir/.x", FNM_PERIOD) != 0 ||
+      fnmatch(".*", ".x", FNM_PERIOD) != 0) return 3;
   return 0;
 }
 

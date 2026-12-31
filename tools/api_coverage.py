@@ -26,6 +26,7 @@ HOST_DELEGATED = {
     name: {"zig_glibc", "gcc_glibc", "zig_musl", "tcc_glibc"}
     for name in (
         "at_quick_exit", "quick_exit",
+        "glob", "globfree", "ftw", "nftw",
         "fork", "_Fork", "pthread_atfork", "getauxval", "secure_getenv", "__errno_location",
         "getaddrinfo", "freeaddrinfo", "gai_strerror", "getnameinfo",
         "__h_errno_location", "hstrerror", "herror",

@@ -22,27 +22,28 @@
 #ifndef WCOREDUMP
 #define WCOREDUMP(status) ((status) & 0x80)
 #endif
+/* Use integer predicates, including in constant expressions. */
 #ifndef WIFEXITED
-#define WIFEXITED(status) (((status) & 0x7f) == 0)
+#define WIFEXITED(status) (((status) & 0x7f) == 0 ? 1 : 0)
 #endif
 #ifndef WEXITSTATUS
 #define WEXITSTATUS(status) (((status) & 0xff00) >> 8)
 #endif
 #ifndef WIFSIGNALED
 #define WIFSIGNALED(status) \
-  ((((signed char)(((status) & 0x7f) + 1)) >> 1) > 0)
+  ((((status) & 0x7f) - 1U) < 0x7eU ? 1 : 0)
 #endif
 #ifndef WTERMSIG
 #define WTERMSIG(status) ((status) & 0x7f)
 #endif
 #ifndef WIFSTOPPED
-#define WIFSTOPPED(status) (((status) & 0xff) == 0x7f)
+#define WIFSTOPPED(status) (((status) & 0xff) == 0x7f ? 1 : 0)
 #endif
 #ifndef WSTOPSIG
 #define WSTOPSIG(status) WEXITSTATUS(status)
 #endif
 #ifndef WIFCONTINUED
-#define WIFCONTINUED(status) ((status) == 0xffff)
+#define WIFCONTINUED(status) ((status) == 0xffff ? 1 : 0)
 #endif
 
 #endif

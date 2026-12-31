@@ -1,6 +1,4 @@
 api/aio [build]
-api/ftw [build]
-api/glob [build]
 api/monetary [build]
 api/nl_types [build]
 api/signal [build]

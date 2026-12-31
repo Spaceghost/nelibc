@@ -7,10 +7,36 @@
 #include <stdio.h>
 #include <string.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
 #include <wctype.h>
 #include "nelibc_sys.h"
 
 #define CHECK(expr) do { if (!(expr)) return __LINE__; } while (0)
+
+/* These predicates must also work as integer constants in C99 probes. */
+#if !S_ISREG(S_IFREG | 0644) || S_ISLNK(S_IFDIR) || !WIFSIGNALED(9) || WIFSIGNALED(0x7f)
+#error "incorrect file type or wait status predicate"
+#endif
+
+static int predicates(void)
+{
+  mode_t modes[] = {S_IFDIR, S_IFREG, S_IFLNK, S_IFCHR, S_IFBLK, S_IFIFO, S_IFSOCK};
+  mode_t *mode = modes;
+  CHECK(S_ISDIR(*mode++) && mode == modes + 1);
+  CHECK(S_ISREG(*mode++) && S_ISLNK(*mode++) && S_ISCHR(*mode++));
+  CHECK(S_ISBLK(*mode++) && S_ISFIFO(*mode++) && S_ISSOCK(*mode++));
+  CHECK(mode == modes + 7);
+  for (int raw = 0; raw <= 0xffff; ++raw) {
+    int sig = raw & 0x7f;
+    int status = raw;
+    CHECK(WIFSIGNALED(status++) == (sig != 0 && sig != 0x7f) && status == raw + 1);
+    CHECK(WIFEXITED(raw) == (sig == 0));
+    CHECK(WIFSTOPPED(raw) == ((raw & 0xff) == 0x7f));
+    CHECK(WIFCONTINUED(raw) == (raw == 0xffff));
+  }
+  return 0;
+}
 
 long __real_nelibc_sys3(unsigned long, unsigned long, unsigned long, unsigned long);
 long __wrap_nelibc_sys3(unsigned long op, unsigned long a, unsigned long b, unsigned long c)
@@ -25,6 +51,7 @@ long __wrap_nelibc_sys3(unsigned long op, unsigned long a, unsigned long b, unsi
 
 int main(void)
 {
+  CHECK(!predicates());
   CHECK(getpriority(PRIO_USER, (id_t)0x80000001) == 3);
   CHECK(setpriority(PRIO_USER, (id_t)0x80000001, 3) == 0);
   struct in6_addr list[] = {IN6ADDR_ANY_INIT, IN6ADDR_LOOPBACK_INIT};

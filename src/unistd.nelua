@@ -1,6 +1,8 @@
 ## pragmas.nogc = true
 ## pragmas.noentrypoint = true
 
+require './fs_types.nelua'
+
 -- nelibc_sys operations this module uses; tools/sys_ops.py keeps the block current. (begin)
 local SYS_READ: culong <comptime> = 0
 local SYS_WRITE: culong <comptime> = 1
@@ -934,14 +936,6 @@ local Tm: type = @record{
   tm_sec: cint, tm_min: cint, tm_hour: cint, tm_mday: cint, tm_mon: cint,
   tm_year: cint, tm_wday: cint, tm_yday: cint, tm_isdst: cint,
   tm_gmtoff: clong, tm_zone: pointer
-}
-local FileStat: type = @record{
-  st_dev: uint64, st_ino: uint64, st_nlink: uint64,
-  st_mode: cuint, st_uid: cuint, st_gid: cuint, st_pad0: cint,
-  st_rdev: uint64, st_size: clong, st_blksize: clong, st_blocks: clong,
-  st_atime: clong, st_atime_nsec: clong, st_mtime: clong,
-  st_mtime_nsec: clong, st_ctime: clong, st_ctime_nsec: clong,
-  st_reserved: [3]clong
 }
 
 local function floor_division(value: clonglong, divisor: clonglong): clonglong <inline>
@@ -6098,14 +6092,6 @@ local function fchdir(fd: cint): cint <cexport, codename 'fchdir'>
     0_culong
   )))
 end
-
-local Dirent64: type = @record{
-  d_ino: uint64,
-  d_off: clong,
-  d_reclen: cushort,
-  d_type: byte,
-  d_name: [256]byte
-}
 
 local DIRStream: type = @record{
   fd: cint,

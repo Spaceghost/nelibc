@@ -1,0 +1,43 @@
+-- A growable, NUL-terminated path. Callers save lengths, never pointers
+-- into a buffer that can move when a longer component is appended.
+require './fs_types.nelua'
+
+global function realloc(ptr: pointer, size: csize): pointer <cimport> end
+global function memcpy(dst: pointer, src: *const void, n: csize): pointer <cimport> end
+global function nelibc_errno_location(): *[0]cint <cimport> end
+
+global PathBuffer: type = @record{
+  data: *[0]cchar, length: csize, capacity: csize
+}
+
+function PathBuffer.reserve(buf: *PathBuffer, extra: csize): boolean
+  if extra >= 0x7fffffffffffffff_csize - buf.length then
+    nelibc_errno_location()[0] = 12 -- ENOMEM
+    return false
+  end
+  local need = buf.length + extra + 1
+  if need <= buf.capacity then return true end
+  local size = buf.capacity * 2
+  if size < 128 then size = 128 end
+  if size < need then size = need end
+  local data = (@*[0]cchar)(realloc(buf.data, size))
+  if data == nilptr then
+    nelibc_errno_location()[0] = 12
+    return false
+  end
+  buf.data = data
+  buf.capacity = size
+  return true
+end
+
+function PathBuffer.truncate(buf: *PathBuffer, length: csize): void <inline>
+  buf.length = length
+  buf.data[length] = 0
+end
+
+function PathBuffer.append(buf: *PathBuffer, source: *const [0]cchar, n: csize): boolean
+  if not PathBuffer.reserve(buf, n) then return false end
+  if n > 0 then memcpy(&buf.data[buf.length], source, n) end
+  PathBuffer.truncate(buf, buf.length + n)
+  return true
+end
