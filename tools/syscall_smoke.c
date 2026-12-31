@@ -1209,7 +1209,7 @@ static int socket_rights_smoke(void) {
   header->cmsg_len = CMSG_LEN(sizeof data[0]);
   struct cmsghdr *next = CMSG_NXTHDR(&message, header);
   if ((unsigned char *)next != control.bytes + CMSG_SPACE(sizeof data[0])) return 642;
-  header->cmsg_len = SIZE_MAX;
+  header->cmsg_len = -1; /* Maximum length for this profile. */
   if (CMSG_NXTHDR(&message, header)) return 642;
 
   message.msg_controllen = CMSG_SPACE(sizeof data[0]);

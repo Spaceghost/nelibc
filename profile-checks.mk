@@ -218,8 +218,10 @@ threads-shootout: $(addprefix $(CHECK_DIR)/threads_bench-,$(THREAD_PROFILES)) to
 
 shootout-matrix: threads-shootout
 
+SOCKET_SMOKES := $(addprefix $(CHECK_DIR)/socket_smoke-,$(CHECK_PROFILES))
+$(SOCKET_SMOKES): include/sys/socket.h
 .PHONY: smoke-socket
-smoke-socket: $(addprefix $(CHECK_DIR)/socket_smoke-,$(CHECK_PROFILES))
+smoke-socket: $(SOCKET_SMOKES)
 	@set -e; for exe in $^; do \
 		$(NM) -g --defined-only "$$exe" | grep -q ' T sockatmark$$'; \
 		echo "Running $$exe"; "$$exe"; \

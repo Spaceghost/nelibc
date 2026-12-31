@@ -4,6 +4,7 @@
 #include <arpa/inet.h>
 #include <errno.h>
 #include <netinet/in.h>
+#include <stddef.h>
 #include <string.h>
 #include <sys/socket.h>
 #include <sys/time.h>
@@ -11,6 +12,88 @@
 #include <unistd.h>
 
 #define CHECK(expr) do { if (!(expr)) return __LINE__; } while (0)
+
+#ifdef NELIBC_STANDALONE
+_Static_assert(_Generic(((struct msghdr *)0)->msg_iovlen, int: 1, default: 0), "POSIX iov count");
+_Static_assert(_Generic(((struct msghdr *)0)->msg_controllen, socklen_t: 1, default: 0), "POSIX control size");
+_Static_assert(_Generic(((struct cmsghdr *)0)->cmsg_len, socklen_t: 1, default: 0), "POSIX control length");
+_Static_assert(sizeof(struct msghdr) == 7 * sizeof(size_t), "Linux msghdr");
+_Static_assert(sizeof(struct mmsghdr) == 8 * sizeof(size_t), "Linux mmsghdr");
+_Static_assert(offsetof(struct msghdr, msg_flags) == 6 * sizeof(size_t), "Linux message flags");
+_Static_assert(offsetof(struct cmsghdr, cmsg_level) == sizeof(size_t), "Linux control level");
+_Static_assert(sizeof(struct cmsghdr) == sizeof(size_t) + 8, "Linux cmsghdr");
+
+/* Fill every public member without relying on the caller to clear unused
+ * high words in a 64-bit kernel message. */
+static void message(struct msghdr *m, struct iovec *iov, void *control, socklen_t size)
+{
+  memset(m, 0xa5, sizeof *m);
+  m->msg_name = NULL;
+  m->msg_namelen = 0;
+  m->msg_iov = iov;
+  m->msg_iovlen = 1;
+  m->msg_control = control;
+  m->msg_controllen = size;
+  m->msg_flags = 0;
+}
+
+static int rights(void)
+{
+  int pair[2];
+  CHECK(!socketpair(AF_UNIX, SOCK_DGRAM, 0, pair));
+  char input = 0, output = 'x';
+  struct iovec tx = {&output, 1}, rx = {&input, 1};
+  union {
+    struct cmsghdr alignment;
+    unsigned char bytes[CMSG_SPACE(sizeof(int))];
+  } outgoing = {0}, incoming = {0};
+  struct msghdr sent, received;
+  message(&sent, &tx, outgoing.bytes, sizeof outgoing.bytes);
+  message(&received, &rx, incoming.bytes, sizeof incoming.bytes);
+  struct cmsghdr *c = CMSG_FIRSTHDR(&sent);
+  CHECK(c);
+  c->cmsg_len = (socklen_t)-1;
+  CHECK(!CMSG_NXTHDR(&sent, c));
+  c->cmsg_len = CMSG_LEN(0) - 1;
+  CHECK(!CMSG_NXTHDR(&sent, c));
+  c->cmsg_len = CMSG_LEN(sizeof(int));
+  c->cmsg_level = SOL_SOCKET;
+  c->cmsg_type = SCM_RIGHTS;
+  memcpy(CMSG_DATA(c), &pair[0], sizeof(int));
+  unsigned char before[sizeof sent];
+  memcpy(before, &sent, sizeof sent);
+  CHECK(sendmsg(pair[0], &sent, 0) == 1);
+  CHECK(!memcmp(before, &sent, sizeof sent));
+  CHECK(recvmsg(pair[1], &received, MSG_DONTWAIT | MSG_CMSG_CLOEXEC) == 1);
+  CHECK(input == output && !(received.msg_flags & MSG_CTRUNC));
+  c = CMSG_FIRSTHDR(&received);
+  CHECK(c && c->cmsg_type == SCM_RIGHTS && c->cmsg_level == SOL_SOCKET);
+  CHECK(c->cmsg_len == CMSG_LEN(sizeof(int)) && !CMSG_NXTHDR(&received, c));
+  int fd;
+  memcpy(&fd, CMSG_DATA(c), sizeof fd);
+  CHECK(send(fd, "z", 1, 0) == 1);
+  CHECK(recv(pair[1], &input, 1, MSG_DONTWAIT) == 1 && input == 'z');
+  CHECK(!close(fd));
+
+  /* The kernel must see an oversized vector count even on LP64. */
+  sent.msg_iovlen = -1;
+  CHECK(sendmsg(pair[0], &sent, 0) == -1 && errno == EMSGSIZE);
+
+  struct mmsghdr batch[2], replies[2];
+  char values[2] = {0};
+  struct iovec data[] = {{values, 1}, {values + 1, 1}};
+  for (int i = 0; i < 2; ++i) {
+    message(&batch[i].msg_hdr, &tx, NULL, 0);
+    message(&replies[i].msg_hdr, &data[i], NULL, 0);
+  }
+  CHECK(sendmmsg(pair[0], batch, 2, 0) == 2);
+  CHECK(recvmmsg(pair[1], replies, 2, MSG_DONTWAIT, NULL) == 2);
+  for (int i = 0; i < 2; ++i)
+    CHECK(batch[i].msg_len == 1 && replies[i].msg_len == 1 && values[i] == output);
+  CHECK(!close(pair[0]) && !close(pair[1]));
+  return 0;
+}
+#endif
 
 static int bind_local(int fd, struct sockaddr_in *address)
 {
@@ -97,6 +180,10 @@ int main(void)
 {
   errno = 0;
   CHECK(sockatmark(-1) == -1 && errno == EBADF);
+#ifdef NELIBC_STANDALONE
+  int result = rights();
+  if (result) return result;
+#endif
   int rc = datagrams();
   return rc ? rc : streams();
 }

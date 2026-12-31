@@ -36,7 +36,7 @@ $(OUT)/standalone-armv7-gcc: tools/standalone_armv7_smoke.c
 $(OUT)/integer-armv7-gcc: tools/integer_smoke.c
 $(OUT)/dns-name-armv7-gcc: tools/dns_name_smoke.c
 $(OUT)/dns-packet-armv7-gcc: tools/dns_packet_smoke.c
-$(OUT)/socket-armv7-gcc: tools/socket_smoke.c
+$(OUT)/socket-armv7-gcc: tools/socket_smoke.c include/sys/socket.h
 $(ARMV7_SMOKES): $(ARMV7_LIB) armv7.mk
 	$(ARMV7_CC) $(ARMV7_CFLAGS) -MMD -MP -nostdlib -static -no-pie \
 		-Wl,-u,_start,-e,_start,--gc-sections $(filter %.c,$^) \

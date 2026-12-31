@@ -24,13 +24,22 @@ struct sockaddr_storage {
 };
 
 struct iovec;
+/* POSIX length types with the same offsets as the Linux syscall ABI.
+ * The supported 64-bit targets are little endian. Unnamed fields preserve
+ * positional initializers. Keep ancillary buffers zeroed before filling. */
 struct msghdr {
   void *msg_name;
   socklen_t msg_namelen;
   struct iovec *msg_iov;
-  size_t msg_iovlen;
+  int msg_iovlen;
+#if SIZE_MAX > UINT32_MAX
+  unsigned int : 32;
+#endif
   void *msg_control;
-  size_t msg_controllen;
+  socklen_t msg_controllen;
+#if SIZE_MAX > UINT32_MAX
+  unsigned int : 32;
+#endif
   int msg_flags;
 };
 
@@ -51,10 +60,13 @@ int recvmmsg(int fd, struct mmsghdr *messages, unsigned int count, int flags,
 #endif
 
 struct cmsghdr {
-  size_t cmsg_len;
+  socklen_t cmsg_len;
+#if SIZE_MAX > UINT32_MAX
+  unsigned int : 32;
+#endif
   int cmsg_level;
   int cmsg_type;
-};
+} __attribute__((aligned(sizeof(size_t))));
 
 struct linger {
   int l_onoff;
@@ -126,10 +138,10 @@ static inline struct cmsghdr *__nelibc_cmsg_nxthdr(const struct msghdr *message,
   if (!start || current < start || current - start > message->msg_controllen) return NULL;
   size_t remaining = message->msg_controllen - (current - start);
   if ((current - start) % sizeof(size_t) || remaining < sizeof(struct cmsghdr) ||
-      header->cmsg_len < CMSG_LEN(0) ||
-      header->cmsg_len > SIZE_MAX - (sizeof(size_t) - 1)) return NULL;
+      header->cmsg_len < CMSG_LEN(0)) return NULL;
   size_t length = CMSG_ALIGN(header->cmsg_len);
-  if (length > remaining || remaining - length < sizeof(struct cmsghdr)) return NULL;
+  if (length < header->cmsg_len || length > remaining ||
+      remaining - length < sizeof(struct cmsghdr)) return NULL;
   return (struct cmsghdr *)((unsigned char *)message->msg_control + (current - start) + length);
 }
 

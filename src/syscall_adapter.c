@@ -9,7 +9,6 @@
 #include <string.h>
 #include <sched.h>
 #include <sys/auxv.h>
-#include <sys/socket.h>
 #include <unistd.h>
 
 #include "nelibc_sys.h"
@@ -18,11 +17,6 @@
 extern long nelibc_raw_syscall6(unsigned long number, unsigned long a1, unsigned long a2,
 	unsigned long a3, unsigned long a4, unsigned long a5, unsigned long a6);
 extern int *nelibc_errno_location(void);
-extern long nelibc_cancellable_sys6(unsigned long operation, unsigned long a1,
-                                    unsigned long a2, unsigned long a3,
-                                    unsigned long a4, unsigned long a5,
-                                    unsigned long a6);
-
 static long syscall_result(long result)
 {
 	if (result < 0 && result >= -4095) {
@@ -57,21 +51,6 @@ int prctl_words(int option, unsigned long a2, unsigned long a3,
 {
 	return (int)syscall_result(nelibc_sys6(NELIBC_SYS_PRCTL,
 	                                      (unsigned long)option, a2, a3, a4, a5, 0));
-}
-
-int sendmmsg(int fd, struct mmsghdr *messages, unsigned int count, int flags)
-{
-	return (int)syscall_result(nelibc_cancellable_sys6(NELIBC_SYS_SENDMMSG,
-	                          (unsigned long)fd, (uintptr_t)messages, count,
-	                          (unsigned long)flags, 0, 0));
-}
-
-int recvmmsg(int fd, struct mmsghdr *messages, unsigned int count, int flags,
-             struct timespec *timeout)
-{
-	return (int)syscall_result(nelibc_cancellable_sys6(NELIBC_SYS_RECVMMSG,
-	                          (unsigned long)fd, (uintptr_t)messages, count,
-	                          (unsigned long)flags, (uintptr_t)timeout, 0));
 }
 
 #ifndef __TINYC__

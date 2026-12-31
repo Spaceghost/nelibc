@@ -223,6 +223,8 @@ local SYS_RENAMEAT2: culong <comptime> = 241
 local SYS_INOTIFY_INIT1: culong <comptime> = 242
 local SYS_INOTIFY_ADD_WATCH: culong <comptime> = 243
 local SYS_INOTIFY_RM_WATCH: culong <comptime> = 244
+local SYS_SENDMMSG: culong <comptime> = 245
+local SYS_RECVMMSG: culong <comptime> = 246
 local SYS_MINCORE: culong <comptime> = 248
 local SYS_MLOCK: culong <comptime> = 249
 local SYS_MUNLOCK: culong <comptime> = 250
@@ -440,7 +442,59 @@ local function recv(sockfd: cint, buffer: pointer, length: csize, flags: cint): 
   return recvfrom(sockfd, buffer, length, flags, nilptr, nilptr)
 end
 
+## if NELIBC_STANDALONE then
+-- The public msghdr uses int and socklen_t. Linux reads both lengths as
+-- size_t, including four bytes of otherwise unspecified padding on LP64.
+local SocketMessage: type = @record{
+  name: pointer, namelen: cuint, iov: pointer, iovlen: cint, iov_pad: cuint,
+  control: pointer, controllen: cuint, control_pad: cuint, flags: cint
+}
+local BatchMessage: type = @record{header: SocketMessage, length: cuint}
+
+local function prepare_message(header: *SocketMessage): void <inline>
+  header.iov_pad = 0
+  header.control_pad = 0
+end
+
+-- Batch headers are writable result buffers. Leave the payloads and
+-- control buffers alone and keep one cancellable syscall per batch.
+local function message_batch(op: culong, fd: cint, messages: *[0]BatchMessage,
+    count: cuint, flags: cint, timeout: pointer): cint
+  if op == SYS_SENDMMSG and count > 1024 then count = 1024 end -- Linux UIO_MAXIOV
+  if messages ~= nilptr then
+    local i: cuint = 0
+    while i < count do
+      prepare_message(&messages[i].header)
+      i = i + 1
+    end
+  end
+  return (@cint)(syscall_result(nelibc_cancellable_sys6(
+    op, (@culong)(fd), (@culong)((@usize)(messages)), (@culong)(count),
+    (@culong)(flags), (@culong)((@usize)(timeout)), 0_culong
+  )))
+end
+
+local function sendmmsg(fd: cint, messages: *[0]BatchMessage, count: cuint, flags: cint): cint
+    <cexport, codename 'sendmmsg'>
+  return message_batch(SYS_SENDMMSG, fd, messages, count, flags, nilptr)
+end
+
+local function recvmmsg(fd: cint, messages: *[0]BatchMessage, count: cuint,
+    flags: cint, timeout: pointer): cint <cexport, codename 'recvmmsg'>
+  return message_batch(SYS_RECVMMSG, fd, messages, count, flags, timeout)
+end
+## end
+
 local function sendmsg(sockfd: cint, message: *const void, flags: cint): clong <cexport, codename 'sendmsg'>
+  ## if NELIBC_STANDALONE then
+  -- sendmsg accepts a const header, including read-only memory.
+  local header: SocketMessage
+  if message ~= nilptr then
+    header = ((@*[0]SocketMessage)(message))[0]
+    prepare_message(&header)
+    message = (@pointer)(&header)
+  end
+  ## end
   local raw_result = nelibc_cancellable_sys3(
     SYS_SENDMSG, (@culong)(sockfd), (@culong)((@usize)(message)), (@culong)(flags)
   )
@@ -448,6 +502,9 @@ local function sendmsg(sockfd: cint, message: *const void, flags: cint): clong <
 end
 
 local function recvmsg(sockfd: cint, message: pointer, flags: cint): clong <cexport, codename 'recvmsg'>
+  ## if NELIBC_STANDALONE then
+  if message ~= nilptr then prepare_message((@*SocketMessage)(message)) end
+  ## end
   local raw_result = nelibc_cancellable_sys3(
     SYS_RECVMSG, (@culong)(sockfd), (@culong)((@usize)(message)), (@culong)(flags)
   )
