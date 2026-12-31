@@ -1223,7 +1223,7 @@ local function pthread_sigmask(how: cint, set: *const void, oldset: pointer): ci
   local set_pointer: pointer = nilptr
   if set ~= nilptr then
     local set_words: *[0]culong = (@*[0]culong)(set)
-    kernel_set = set_words[0] & ~(1_culong << 31)
+    kernel_set = set_words[0] & ~(3_culong << 31) -- reserve signals 32 and 33
     set_pointer = (@pointer)(&kernel_set)
   end
   local result = nelibc_sys6(SYS_RT_SIGPROCMASK, (@culong)(how),
@@ -1232,7 +1232,8 @@ local function pthread_sigmask(how: cint, set: *const void, oldset: pointer): ci
   if result < 0 and result >= -4095 then return (@cint)(-result) end
   if oldset ~= nilptr then
     local old_words: *[0]culong = (@*[0]culong)(oldset)
-    old_words[0] = old_words[0] & ~(1_culong << 31)
+    old_words[0] = old_words[0] & ~(3_culong << 31)
+    for i = 1, 15 do old_words[i] = 0_culong end
   end
   return 0
 end
@@ -4584,7 +4585,7 @@ local function pthread_setname_np(thread: pointer,
 end
 
 local function pthread_kill(thread: pointer, signal: cint): cint <cexport, codename 'pthread_kill'>
-  if signal < 0 or signal > 64 or signal == 32 then return 22 end -- EINVAL
+  if signal < 0 or signal > 64 or signal == 32 or signal == 33 then return 22 end -- EINVAL
   local tid: cint
   local thread_error = pthread_target_tid(thread, &tid)
   if thread_error ~= 0 then return thread_error end

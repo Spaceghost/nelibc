@@ -106,6 +106,7 @@ OPERATIONS = [
     ("setfsuid", 122), ("setfsgid", 123), ("personality", 135),
     ("sync_file_range", 277), ("membarrier", 324),
     ("process_vm_readv", 310), ("process_vm_writev", 311),
+    ("rt_sigqueueinfo", 129),
 ]
 
 NELUA_MODULES = [

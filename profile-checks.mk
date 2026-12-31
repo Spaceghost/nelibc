@@ -68,7 +68,21 @@ $(CHECK_DIR)/standalone_api_smoke-%: private CHECK_FLAGS += -Wl,--wrap=nelibc_sy
 smoke-standalone-api: $(addprefix $(CHECK_DIR)/standalone_api_smoke-,$(CHECK_STATIC))
 	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
 
-smoke-matrix: smoke-standalone-api
+SIGNAL_API_SMOKES := $(addprefix $(CHECK_DIR)/signal_api_smoke-,$(CHECK_STATIC))
+$(SIGNAL_API_SMOKES): include/signal.h
+.PHONY: smoke-signal-api
+smoke-signal-api: $(SIGNAL_API_SMOKES)
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+smoke-matrix: smoke-standalone-api smoke-signal-api
+
+SIGNAL_PROFILES := host-gcc host-musl $(CHECK_STATIC)
+SIGNAL_BENCH := $(addprefix $(CHECK_DIR)/signal_bench-,$(SIGNAL_PROFILES))
+$(SIGNAL_BENCH): tools/profile_bench.h
+.PHONY: signal-shootout
+signal-shootout: $(SIGNAL_BENCH) tools/profile_shootout.py
+	python3 tools/profile_shootout.py --out $(OUT)/signal-shootout.csv \
+		$(foreach p,$(SIGNAL_PROFILES),$(p)=$(CHECK_DIR)/signal_bench-$(p))
 
 PATH_PROFILES := host-gcc host-musl $(CHECK_STATIC)
 # Zig's bundled musl does not descend into a second directory at limit 1.

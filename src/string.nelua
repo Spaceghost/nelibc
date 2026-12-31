@@ -938,18 +938,19 @@ local function nelibc_append_text(buffer: *[0]cchar, index: csize, text: *[0]cch
 end
 
 local function nelibc_append_int(buffer: *[0]cchar, index: csize, value: cint): csize
+  local magnitude = (@cuint)(value)
   if value < 0 then
     buffer[index] = 45
     index = index + 1
-    value = -value
+    magnitude = 0_cuint - magnitude -- INT_MIN has no positive cint counterpart
   end
   local digits: [12]cchar
   local count: csize = 0
   repeat
-    digits[count] = (@cchar)(48 + value % 10)
+    digits[count] = (@cchar)(48 + magnitude % 10_cuint)
     count = count + 1
-    value = value // 10
-  until value == 0
+    magnitude = magnitude // 10_cuint
+  until magnitude == 0
   while count > 0 do
     count = count - 1
     buffer[index] = digits[count]

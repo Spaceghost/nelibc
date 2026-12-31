@@ -5159,3 +5159,37 @@ local function perror(prefix: *const [0]cchar): void <cexport, codename 'perror'
   fputc(10, &stderr_FILE)
   errno_slot[0] = saved_errno
 end
+
+## if NELIBC_STANDALONE then
+local function strsignal(signo: cint): *cchar <cimport> end
+
+-- Use the stream's buffering and error indicator without setting or
+-- changing its orientation. Hold the lock for the whole diagnostic.
+local function write_signal_text(text: *const [0]cchar): boolean
+  local bytes = (@*[0]cchar)(text)
+  local size: csize = 0
+  while bytes[size] ~= 0 do size = size + 1 end
+  return write_bytes(&stderr_FILE, text, size) == size
+end
+
+local function psignal(signo: cint, message: *const [0]cchar): void <cexport, codename 'psignal'>
+  local errno_slot = nelibc_errno_location()
+  local saved = errno_slot[0]
+  stream_lock(&stderr_FILE)
+  local ok = true
+  if message ~= nilptr and ((@*[0]cchar)(message))[0] ~= 0 then
+    ok = write_signal_text(message) and write_signal_text(': ')
+  end
+  if ok then
+    ok = write_signal_text((@*[0]cchar)(strsignal(signo))) and write_signal_text('\n')
+  end
+  local result = errno_slot[0]
+  stream_unlock(&stderr_FILE)
+  if ok then errno_slot[0] = saved else errno_slot[0] = result end
+end
+
+local function psiginfo(info: *const void, message: *const [0]cchar): void <cexport, codename 'psiginfo'>
+  -- si_signo is the first field for every siginfo_t variant.
+  psignal(((@*[0]cint)(info))[0], message)
+end
+## end

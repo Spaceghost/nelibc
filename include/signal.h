@@ -9,6 +9,10 @@
 typedef int sig_atomic_t;
 typedef void (*sighandler_t)(int);
 typedef struct { unsigned long __bits[16]; } sigset_t;
+union sigval {
+  int sival_int;
+  void *sival_ptr;
+};
 #ifndef __siginfo_t_defined
 #define __siginfo_t_defined 1
 typedef struct siginfo {
@@ -28,6 +32,15 @@ typedef struct siginfo {
     struct {
       void *si_addr;
     } _sigfault;
+    struct {
+      pid_t pid;
+      uid_t uid;
+      union sigval value;
+    } _rt;
+    struct {
+      long band;
+      int fd;
+    } _sigpoll;
   } _sifields;
 } siginfo_t;
 #define si_addr _sifields._sigfault.si_addr
@@ -36,11 +49,12 @@ typedef struct siginfo {
 #define si_status _sifields._sigchld.si_status
 #define si_utime _sifields._sigchld.si_utime
 #define si_stime _sifields._sigchld.si_stime
+#define si_value _sifields._rt.value
+#define si_int si_value.sival_int
+#define si_ptr si_value.sival_ptr
+#define si_band _sifields._sigpoll.band
+#define si_fd _sifields._sigpoll.fd
 #endif
-union sigval {
-  int sival_int;
-  void *sival_ptr;
-};
 struct sigevent {
   union sigval sigev_value;
   int sigev_signo;
@@ -50,7 +64,7 @@ struct sigevent {
     int _tid;
     struct {
       void (*_function)(union sigval);
-      void *_attribute;
+      pthread_attr_t *_attribute;
     } _thread;
   } _sigev_un;
 };
@@ -70,6 +84,7 @@ struct sigaction {
 
 #define SIG_DFL ((sighandler_t)0)
 #define SIG_IGN ((sighandler_t)1)
+#define SIG_HOLD ((sighandler_t)2)
 #define SIG_ERR ((sighandler_t)-1)
 
 #define SIGHUP 1
@@ -113,6 +128,44 @@ struct sigaction {
 #define SIG_BLOCK 0
 #define SIG_UNBLOCK 1
 #define SIG_SETMASK 2
+
+#define SI_USER 0
+#define SI_KERNEL 128
+#define SI_QUEUE (-1)
+#define SI_TIMER (-2)
+#define SI_MESGQ (-3)
+#define SI_ASYNCIO (-4)
+#define SI_SIGIO (-5)
+#define SI_TKILL (-6)
+#define ILL_ILLOPC 1
+#define ILL_ILLOPN 2
+#define ILL_ILLADR 3
+#define ILL_ILLTRP 4
+#define ILL_PRVOPC 5
+#define ILL_PRVREG 6
+#define ILL_COPROC 7
+#define ILL_BADSTK 8
+#define FPE_INTDIV 1
+#define FPE_INTOVF 2
+#define FPE_FLTDIV 3
+#define FPE_FLTOVF 4
+#define FPE_FLTUND 5
+#define FPE_FLTRES 6
+#define FPE_FLTINV 7
+#define FPE_FLTSUB 8
+#define SEGV_MAPERR 1
+#define SEGV_ACCERR 2
+#define BUS_ADRALN 1
+#define BUS_ADRERR 2
+#define BUS_OBJERR 3
+#define TRAP_BRKPT 1
+#define TRAP_TRACE 2
+#define POLL_IN 1
+#define POLL_OUT 2
+#define POLL_MSG 3
+#define POLL_ERR 4
+#define POLL_PRI 5
+#define POLL_HUP 6
 #define CLD_EXITED 1
 #define CLD_KILLED 2
 #define CLD_DUMPED 3
@@ -136,6 +189,12 @@ struct sigaction {
 int kill(pid_t process, int signal);
 int killpg(pid_t process_group, int signal);
 int raise(int signal);
+int sigqueue(pid_t process, int signal, union sigval value);
+int pthread_kill(pthread_t thread, int signal);
+int __libc_current_sigrtmin(void);
+int __libc_current_sigrtmax(void);
+void psignal(int signal, const char *message);
+void psiginfo(const siginfo_t *info, const char *message);
 int sigprocmask(int how, const sigset_t *set, sigset_t *old_set);
 int pthread_sigmask(int how, const sigset_t *set, sigset_t *old_set);
 int sigpending(sigset_t *set);
@@ -156,6 +215,13 @@ int sigtimedwait(const sigset_t *set, siginfo_t *info,
 int sigaction(int signal, const struct sigaction *action,
               struct sigaction *old_action);
 sighandler_t signal(int signal, sighandler_t handler);
+sighandler_t bsd_signal(int signal, sighandler_t handler);
+sighandler_t sigset(int signal, sighandler_t handler);
+int sighold(int signal);
+int sigrelse(int signal);
+int sigignore(int signal);
+int sigpause(int signal);
+int siginterrupt(int signal, int interrupt);
 
 typedef struct {
   void *ss_sp;
@@ -164,9 +230,46 @@ typedef struct {
 } stack_t;
 #define SS_ONSTACK 1
 #define SS_DISABLE 2
+#if defined(__aarch64__)
+#define MINSIGSTKSZ 5120
+#define SIGSTKSZ 16384
+#else
 #define MINSIGSTKSZ 2048
 #define SIGSTKSZ 8192
+#endif
 int sigaltstack(const stack_t *stack, stack_t *old_stack);
+
+/* The third argument of an SA_SIGINFO handler points at the Linux
+ * signal frame. The two 64-bit targets place the signal mask differently. */
+#if defined(__x86_64__)
+typedef struct {
+  long long gregs[23];
+  void *fpregs;
+  unsigned long __reserved[8];
+} mcontext_t;
+typedef struct ucontext_t {
+  unsigned long uc_flags;
+  struct ucontext_t *uc_link;
+  stack_t uc_stack;
+  mcontext_t uc_mcontext;
+  sigset_t uc_sigmask;
+  unsigned long __fpregs_mem[64];
+} ucontext_t;
+#elif defined(__aarch64__)
+typedef struct {
+  unsigned long fault_address;
+  unsigned long regs[31];
+  unsigned long sp, pc, pstate;
+  unsigned char __reserved[4096] __attribute__((aligned(16)));
+} mcontext_t;
+typedef struct ucontext_t {
+  unsigned long uc_flags;
+  struct ucontext_t *uc_link;
+  stack_t uc_stack;
+  sigset_t uc_sigmask;
+  mcontext_t uc_mcontext;
+} ucontext_t;
+#endif
 
 #else
 

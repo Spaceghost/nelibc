@@ -172,6 +172,12 @@ UAPI_ASM=$UAPI_SRC/asm
 [ -d "$UAPI_ASM" ] || UAPI_ASM=$UAPI_SRC/x86_64-linux-gnu/asm
 [ -d "$UAPI_ASM" ] || { echo "no Linux UAPI asm/ headers under $UAPI_SRC" >&2; exit 2; }
 
+# The optional last argument is a report directory. Reject a file here
+# before cleanup, in particular the archive under test.
+if [ -L "$OUT" ] || { [ -e "$OUT" ] && [ ! -d "$OUT" ]; }; then
+  echo "expected a report directory, got $OUT" >&2
+  exit 2
+fi
 rm -rf "$OUT"
 mkdir -p "$OUT/src" "$OUT/uapi"
 OUT=$(CDPATH= cd -- "$OUT" && pwd)

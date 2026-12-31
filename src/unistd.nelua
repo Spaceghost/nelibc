@@ -236,6 +236,7 @@ local SYS_SYNC_FILE_RANGE: culong <comptime> = 257
 local SYS_MEMBARRIER: culong <comptime> = 258
 local SYS_PROCESS_VM_READV: culong <comptime> = 259
 local SYS_PROCESS_VM_WRITEV: culong <comptime> = 260
+local SYS_RT_SIGQUEUEINFO: culong <comptime> = 261
 -- (end nelibc_sys operations)
 
 -- POSIX adaptation of the raw Linux x86_64 syscall. errno comes from the host
@@ -797,6 +798,23 @@ local Timespec: type = @record{tv_sec: clong, tv_nsec: clong}
 local Timeval: type = @record{tv_sec: clong, tv_usec: clong}
 local Utimbuf: type = @record{actime: clong, modtime: clong}
 local Sigset: type = @record{bits: [16]culong}
+
+-- Linux consumes one word. Signals 32 and 33 belong to the runtime, and
+-- padding in the public sigset_t never represents additional signals.
+local APPLICATION_SIGNALS: culong <comptime> = ~(3_culong << 31)
+local function signal_bits(set: *const void): culong <inline>
+  return ((@*Sigset)(set)).bits[0] & APPLICATION_SIGNALS
+end
+
+local function store_signal_bits(set: pointer, bits: culong): void <inline>
+  local out = (@*Sigset)(set)
+  out.bits[0] = bits & APPLICATION_SIGNALS
+  -- Fixed-size stores let GCC and Zig combine adjacent words into vectors.
+  ## for i = 1, 15 do
+  out.bits[#[i]#] = 0_culong
+  ## end
+end
+
 local PselectSigmask: type = @record{mask: pointer, size: csize}
 
 local function poll(fds: pointer, nfds: culong, timeout: cint): cint <cexport, codename 'poll'>
@@ -818,7 +836,7 @@ local function ppoll(fds: pointer, nfds: culong, timeout: *const void, sigmask: 
   local kernel_sigmask: culong
   local sigmask_pointer: pointer = nilptr
   if sigmask ~= nilptr then
-    kernel_sigmask = ((@*Sigset)(sigmask)).bits[0] & ~(1_culong << 31)
+    kernel_sigmask = signal_bits(sigmask)
     sigmask_pointer = (@pointer)(&kernel_sigmask)
   end
   local raw_result = nelibc_cancellable_sys6(
@@ -852,7 +870,7 @@ local function pselect(nfds: cint, readfds: pointer, writefds: pointer, exceptfd
   local syscall_mask: PselectSigmask
   local syscall_mask_pointer: pointer = nilptr
   if sigmask ~= nilptr then
-    kernel_sigmask = ((@*Sigset)(sigmask)).bits[0] & ~(1_culong << 31)
+    kernel_sigmask = signal_bits(sigmask)
     kernel_mask_pointer = (@pointer)(&kernel_sigmask)
     syscall_mask.mask = kernel_mask_pointer
     syscall_mask.size = 8_csize
@@ -4136,7 +4154,7 @@ local function timer_delete(timer_id: cint): cint <cexport, codename 'timer_dele
 end
 
 local function signalfd(fd: cint, signal_mask: *const void, flags: cint): cint <cexport, codename 'signalfd'>
-  local kernel_mask = ((@*Sigset)(signal_mask)).bits[0] & ~(1_culong << 31)
+  local kernel_mask = signal_bits(signal_mask)
   return (@cint)(syscall_result(nelibc_sys6(
     SYS_SIGNALFD4, (@culong)(fd), (@culong)((@usize)(&kernel_mask)),
     8_culong, (@culong)(flags), 0_culong, 0_culong
@@ -6817,7 +6835,7 @@ local function raise(signal: cint): cint <cexport, codename 'raise'>
   return (@cint)(syscall_result(restored))
 end
 
--- Kernel x86_64 rt_sigaction entry point used by sigaction.
+-- Raw kernel entry point, also used to install the cancellation handler.
 local function nelibc_rt_sigaction(signal: cint, act: pointer, oldact: pointer): cint <cexport, codename 'nelibc_rt_sigaction'>
   return (@cint)(syscall_result(nelibc_sys6(
     SYS_RT_SIGACTION, (@culong)(signal), (@culong)((@usize)(act)),
@@ -6839,10 +6857,10 @@ local KernelSigaction: type = @record{
 }
 local function nelibc_rt_sigreturn(): void <cimport> end
 
--- Convert the glibc/musl x86_64 sigaction ABI to Linux's 8-byte kernel sigset ABI.
+-- Convert the public action to Linux's 8-byte kernel sigset ABI.
 local function sigaction(signal: cint, action: *const void, old_action: pointer): cint <cexport, codename 'sigaction'>
-  if signal == 32 then
-    nelibc_errno_location()[0] = 22_cint -- EINVAL: internal cancellation signal
+  if signal == 32 or signal == 33 then
+    nelibc_errno_location()[0] = 22_cint -- EINVAL: reserved signal
     return -1_cint
   end
   local kernel_action: KernelSigaction
@@ -6854,7 +6872,7 @@ local function sigaction(signal: cint, action: *const void, old_action: pointer)
     kernel_action.handler = user_action.handler
     kernel_action.flags = (@culong)(user_action.flags) | 0x04000000_culong -- SA_RESTORER
     kernel_action.restorer = (@pointer)(nelibc_rt_sigreturn)
-    kernel_action.mask = user_action.mask.bits[0]
+    kernel_action.mask = signal_bits(&user_action.mask)
     action_ptr = (@pointer)(&kernel_action)
   end
   if old_action ~= nilptr then
@@ -6866,10 +6884,7 @@ local function sigaction(signal: cint, action: *const void, old_action: pointer)
     user_old_action.handler = kernel_old_action.handler
     user_old_action.flags = (@cint)(kernel_old_action.flags & ~0x04000000_culong)
     user_old_action.restorer = kernel_old_action.restorer
-    for i = 0, 15 do
-      user_old_action.mask.bits[i] = 0_culong
-    end
-    user_old_action.mask.bits[0] = kernel_old_action.mask
+    store_signal_bits(&user_old_action.mask, kernel_old_action.mask)
   end
   return result
 end
@@ -6877,33 +6892,27 @@ end
 -- ISO C signal with the glibc/BSD semantics: the handler stays installed and
 -- interrupted syscalls restart. Returns the previous handler or SIG_ERR.
 local function signal(signal_number: cint, handler: pointer): pointer <cexport, codename 'signal'>
-  local action: Sigaction
+  local action: Sigaction = {handler = handler, flags = 0x10000000_cint} -- SA_RESTART
   local old_action: Sigaction
-  action.handler = handler
-  action.flags = 0x10000000_cint -- SA_RESTART
-  action.restorer = nilptr
-  for i = 0, 15 do
-    action.mask.bits[i] = 0_culong
-  end
   if sigaction(signal_number, (@pointer)(&action), (@pointer)(&old_action)) ~= 0 then
     return (@pointer)((@usize)(-1)) -- SIG_ERR
   end
   return old_action.handler
 end
 
--- POSIX sigaltstack uses the kernel stack_t layout directly on x86_64.
+-- Both 64-bit targets use the kernel stack_t layout directly.
 local function sigaltstack(stack: *const void, old_stack: pointer): cint <cexport, codename 'sigaltstack'>
   return (@cint)(syscall_result(nelibc_sys3(
     SYS_SIGALTSTACK, (@culong)((@usize)(stack)), (@culong)((@usize)(old_stack)), 0_culong
   )))
 end
 
--- Linux x86_64 uses an 8-byte kernel sigset even when libc's sigset_t is larger.
+-- The kernel writes only the low word. Clear the rest after a successful query.
 local function sigprocmask(how: cint, set: *const void, oldset: pointer): cint <cexport, codename 'sigprocmask'>
   local kernel_set: culong
   local set_pointer: pointer = nilptr
   if set ~= nilptr then
-    kernel_set = ((@*Sigset)(set)).bits[0] & ~(1_culong << 31)
+    kernel_set = signal_bits(set)
     set_pointer = (@pointer)(&kernel_set)
   end
   local result = syscall_result(nelibc_sys6(
@@ -6911,7 +6920,7 @@ local function sigprocmask(how: cint, set: *const void, oldset: pointer): cint <
     (@culong)((@usize)(oldset)), 8_culong, 0_culong, 0_culong
   ))
   if result == 0 and oldset ~= nilptr then
-    ((@*Sigset)(oldset)).bits[0] = ((@*Sigset)(oldset)).bits[0] & ~(1_culong << 31)
+    store_signal_bits(oldset, ((@*Sigset)(oldset)).bits[0])
   end
   return (@cint)(result)
 end
@@ -6920,7 +6929,7 @@ local function sigsuspend(mask: *const void): cint <cexport, codename 'sigsuspen
   local kernel_set: culong
   local mask_pointer: pointer = nilptr
   if mask ~= nilptr then
-    kernel_set = ((@*Sigset)(mask)).bits[0] & ~(1_culong << 31)
+    kernel_set = signal_bits(mask)
     mask_pointer = (@pointer)(&kernel_set)
   end
   return (@cint)(syscall_result(nelibc_cancellable_sys6(
@@ -6934,7 +6943,7 @@ local function sigtimedwait(set: *const void, info: pointer, timeout: *const voi
   local kernel_set: culong
   local set_pointer: pointer = nilptr
   if set ~= nilptr then
-    kernel_set = ((@*Sigset)(set)).bits[0] & ~(1_culong << 31)
+    kernel_set = signal_bits(set)
     set_pointer = (@pointer)(&kernel_set)
   end
   return (@cint)(syscall_result(nelibc_cancellable_sys6(
@@ -6954,7 +6963,7 @@ local function sigwait(set: *const void, signal: *[0]cint): cint <cexport, coden
   local kernel_set: culong
   local set_pointer: pointer = nilptr
   if set ~= nilptr then
-    kernel_set = ((@*Sigset)(set)).bits[0] & ~(1_culong << 31)
+    kernel_set = signal_bits(set)
     set_pointer = (@pointer)(&kernel_set)
   end
   local result = nelibc_cancellable_sys6(
@@ -6977,9 +6986,7 @@ local function sigpending(set: pointer): cint <cexport, codename 'sigpending'>
     0_culong, 0_culong, 0_culong, 0_culong
   ))
   if result ~= 0 then return (@cint)(result) end
-  local public_set: *[0]culong = (@*[0]culong)(set)
-  for index = 0, 15 do public_set[index] = 0_culong end
-  public_set[0] = kernel_set & ~(1_culong << 31)
+  store_signal_bits(set, kernel_set)
   return 0_cint
 end
 
@@ -6988,59 +6995,38 @@ local function sigismember(set: *const void, signal: cint): cint <cexport, coden
     nelibc_errno_location()[0] = 22_cint
     return -1_cint
   end
-  if signal == 32 then return 0_cint end
-  local words: *[0]culong = (@*[0]culong)(set)
-  local bit = 1_culong << (@culong)((signal - 1) % 64)
-  local word = words[(signal - 1) // 64]
-  if (word & bit) ~= 0_culong then
-    return 1_cint
-  end
+  local bit = 1_culong << (@culong)(signal - 1)
+  if (signal_bits(set) & bit) ~= 0_culong then return 1_cint end
   return 0_cint
 end
 
 local function sigemptyset(set: pointer): cint <cexport, codename 'sigemptyset'>
-  local bytes: *[0]byte = (@*[0]byte)(set)
-  for i = 0, 127 do bytes[i] = 0 end
+  store_signal_bits(set, 0_culong)
   return 0_cint
 end
 
 local function sigisemptyset(set: *const void): cint <cexport, codename 'sigisemptyset'>
-  local words: *[0]culong = (@*[0]culong)(set)
-  for i = 0, 15 do
-    if words[i] ~= 0_culong then return 0_cint end
-  end
+  if signal_bits(set) ~= 0_culong then return 0_cint end
   return 1_cint
 end
 
 local function sigorset(dest: pointer, left: *const void, right: *const void): cint <cexport, codename 'sigorset'>
-  local out_words: *[0]culong = (@*[0]culong)(dest)
-  local left_words: *[0]culong = (@*[0]culong)(left)
-  local right_words: *[0]culong = (@*[0]culong)(right)
-  for i = 0, 15 do out_words[i] = left_words[i] | right_words[i] end
+  store_signal_bits(dest, signal_bits(left) | signal_bits(right))
   return 0_cint
 end
 
 local function sigandset(dest: pointer, left: *const void, right: *const void): cint <cexport, codename 'sigandset'>
-  local out_words: *[0]culong = (@*[0]culong)(dest)
-  local left_words: *[0]culong = (@*[0]culong)(left)
-  local right_words: *[0]culong = (@*[0]culong)(right)
-  for i = 0, 15 do out_words[i] = left_words[i] & right_words[i] end
+  store_signal_bits(dest, signal_bits(left) & signal_bits(right))
   return 0_cint
 end
 
 local function sigaddset(set: pointer, signal: cint): cint <cexport, codename 'sigaddset'>
-  if signal < 1 or signal > 64 then
-    nelibc_errno_location()[0] = 22_cint
-    return -1_cint
-  end
-  -- 32 and 33 are the libc's internal realtime signals (glibc SIGCANCEL and
-  -- SIGSETXID, musl SIGTIMER and SIGCANCEL); application sets never hold them.
-  if signal == 32 or signal == 33 then
+  if signal < 1 or signal > 64 or signal == 32 or signal == 33 then
     nelibc_errno_location()[0] = 22_cint
     return -1_cint
   end
   local words: *[0]culong = (@*[0]culong)(set)
-  words[(signal - 1) // 64] = words[(signal - 1) // 64] | (1_culong << (@culong)((signal - 1) % 64))
+  words[0] = words[0] | (1_culong << (@culong)(signal - 1))
   return 0_cint
 end
 
@@ -7049,15 +7035,115 @@ local function sigdelset(set: pointer, signal: cint): cint <cexport, codename 's
     nelibc_errno_location()[0] = 22_cint
     return -1_cint
   end
-  if signal == 32 or signal == 33 then return 0_cint end
   local words: *[0]culong = (@*[0]culong)(set)
-  words[(signal - 1) // 64] = words[(signal - 1) // 64] & ~(1_culong << (@culong)((signal - 1) % 64))
+  words[0] = words[0] & ~(1_culong << (@culong)(signal - 1))
   return 0_cint
 end
 
 local function sigfillset(set: pointer): cint <cexport, codename 'sigfillset'>
-  local bytes: *[0]byte = (@*[0]byte)(set)
-  for i = 0, 127 do bytes[i] = 0xff end
-  ((@*Sigset)(set)).bits[0] = ((@*Sigset)(set)).bits[0] & ~((1_culong << 31) | (1_culong << 32))
+  store_signal_bits(set, APPLICATION_SIGNALS)
   return 0_cint
 end
+
+## if NELIBC_STANDALONE then
+-- Hybrids keep the host's realtime signal range and its sigpause ABI.
+local function __libc_current_sigrtmin(): cint <cexport, codename '__libc_current_sigrtmin'>
+  return 34
+end
+
+local function __libc_current_sigrtmax(): cint <cexport, codename '__libc_current_sigrtmax'>
+  return 64
+end
+
+local Sigval: type = @union{integer: cint, ptr: pointer}
+-- Linux siginfo_t for SI_QUEUE on x86-64 and AArch64. Initialize all 128
+-- bytes because the kernel copies the entire record from the sender.
+local QueuedInfo: type = @record{
+  signo: cint, error_number: cint, code: cint, pad: cint,
+  pid: cint, uid: cuint, value: Sigval, reserved: [12]culong
+}
+
+local function sigqueue(pid: cint, signo: cint, value: Sigval): cint <cexport, codename 'sigqueue'>
+  if signo < 0 or signo > 64 or signo == 32 or signo == 33 then
+    nelibc_errno_location()[0] = 22 -- EINVAL
+    return -1
+  end
+  local info: QueuedInfo = {
+    signo = signo, code = -1, pid = getpid(), uid = getuid(), value = value
+  }
+  return (@cint)(syscall_result(nelibc_sys3(
+    SYS_RT_SIGQUEUEINFO, (@culong)(pid), (@culong)(signo), (@culong)((@usize)(&info))
+  )))
+end
+
+local function bsd_signal(signo: cint, handler: pointer): pointer <cexport, codename 'bsd_signal'>
+  return signal(signo, handler)
+end
+
+local function change_signal_mask(how: cint, signo: cint, previous: pointer): cint
+  local one: Sigset = {}
+  if sigaddset(&one, signo) ~= 0 then return -1 end
+  return sigprocmask(how, &one, previous)
+end
+
+local function sighold(signo: cint): cint <cexport, codename 'sighold'>
+  return change_signal_mask(0, signo, nilptr) -- SIG_BLOCK
+end
+
+local function sigrelse(signo: cint): cint <cexport, codename 'sigrelse'>
+  return change_signal_mask(1, signo, nilptr) -- SIG_UNBLOCK
+end
+
+local function sigignore(signo: cint): cint <cexport, codename 'sigignore'>
+  local action: Sigaction = {handler = (@pointer)(1_usize)} -- SIG_IGN
+  return sigaction(signo, &action, nilptr)
+end
+
+local function siginterrupt(signo: cint, interrupt: cint): cint <cexport, codename 'siginterrupt'>
+  local action: Sigaction
+  if sigaction(signo, nilptr, &action) ~= 0 then return -1 end
+  local restart: cint <comptime> = 0x10000000
+  if interrupt ~= 0 then action.flags = action.flags & ~restart
+  else action.flags = action.flags | restart end
+  return sigaction(signo, &action, nilptr)
+end
+
+-- XSI sigset reports SIG_HOLD for a previously blocked signal, even when
+-- replacing the handler. Install the new disposition before unblocking so
+-- an already pending signal observes it.
+local function sigset(signo: cint, handler: pointer): pointer <cexport, codename 'sigset'>
+  local hold = (@pointer)(2_usize)
+  local failed = (@pointer)((@usize)(-1))
+  local previous: Sigset
+  local old_action: Sigaction
+  if handler == hold then
+    if change_signal_mask(0, signo, &previous) ~= 0 then return failed end
+    if sigaction(signo, nilptr, &old_action) ~= 0 then
+      local saved = nelibc_errno_location()[0]
+      sigprocmask(2, &previous, nilptr)
+      nelibc_errno_location()[0] = saved
+      return failed
+    end
+  else
+    if handler == failed then
+      nelibc_errno_location()[0] = 22 -- EINVAL
+      return failed
+    end
+    local action: Sigaction = {handler = handler}
+    if sigaction(signo, &action, &old_action) ~= 0 then return failed end
+    if change_signal_mask(1, signo, &previous) ~= 0 then return failed end
+  end
+  if sigismember(&previous, signo) == 1 then return hold end
+  return old_action.handler
+end
+
+local function sigpause(signo: cint): cint <cexport, codename 'sigpause'>
+  local mask: Sigset
+  if signo == 32 or signo == 33 then
+    nelibc_errno_location()[0] = 22 -- EINVAL
+    return -1
+  end
+  if sigprocmask(2, nilptr, &mask) ~= 0 or sigdelset(&mask, signo) ~= 0 then return -1 end
+  return sigsuspend(&mask)
+end
+## end

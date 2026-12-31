@@ -55,7 +55,9 @@ fenv src/fenv_standalone.nelua
 '
 echo "$MODULES" | while read -r name source; do
   [ -n "$name" ] || continue
-  $NELUA -c -r -o "$OUT/src/$name.c" "$source"
+  set --
+  case "$name" in unistd|stdio) set -- -D NELIBC_STANDALONE=true ;; esac
+  $NELUA -c -r "$@" -o "$OUT/src/$name.c" "$source"
 done
 
 for c in stdio_varargs fcntl_adapter credential_adapter exec_adapter ipc_adapter dns_name stdio_extras_adapter stdio_lock_standalone \

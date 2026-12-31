@@ -725,4 +725,7 @@ static const unsigned short linux_aarch64_numbers[NELIBC_SYS_COUNT] = {
 #ifdef __NR_process_vm_writev
   [NELIBC_SYS_PROCESS_VM_WRITEV] = __NR_process_vm_writev + 1,
 #endif
+#ifdef __NR_rt_sigqueueinfo
+  [NELIBC_SYS_RT_SIGQUEUEINFO] = __NR_rt_sigqueueinfo + 1,
+#endif
 };

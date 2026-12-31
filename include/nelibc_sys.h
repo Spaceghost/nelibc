@@ -277,7 +277,8 @@ enum nelibc_sys_op {
   NELIBC_SYS_MEMBARRIER = 258,
   NELIBC_SYS_PROCESS_VM_READV = 259,
   NELIBC_SYS_PROCESS_VM_WRITEV = 260,
-  NELIBC_SYS_COUNT = 261
+  NELIBC_SYS_RT_SIGQUEUEINFO = 261,
+  NELIBC_SYS_COUNT = 262
 };
 
 /* Perform an operation. Results follow the Linux convention the modules
