@@ -1011,6 +1011,13 @@ sys-ops-check:
 	python3 tools/sys_ops.py --check
 	@echo 'sys-ops-check: include/nelibc_sys.h, the Linux syscall tables, and the module blocks match tools/sys_ops.py'
 
+.PHONY: source-check
+source-check:
+	python3 -B tools/runtime_sources.py
+	python3 -B tools/test_runtime_sources.py
+
+smoke-matrix: source-check
+
 .PHONY: api-scanner-check
 api-scanner-check:
 	MUSL_STDIO_WRAP_FLAGS='$(MUSL_STDIO_WRAP_FLAGS)' python3 -B tools/test_api_coverage.py

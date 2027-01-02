@@ -8,7 +8,7 @@ require 'C'
 
 global C.locale_t: type <cimport,nodecl> = pointer
 local LC_GLOBAL_LOCALE: C.locale_t <comptime> = (@C.locale_t)(~0_usize)
-global C.LC_COLLATE: cint <const,cimport,cinclude'<locale.h>'>
+global C.LC_COLLATE: cint <const,cimport,nodecl>
 
 local function uselocale(locale: C.locale_t): C.locale_t <cimport,nodecl> end
 local function setlocale(category: cint, locale: *const [0]cchar): *[0]cchar <cimport,nodecl> end

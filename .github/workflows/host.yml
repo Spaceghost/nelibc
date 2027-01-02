@@ -60,9 +60,9 @@ jobs:
           "$ZIG" version
           gcc --version
 
-      - name: Check platform operations, the API scanner and standalone math headers
+      - name: Check runtime sources, platform operations, API scanner and math headers
         id: consistency
-        run: make sys-ops-check api-scanner-check math-header-smoke
+        run: make source-check sys-ops-check api-scanner-check math-header-smoke
 
       - name: Build, link and test the host archive with Zig
         id: host

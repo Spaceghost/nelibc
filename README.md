@@ -7,7 +7,7 @@
 [![Nelibc CI](https://github.com/Spaceghost/nelibc/actions/workflows/host.yml/badge.svg?branch=main)](https://github.com/Spaceghost/nelibc/actions/workflows/host.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2364d2)](LICENSE)
 
-[Try it](#try-it) · [Choose a build](#choose-a-build) · [Coverage](#coverage) · [Benchmarks](#benchmarks) · [Project site ↗](https://nelua.tech/nelibc/)
+[Try it](#try-it) · [Choose a build](#choose-a-build) · [Source languages](docs/source-languages.md) · [Coverage](#coverage) · [Benchmarks](#benchmarks) · [Project site ↗](https://nelua.tech/nelibc/)
 
 </div>
 
@@ -15,6 +15,10 @@ Keep your C source and change what it links to. Try Nelibc's
 [`strtol`](src/stdlib_int.nelua#L163) while glibc still handles process startup.
 Or build a static Linux executable with Nelibc's own startup code, allocator,
 threads and I/O.
+
+Most library code lives in Nelua. [See the source inventory](docs/source-languages.md)
+for what still uses C or assembly and how to check a checkout with
+`make source-check`.
 
 > [!NOTE]
 > **Experimental.** Linux x86-64 has the widest coverage. AArch64 and ARMv7

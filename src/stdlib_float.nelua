@@ -3,9 +3,10 @@
 
 require 'C'
 ## cinclude '<locale.h>'
+## cinclude '<float.h>'
 
-global C.LDBL_MAX: clongdouble <const,cimport,cinclude'<float.h>'>
-global C.LDBL_MIN: clongdouble <const,cimport,cinclude'<float.h>'>
+global C.LDBL_MAX: clongdouble <const,cimport,nodecl>
+global C.LDBL_MIN: clongdouble <const,cimport,nodecl>
 ## if require('nelua.ccompiler').get_cc_defines().__COSMOPOLITAN__ then
 global C.Locale: type <cimport,nodecl,ctypedef, codename '__locale_struct'> = @record{}
 global C.locale_t: type = @*C.Locale
