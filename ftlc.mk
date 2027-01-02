@@ -68,7 +68,7 @@ $(OUT)/ftlc/memory-diff: tools/memory_diff.c $(FTLC_LIB)
 memory-diff-ftlc: $(OUT)/ftlc/memory-diff
 	$<
 
-$(OUT)/ftlc/consumer: benchmarks/comparison/consumer.c $(FTLC_LIB)
+$(OUT)/ftlc/consumer: $(OUT)/comparison/consumer.c $(FTLC_LIB)
 	$(FTLC) $(FTLCFLAGS) $^ -o $@
 
 .PHONY: consumer-ftlc int-shootout-ftlc shootout-ftlc

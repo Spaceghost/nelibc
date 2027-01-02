@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Time a fresh compile and link of consumer.c with each prebuilt archive."""
+"""Time a fresh compile and link of the generated consumer with each prebuilt archive."""
 import argparse
 import csv
 import hashlib
@@ -11,7 +11,7 @@ import subprocess
 import time
 
 from ftlc import compiler_flags as ftlc_flags
-from run import ROOT, profiles
+from run import ROOT, generated_consumer, profiles
 
 
 def recipes(args, source, dest, wraps):
@@ -53,7 +53,7 @@ def main():
         p.error('supply --libtcc1 or TCC_LIBTCC1 and a positive round count')
     os.sched_setaffinity(0, {args.cpu})
     wraps = profiles(args.cosmocc, args.zig)['musl']['link']
-    original = ROOT / 'benchmarks/comparison/consumer.c'
+    original = generated_consumer()
     args.out.mkdir(parents=True, exist_ok=False)
     rows = []
     commands = {}

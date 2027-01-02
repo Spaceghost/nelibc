@@ -61,7 +61,8 @@ the checks. For every file and its classification, run
   calling conventions, compare results and measure performance. The four
   [examples](../examples) are written in Nelua. Each compiler consumes
   the generated files under `build/examples/` with its own headers and
-  link settings. The
+  link settings. The [comparison program](../benchmarks/comparison/consumer.nelua)
+  uses the same scheme under `build/comparison/`. The
   [auxiliary vector](../tools/auxv_linux.h) and [AArch64 TLS](../tools/thread_linux_aarch64.h)
   declarations are private to those callers. Build
   tools, benchmark reports and compiler output are outside the runtime

@@ -10,6 +10,15 @@ def command(args, **kwargs):
     except subprocess.CalledProcessError as error:
         if error.stderr: print(error.stderr, flush=True)
         raise
+
+
+def generated_consumer():
+    """Build the shared input once, outside every timed region."""
+    target = 'build/comparison/consumer.c'
+    command(['make', '-s', target], cwd=ROOT)
+    return ROOT / target
+
+
 def profiles(cosmo, zig):
     makefile=(ROOT/'Makefile').read_text().replace('\\\n',' ')
     wraps=shlex.split(re.search(r'^MUSL_STDIO_WRAP_FLAGS \?= (.*)$',makefile,re.M).group(1))
@@ -53,8 +62,9 @@ def main():
     args=p.parse_args();out=args.out.resolve();out.mkdir(parents=True,exist_ok=True)
     if args.pairs < 1: p.error('--pairs must be positive')
     cfg=selected_profiles(p,args)
+    source=generated_consumer()
     implementations=['baseline','nelibc'] if not args.previous_dir else ['baseline','previous','nelibc']
-    meta={'date_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'platform':platform.platform(),'cpu_model':re.search(r'model name\s*:\s*(.*)',Path('/proc/cpuinfo').read_text()).group(1),'allowed_cpus':sorted(os.sched_getaffinity(0)),'cpu':args.cpu,'load_start':os.getloadavg(),'pairs':args.pairs,'profiles':cfg,'commands':[],'source_base':command(['git','rev-parse','HEAD'],cwd=ROOT,capture_output=True).stdout.strip(),'source_diff_sha256':hashlib.sha256(command(['git','diff'],cwd=ROOT,capture_output=True).stdout.encode()).hexdigest(),'benchmark_sha256':hashlib.sha256((ROOT/'benchmarks/comparison/consumer.c').read_bytes()).hexdigest(),'compiler_versions':{}}
+    meta={'date_utc':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),'platform':platform.platform(),'cpu_model':re.search(r'model name\s*:\s*(.*)',Path('/proc/cpuinfo').read_text()).group(1),'allowed_cpus':sorted(os.sched_getaffinity(0)),'cpu':args.cpu,'load_start':os.getloadavg(),'pairs':args.pairs,'profiles':cfg,'commands':[],'source_base':command(['git','rev-parse','HEAD'],cwd=ROOT,capture_output=True).stdout.strip(),'source_diff_sha256':hashlib.sha256(command(['git','diff'],cwd=ROOT,capture_output=True).stdout.encode()).hexdigest(),'benchmark_sha256':hashlib.sha256(source.read_bytes()).hexdigest(),'compiler_versions':{}}
     tracked=command(['git','ls-files','-z'],cwd=ROOT,capture_output=True).stdout.split('\0')
     untracked=command(['git','ls-files','--others','--exclude-standard','-z'],cwd=ROOT,capture_output=True).stdout.split('\0')
     meta['source_files']={name:hashlib.sha256((ROOT/name).read_bytes()).hexdigest() for name in sorted(set(tracked+untracked)) if name and (ROOT/name).is_file() and '__pycache__' not in name}
@@ -81,7 +91,7 @@ def main():
       for implementation in implementations:
         print(f'build/check: {profile}-{implementation}',flush=True)
         binary=out/f'{profile}-{implementation}'
-        cmd=c['cc']+(ftlc_flags() if profile == 'ftlc' else flags)+c['flags']+[str(ROOT/'benchmarks/comparison/consumer.c')]
+        cmd=c['cc']+(ftlc_flags() if profile == 'ftlc' else flags)+c['flags']+[str(source)]
         if implementation!='baseline':
           archive=ROOT/c['archive'] if implementation=='nelibc' else args.previous_dir.resolve()/Path(c['archive']).name
           cmd+=c['link']+[str(archive)]

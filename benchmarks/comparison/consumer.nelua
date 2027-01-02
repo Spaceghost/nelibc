@@ -1,0 +1,342 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<stdint.h>'
+## cinclude '<stdio.h>'
+## cinclude '<stdlib.h>'
+## cinclude '<string.h>'
+## cinclude '<math.h>'
+## cinclude '<time.h>'
+## cinclude '<errno.h>'
+## cinclude '<limits.h>'
+
+-- Every compiler sees the same generated consumer and the same checks.
+-- These timings include dispatch and the checksum on hot buffers.
+local timespec: type <cimport,nodecl,ctypedef> = @record{tv_sec: clong, tv_nsec: clong}
+local Compare: type = @function(*const void, *const void): cint
+local Bytes: type = @*[0]byte
+local stderr: pointer <cimport,nodecl>
+local errno: cint <cimport,nodecl>
+local ERANGE: cint <const,cimport,nodecl>
+local LONG_MAX: clong <const,cimport,nodecl>
+local CLOCK_MONOTONIC: cint <const,cimport,nodecl>
+local function clock_gettime(clk: cint, ts: *timespec): cint <cimport,nodecl> end
+local function exit(code: cint): void <cimport,nodecl> end
+local function malloc(size: csize): pointer <cimport,nodecl> end
+local function free(p: pointer): void <cimport,nodecl> end
+local function qsort(p: pointer, n: csize, size: csize, compare: Compare): void <cimport,nodecl> end
+local function strtok_r(s: cstring, separators: cstring, state: *cstring): cstring <cimport,nodecl> end
+local function strtol(s: cstring, tail: *cstring, base: cint): clong <cimport,nodecl> end
+local function strtoul(s: cstring, tail: *cstring, base: cint): culong <cimport,nodecl> end
+local function strtod(s: cstring, tail: *cstring): cdouble <cimport,nodecl> end
+local function isinf(x: cdouble): cint <cimport,nodecl> end
+local function fabs(x: cdouble): cdouble <cimport,nodecl> end
+local function puts(s: cstring): cint <cimport,nodecl> end
+local function printf(fmt: cstring, ...: cvarargs): cint <cimport,nodecl> end
+local function fprintf(stream: pointer, fmt: cstring, ...: cvarargs): cint <cimport,nodecl> end
+local function snprintf(dst: cstring, size: csize, fmt: cstring, ...: cvarargs): cint <cimport,nodecl> end
+local function memcpy(dst: pointer, src: *const void, n: csize): pointer <cimport,nodecl> end
+local function memmove(dst: pointer, src: *const void, n: csize): pointer <cimport,nodecl> end
+local function memset(dst: pointer, ch: cint, n: csize): pointer <cimport,nodecl> end
+local function memcmp(left: *const void, right: *const void, n: csize): cint <cimport,nodecl> end
+local function memchr(src: *const void, ch: cint, n: csize): pointer <cimport,nodecl> end
+local function strlen(s: cstring): csize <cimport,nodecl> end
+local function strcmp(a: cstring, b: cstring): cint <cimport,nodecl> end
+local function strstr(s: cstring, part: cstring): cstring <cimport,nodecl> end
+local function sin(x: cdouble): cdouble <cimport,nodecl> end
+local function sqrt(x: cdouble): cdouble <cimport,nodecl> end
+
+local a: [131074]byte
+local b: [131074]byte
+local text: [131074]cchar
+local output: [131074]cchar
+local sink: usize <volatile>
+-- Keep a long argument for the variadic call even when C can fit 12345 in int.
+local mixed_value: clong = 12345
+
+-- Use volatile pointers to local dispatchers. This keeps pure calls inside
+-- the timed loop without taking a libc IFUNC address on Cosmopolitan.
+local function dispatch_memcpy(dst: pointer, src: *const void, n: csize): pointer <noinline>
+  return memcpy(dst, src, n)
+end
+local call_memcpy: function(pointer, *const void, csize): pointer <volatile> = dispatch_memcpy
+
+local function dispatch_memmove(dst: pointer, src: *const void, n: csize): pointer <noinline>
+  return memmove(dst, src, n)
+end
+local call_memmove: function(pointer, *const void, csize): pointer <volatile> = dispatch_memmove
+
+local function dispatch_memset(dst: pointer, ch: cint, n: csize): pointer <noinline>
+  return memset(dst, ch, n)
+end
+local call_memset: function(pointer, cint, csize): pointer <volatile> = dispatch_memset
+
+local function dispatch_memcmp(left: *const void, right: *const void, n: csize): cint <noinline>
+  return memcmp(left, right, n)
+end
+local call_memcmp: function(*const void, *const void, csize): cint <volatile> = dispatch_memcmp
+
+local function dispatch_memchr(src: *const void, ch: cint, n: csize): pointer <noinline>
+  return memchr(src, ch, n)
+end
+local call_memchr: function(*const void, cint, csize): pointer <volatile> = dispatch_memchr
+
+local function dispatch_strlen(s: cstring): csize <noinline>
+  return strlen(s)
+end
+local call_strlen: function(cstring): csize <volatile> = dispatch_strlen
+
+local function dispatch_strcmp(a: cstring, b: cstring): cint <noinline>
+  return strcmp(a, b)
+end
+local call_strcmp: function(cstring, cstring): cint <volatile> = dispatch_strcmp
+
+local function dispatch_strstr(s: cstring, part: cstring): cstring <noinline>
+  return strstr(s, part)
+end
+local call_strstr: function(cstring, cstring): cstring <volatile> = dispatch_strstr
+
+local function dispatch_sin(x: cdouble): cdouble <noinline>
+  return sin(x)
+end
+local call_sin: function(cdouble): cdouble <volatile> = dispatch_sin
+
+local function dispatch_sqrt(x: cdouble): cdouble <noinline>
+  return sqrt(x)
+end
+local call_sqrt: function(cdouble): cdouble <volatile> = dispatch_sqrt
+
+local function seconds(): cdouble
+  local ts: timespec <noinit>
+  if clock_gettime(CLOCK_MONOTONIC, &ts) ~= 0 then exit(2) end
+  return ts.tv_sec + ts.tv_nsec * 1e-9
+end
+
+local function cmpint(left: *const void, right: *const void): cint
+  local x = $(@*const cint)(left)
+  local y = $(@*const cint)(right)
+  if x > y then return 1 end
+  if x < y then return -1 end
+  return 0
+end
+
+local function parse_record(): usize
+  local line: [256]cchar <noinit>
+  local state: cstring
+  local tail: cstring
+  local data <comptime> = 'alpha,12345,3.141592653589793,needle=value'
+  memcpy(&line[0], (@cstring)(data), #data + 1)
+  local name = strtok_r(&line[0], ',', &state)
+  local digits = strtok_r(nilptr, ',', &state)
+  local fraction = strtok_r(nilptr, ',', &state)
+  local value = strtok_r(nilptr, ',', &state)
+  local total = strlen(name) + strtoul(digits, &tail, 10) + (@usize)(strtod(fraction, &tail) * 1000)
+  if strstr(value, 'value') then total = total + 1 end
+  return total
+end
+
+local function run(op: cint, n: csize, reps: csize): void
+  local sum: usize = 0
+  local tail: cstring
+  if op == 0 then
+    for _: csize = 0, <reps do
+      sum = sum + (@usize)(call_memcpy(&b[0], &a[0], n))
+    end
+  elseif op == 1 then
+    for _: csize = 0, <reps do
+      sum = sum + (@usize)(call_memmove(&b[1], &b[0], n))
+    end
+  elseif op == 2 then
+    for _: csize = 0, <reps do
+      sum = sum + (@usize)(call_memset(&b[0], 0x61, n))
+    end
+  elseif op == 3 then
+    for _: csize = 0, <reps do
+      sum = sum + (@usize)(call_memcmp(&a[0], &b[0], n))
+    end
+  elseif op == 4 then
+    for _: csize = 0, <reps do
+      sum = sum + (@usize)(call_memchr(&a[0], 0xff, n))
+    end
+  elseif op == 5 then
+    for _: csize = 0, <reps do
+      sum = sum + (@usize)(call_strlen(&text[0]))
+    end
+  elseif op == 6 then
+    for _: csize = 0, <reps do
+      sum = sum + (@usize)(call_strcmp(&text[0], &output[0]))
+    end
+  elseif op == 7 then
+    for _: csize = 0, <reps do
+      sum = sum + (@usize)(call_strstr(&text[0], 'aaaaz'))
+    end
+  elseif op == 8 then
+    for _: csize = 0, <reps do
+      sum = sum + (@usize)(strtol('123456789', &tail, 10))
+    end
+  elseif op == 9 then
+    for _: csize = 0, <reps do
+      sum = sum + (@usize)(strtod('3.141592653589793', &tail) * 1000)
+    end
+  elseif op == 10 then
+    for i: csize = 0, <reps do
+      sum = sum + (@usize)(call_sin(0.5 + (i & 1) * 0.001) * 1000 + 1000)
+    end
+  elseif op == 11 then
+    for i: csize = 0, <reps do
+      sum = sum + (@usize)(call_sqrt(81.0 + (i & 1)) * 1000)
+    end
+  elseif op == 12 then
+    for i: csize = 0, <reps do
+      local p = (@Bytes)(malloc(n))
+      if not p then exit(3) end
+      p[0] = (@byte)(i)
+      p[n-1] = (@byte)(i+1)
+      sum = sum + p[0] + p[n-1]
+      free(p)
+    end
+  elseif op == 13 then
+    for _: csize = 0, <reps do
+      sum = sum + (@usize)(snprintf(&output[0], #output, '%s:%ld:%.6f', (@cstring)('value'), mixed_value, 3.141592))
+    end
+  elseif op == 14 then
+    for _: csize = 0, <reps do
+      local values: [128]cint <noinit>
+      for j = 0, <128 do values[j] = (j * 73 + 19) % 128 end
+      qsort(&values[0], 128, #cint, cmpint)
+      sum = sum + values[0] + values[127]
+    end
+  elseif op == 15 then
+    for _: csize = 0, <reps do
+      sum = sum + (@usize)(parse_record())
+    end
+  end
+  sink = sink ~ sum
+end
+
+local function prepare(n: csize): void
+  memset(&a[0], 97, #a)
+  memset(&b[0], 97, #b)
+  memset(&text[0], 97, #text)
+  memset(&output[0], 97, #output)
+  text[n], output[n] = 0, 0
+  if n ~= 0 then text[n-1], output[n-1] = 122, 122 end
+end
+
+local function bench(name: cstring, family: cstring, op: cint, n: csize): void
+  prepare(n)
+  local reps: csize = 16
+  repeat
+    local start = seconds()
+    run(op, n, reps)
+    local elapsed = seconds() - start
+    if elapsed < 0.005 then reps = reps * 2 end
+  until elapsed >= 0.005 or reps >= (1 << 28)
+
+  local start = seconds()
+  run(op, n, reps)
+  local elapsed = seconds() - start
+  printf('%s,%s,%zu,%.9f,%zu\n', name, family, n, elapsed * 1e9 / reps, reps)
+end
+
+local checks: cuint
+local failures: cuint
+
+local function check(ok: boolean, label: cstring, n: csize, offset: csize): void
+  checks = checks + 1
+  if not ok then
+    failures = failures + 1
+    fprintf(stderr, 'check failed: %s (size %zu, offset %zu)\n', label, n, offset)
+  end
+end
+
+local function check_buffers(n: csize, offset: csize): void
+  for i: csize = 0, <n + 32 do a[i] = (@byte)(i * 73 + 11) end
+  call_memset(&b[0], 0xcc, n + 32)
+  local dst = &b[offset]
+  local src = &a[offset]
+  check(call_memcpy(dst, src, n) == dst, 'memcpy result', n, offset)
+  local equal = true
+  for i: csize = 0, <n do
+    if b[offset+i] ~= a[offset+i] then equal = false end
+  end
+  check(equal, 'memcpy bytes', n, offset)
+  check(b[offset+n] == 0xcc, 'memcpy boundary', n, offset)
+  check(call_memcmp(src, dst, n) == 0, 'memcmp equal', n, offset)
+  check(call_memmove(&b[offset+1], dst, n) == &b[offset+1], 'memmove result', n, offset)
+  equal = true
+  for i: csize = 0, <n do
+    if b[offset+1+i] ~= a[offset+i] then equal = false end
+  end
+  check(equal, 'memmove overlap', n, offset)
+  check(call_memset(dst, 0x3d, n) == dst, 'memset result', n, offset)
+  equal = true
+  for i: csize = 0, <n do
+    if b[offset+i] ~= 0x3d then equal = false end
+  end
+  check(equal, 'memset bytes', n, offset)
+  check(call_memchr(dst, 0xff, n) == nilptr, 'memchr absent', n, offset)
+  if n > 0 then check(call_memchr(dst, 0x3d, n) == dst, 'memchr first', n, offset) end
+  prepare(n)
+  check(call_strlen(&text[0]) == n, 'strlen', n, offset)
+  check(call_strcmp(&text[0], &output[0]) == 0, 'strcmp equal', n, offset)
+  check(call_strstr(&text[0], '') == &text[0], 'strstr empty', n, offset)
+  if n >= 5 then
+    check(call_strstr(&text[0], 'aaaaz') == &text[n-5], 'strstr tail', n, offset)
+  end
+end
+
+local function verify(): cint
+  local sizes: [18]csize = {0, 1, 2, 7, 8, 15, 16, 31, 32, 63, 64, 127, 128, 255, 256, 1023, 4096, 65536}
+  for k = 0, <#sizes do
+    for offset = 0, <8 do check_buffers(sizes[k], offset) end
+  end
+
+  local tail: cstring
+  check(strtol(' -123tail', &tail, 10) == -123 and call_strcmp(tail, 'tail') == 0, 'strtol', 0, 0)
+  errno = 0
+  local wide = strtol('99999999999999999999999999999999', &tail, 10)
+  check(wide == LONG_MAX and errno == ERANGE, 'strtol overflow', 0, 0)
+  check(strtod('12.5rest', &tail) == 12.5 and call_strcmp(tail, 'rest') == 0, 'strtod', 0, 0)
+  errno = 0
+  local huge = strtod('1e9999', &tail)
+  check(isinf(huge) ~= 0 and errno == ERANGE, 'strtod overflow', 0, 0)
+  check(fabs(call_sin(0.5) - 0.479425538604203) < 1e-14, 'sin', 0, 0)
+  check(call_sqrt(81) == 9, 'sqrt', 0, 0)
+  check(parse_record() == 15492, 'parse record', 0, 0)
+  local p = malloc(128)
+  check(p ~= nilptr, 'malloc', 128, 0)
+  free(p)
+  local written = snprintf(&output[0], #output, '%s:%ld:%.6f', (@cstring)('value'), mixed_value, 3.141592)
+  check(written == 20, 'snprintf count', 0, 0)
+  check(call_strcmp(&output[0], 'value:12345:3.141592') == 0, 'snprintf bytes', 0, 0)
+  local nums: [3]cint = {3, 1, 2}
+  qsort(&nums[0], 3, #cint, cmpint)
+  check(nums[0] == 1 and nums[1] == 2 and nums[2] == 3, 'qsort', 3, 0)
+  printf('{"checks":%u,"failures":%u}\n', checks, failures)
+  if failures ~= 0 then return 1 end
+  return 0
+end
+
+local function main(argc: cint, argv: *[0]cstring): cint <cexport, codename 'main'>
+  if argc > 1 and strcmp(argv[1], '--check') == 0 then return verify() end
+  puts('case,family,bytes,ns_per_op,iterations')
+  local names: [8]cstring = {'memcpy', 'memmove-overlap', 'memset', 'memcmp-equal',
+                              'memchr-absent', 'strlen', 'strcmp-equal', 'strstr-tail'}
+  local sizes: [6]csize = {8, 32, 128, 1024, 4096, 65536}
+  for op: cint = 0, <#names do
+    local family: cstring = 'memory'
+    if op >= 5 then family = 'strings' end
+    for k = 0, <#sizes do bench(names[op], family, op, sizes[k]) end
+  end
+  bench('strtol-decimal', 'conversion', 8, 0)
+  bench('strtod-decimal', 'conversion', 9, 0)
+  bench('sin', 'math', 10, 0)
+  bench('sqrt', 'math', 11, 0)
+  bench('malloc-free', 'allocation', 12, 64)
+  bench('malloc-free', 'allocation', 12, 4096)
+  bench('snprintf-mixed', 'formatting', 13, 0)
+  bench('qsort-128-integers', 'sorting', 14, 0)
+  bench('parse-record', 'workload', 15, 0)
+  if sink == ~0_usize then return 1 end
+  return 0
+end

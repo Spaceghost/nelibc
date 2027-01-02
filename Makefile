@@ -1232,6 +1232,10 @@ qsort-r-smoke-matrix: qsort-r-smoke-zig qsort-r-smoke-gcc qsort-r-smoke-zig-musl
 
 # Generate the caller once, then let every C toolchain exercise its own
 # public headers and link model. Keep all compiler output under OUT.
+$(OUT)/comparison/consumer.c: benchmarks/comparison/consumer.nelua Makefile
+	mkdir -p $(@D)
+	$(NELUA) -c -r --cc gcc -o $@ $<
+
 $(OUT)/examples/%.c: examples/%.nelua Makefile
 	mkdir -p $(@D)
 	$(NELUA) -c -r --cc gcc -o $@ $<

@@ -3,6 +3,13 @@
 This is a reproducible experiment, not a standards certification or a claim
 that one libc is fastest on all workloads.
 
+Set `NELUA` to the compiler used to build Nelibc. Both drivers generate
+[the consumer](consumer.nelua) under `build/comparison/` with
+`make build/comparison/consumer.c`. Every compiler gets the same bytes.
+The manifests record the SHA-256 of that generated input. Translation
+happens before timing. A normal run measures 57 cases, and `--check`
+runs 1,995 checks before the driver accepts a binary.
+
 Build the three production archives first (`lib-gcc`, `lib-zig-musl`,
 `lib-cosmo`). Follow the repository's AGENTS.md: build and run inside the
 `nelibc-writ` container on Bak as `build`, with scratch/cache on approved
@@ -77,7 +84,7 @@ make lib-gcc lib-zig lib-tcc lib-zig-musl lib-cosmo lib-ftlc
 python3 -B benchmarks/comparison/build_times.py --cpu 0 --rounds 12 --out build/compiler-times
 ```
 
-Each round copies the same `consumer.c` bytes to a new path. The script
+Each round copies the same generated `consumer.c` bytes to a new path. The script
 rotates build order and discards one warm-up round. The clock includes the
 compiler driver and link step, including Zig cc for TinyCC. It excludes
 archive generation, copying and executing each binary's `--check`. The
