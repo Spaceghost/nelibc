@@ -12,6 +12,36 @@ used [Spaceghost's Nelua fork](https://github.com/Spaceghost/nelua/commit/3c6ac0
 and FTLC 0.4.26. That compiler targets Haswell by default. See
 [older CPUs](#older-cpus) if your processor lacks AVX2.
 
+## Load a shared object
+
+FTLC 0.6.2 on x86-64 Linux supports experimental runtime loading via
+`-fdlopen`. Upgrade an existing FTLC installation and try the example
+with Nelua, GCC, glibc, GNU Make and binutils installed.
+
+```sh
+ftlc upgrade
+make smoke-ftlc-dlopen
+```
+
+The target builds two files separately.
+
+* `build/libnelibc-int.so` contains Nelibc's integer conversions and
+  host errno adapter. Nelua generates C and GCC compiles position-independent
+  code and links the shared object.
+* `build/ftlc/dlopen` is an FTLC executable using glibc's loader. It opens
+  the library with local visibility, resolves `__isoc23_strtol`, parses
+  `0b101010!` as 42, checks the end pointer and closes the handle.
+
+Run the [example](../examples/ftlc_dlopen.c) again with
+`build/ftlc/dlopen ./build/libnelibc-int.so`. Use a trusted path.
+The smoke checks the ELF interpreter and exported parser before running.
+The shared object uses glibc's errno. Keep ownership of allocations and
+runtime state on the side that created them.
+
+FTLC 0.6.2 rejects both `-shared` and a direct `.so` link input.
+This example loads the integer module only. The regular FTLC archive and
+the static checks below remain independent of the loader.
+
 ## Build and check
 
 Install Nelua, FTLC, Make, Python 3 and GNU binutils. With `nelua` and

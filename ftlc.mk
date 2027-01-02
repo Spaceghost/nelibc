@@ -91,3 +91,23 @@ shootout-ftlc: int-shootout-ftlc
 int-shootout-ftlc: $(OUT)/ftlc/int-host $(OUT)/ftlc/int-nelibc tools/profile_shootout.py
 	python3 tools/profile_shootout.py --cpu $(FTLC_BENCH_CPU) --out $(OUT)/int-shootout-ftlc.csv \
 		ftlc=$(OUT)/ftlc/int-host nelibc-ftlc=$(OUT)/ftlc/int-nelibc
+
+# Experimental glibc loader mode. FTLC produces the executable only.
+# Build the DSO separately from PIC objects, never from FTLC archive members.
+$(OUT)/ftlc/int-pic.o: src/stdlib_int.nelua ftlc.mk | $(OUT)/ftlc
+	$(NELUA) -B -r --cc gcc --cflags='-fPIC -fno-builtin' -o $@ $<
+
+$(OUT)/ftlc/errno-pic.o: src/errno/host.nelua ftlc.mk | $(OUT)/ftlc
+	$(NELUA) -B -r --cc gcc --cflags='-fPIC -fno-builtin' -o $@ $<
+
+$(OUT)/libnelibc-int.so: $(OUT)/ftlc/int-pic.o $(OUT)/ftlc/errno-pic.o
+	gcc -shared -Wl,-z,defs -Wl,-soname,libnelibc-int.so -o $@ $^
+
+$(OUT)/ftlc/dlopen: examples/ftlc_dlopen.c ftlc.mk | $(OUT)/ftlc
+	$(FTLC) $(FTLCFLAGS) -fdlopen $< -o $@
+
+.PHONY: smoke-ftlc-dlopen
+smoke-ftlc-dlopen: $(OUT)/ftlc/dlopen $(OUT)/libnelibc-int.so
+	$(READELF) -l $< | grep INTERP
+	$(READELF) --dyn-syms -W $(OUT)/libnelibc-int.so | grep -E 'GLOBAL +DEFAULT +[0-9]+ +__isoc23_strtol$$'
+	$< $(abspath $(OUT)/libnelibc-int.so)
