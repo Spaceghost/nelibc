@@ -1,16 +1,17 @@
 ## pragmas.nogc = true
 ## pragmas.noentrypoint = true
+## local x86_64_asm = ccinfo.is_x86_64 and not NELIBC_PORTABLE_MEMORY
 
 local function malloc(size: csize): pointer <cimport> end
 
-## if ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang) then
+## if x86_64_asm and (ccinfo.is_gcc or ccinfo.is_clang) then
 local function nelibc_x86_64_sse_memcpy(dest: pointer, src: *const void, n: csize): pointer <cimport> end
 ## end
 local function nelibc_tcc_sse_memccpy(dest: pointer, src: *const void, value: cint, n: csize): pointer <cimport> end
 local function nelibc_tcc_sse_memmove(dest: pointer, src: *const void, n: csize): pointer <cimport> end
 local function nelibc_tcc_memmove_512(dest: pointer, src: *const void, n: csize): pointer <cimport> end
 local function nelibc_x86_64_sse_memmove(dest: pointer, src: *const void, n: csize): pointer <cimport> end
-## if ccinfo.is_tcc and ccinfo.is_x86_64 then
+## if ccinfo.is_tcc and x86_64_asm then
 local function nelibc_tcc_sse_memset(dest: pointer, value: cint, n: csize): pointer <cimport> end
 local function nelibc_x86_64_rep_memset(dest: pointer, value: cint, n: csize): pointer <cimport> end
 ## end
@@ -19,7 +20,7 @@ local function towlower_l(value: cwchar_t, locale: pointer): cwchar_t <cimport> 
 local function wcwidth(value: cwchar_t): cint <cimport> end
 local function nelibc_tcc_sse_memcmp(left: *const void, right: *const void, n: csize): cint <cimport,cattribute '__pure__'> end
 local function nelibc_x86_64_sse_memcmp(left: *const void, right: *const void, n: csize): cint <cimport,cattribute '__pure__'> end
-## if ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang) then
+## if x86_64_asm and (ccinfo.is_gcc or ccinfo.is_clang) then
 local function nelibc_x86_64_sse_memset(dest: pointer, value: cint, n: csize): pointer <cimport> end
 ## end
 local function nelibc_x86_64_sse_memchr(src: *const void, value: cint, n: csize): pointer <cimport,cattribute '__pure__'> end
@@ -29,11 +30,11 @@ local function nelibc_tcc_sse_memrchr(src: *const void, value: cint, n: csize): 
 
 -- Core byte operations. These functions must not call host libc; keep their
 -- loops explicit so later freestanding builds have no hidden dependencies.
-## if ccinfo.is_tcc and ccinfo.is_x86_64 then
+## if ccinfo.is_tcc and x86_64_asm then
 local function memcpy(dest: pointer, src: *const void, n: csize): pointer <cimport> end
 ## else
 local function memcpy(dest: pointer, src: *const void, n: csize): pointer <cexport, codename 'memcpy'>
-  ## if ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang) then
+  ## if x86_64_asm and (ccinfo.is_gcc or ccinfo.is_clang) then
   return nelibc_x86_64_sse_memcpy(dest, src, n)
   ## else
   local d: *[0]byte = (@*[0]byte)(dest)
@@ -249,7 +250,7 @@ local function memmove(dest: pointer, src: *const void, n: csize): pointer <cexp
   ## if ccinfo.is_tcc then
   return nelibc_tcc_memmove_512(dest, src, n)
   ## end
-  ## if ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang) then
+  ## if x86_64_asm and (ccinfo.is_gcc or ccinfo.is_clang) then
   if n >= 2048 then return nelibc_x86_64_sse_memmove(dest, src, n) end
   ## end
   local d: *[0]byte = (@*[0]byte)(dest)
@@ -474,11 +475,11 @@ local function bcopy(source: *const void, dest: pointer, n: csize): void <cexpor
 end
 
 local function memset(dest: pointer, value: cint, n: csize): pointer <cexport, codename 'memset'>
-  ## if ccinfo.is_tcc and ccinfo.is_x86_64 then
+  ## if ccinfo.is_tcc and x86_64_asm then
   -- Avoid the setup cost of rep stosb on short fills.
   if n <= 256 then return nelibc_tcc_sse_memset(dest, value, n) end
   return nelibc_x86_64_rep_memset(dest, value, n)
-  ## elseif ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang) then
+  ## elseif x86_64_asm and (ccinfo.is_gcc or ccinfo.is_clang) then
   return nelibc_x86_64_sse_memset(dest, value, n)
   ## else
   local d: *[0]byte = (@*[0]byte)(dest)
@@ -883,12 +884,12 @@ local function nelibc_memset(dest: pointer, value: cint, n: csize): pointer <cex
 end
 
 local function memcmp(a: *const void, b: *const void, n: csize): cint <cexport, codename 'memcmp', cattribute '__pure__'>
-  ## if (ccinfo.is_gcc or ccinfo.is_clang) and ccinfo.is_x86_64 then
+  ## if (ccinfo.is_gcc or ccinfo.is_clang) and x86_64_asm then
   return nelibc_x86_64_sse_memcmp(a, b, n)
   ## elseif ccinfo.is_tcc then
   return nelibc_tcc_sse_memcmp(a, b, n)
   ## else
-  ## if ccinfo.is_clang and ccinfo.is_x86_64 then
+  ## if ccinfo.is_clang and x86_64_asm then
   if n >= 32 then return nelibc_x86_64_sse_memcmp(a, b, n) end
   ## end
   -- Scan 32 byte-safe differences per branch; inspect bytes only in a differing block.
@@ -985,11 +986,11 @@ end
 local function bcmp(left: *const void, right: *const void, n: csize): cint <cexport, codename 'bcmp', cattribute '__pure__'>
   return memcmp(left, right, n)
 end
-## if ccinfo.is_x86_64 and ccinfo.is_clang then
+## if x86_64_asm and ccinfo.is_clang then
 local function copy_word(dest: pointer, src: *const void, size: csize): pointer <cimport '__builtin_memcpy', nodecl> end
 local function trailing_zeros(v: culonglong): cint <cimport '__builtin_ctzll', nodecl> end
 ## end
-## if ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang or ccinfo.is_tcc) then
+## if x86_64_asm and (ccinfo.is_gcc or ccinfo.is_clang or ccinfo.is_tcc) then
 -- Only a split search has to save its arguments across the first call.
 local function memchr_across_page(s: *[0]byte, value: cint, n: csize, left: csize): pointer <noinline>
   local hit = nelibc_x86_64_sse_memchr(s, value, left)
@@ -1001,7 +1002,7 @@ end
 local function memchr(s: *const void, value: cint, n: csize): pointer <cexport, codename 'memchr', cattribute '__pure__'>
   local bytes: *[0]byte = (@*[0]byte)(s)
   local target: byte = (@byte)(value)
-  ## if ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang or ccinfo.is_tcc) then
+  ## if x86_64_asm and (ccinfo.is_gcc or ccinfo.is_clang or ccinfo.is_tcc) then
   if n >= 16 then
     if bytes[0] == target then return (@pointer)(s) end
     -- A match can end the search before the next page is readable. Split
@@ -1020,7 +1021,7 @@ local function memchr(s: *const void, value: cint, n: csize): pointer <cexport, 
   end
   ## end
   local i: csize = 0
-  ## if ccinfo.is_x86_64 and ccinfo.is_clang then
+  ## if x86_64_asm and ccinfo.is_clang then
   -- Load only a complete word on this page. At the edge, the ordered
   -- tail can stop at a match before touching the next page.
   if n >= 8 and ((@usize)(s) & 4095) <= 4088 then
@@ -1045,7 +1046,7 @@ local function memchr(s: *const void, value: cint, n: csize): pointer <cexport, 
     if bytes[i + 6] == target then return &bytes[i + 6] end
     if bytes[i + 7] == target then return &bytes[i + 7] end
     i = i + 8
-    ## if ccinfo.is_x86_64 and ccinfo.is_gcc and not ccinfo.is_clang and require('nelua.ccompiler').get_cc_defines().__COSMOPOLITAN__ then
+    ## if x86_64_asm and ccinfo.is_gcc and not ccinfo.is_clang and require('nelua.ccompiler').get_cc_defines().__COSMOPOLITAN__ then
     -- The x86 dispatch leaves at most one group here. Cosmopolitan GCC
     -- otherwise generates a second loop test on the short path.
     break
@@ -1081,7 +1082,7 @@ local function memrchr(s: *const void, value: cint, n: csize): pointer <cexport,
   ## if ccinfo.is_tcc then
   return nelibc_tcc_sse_memrchr(s, value, n)
   ## end
-  ## if ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang) then
+  ## if x86_64_asm and (ccinfo.is_gcc or ccinfo.is_clang) then
   if n >= 64 then return nelibc_x86_64_sse_memrchr(s, value, n) end
   ## end
   local bytes: *[0]byte = (@*[0]byte)(s)
@@ -1294,7 +1295,7 @@ local function memmem(haystack: *const void, haystack_len: csize, needle: *const
   if needle_len == 0 then return (@pointer)(haystack) end
   if needle_len > haystack_len then return nilptr end
 
-  ## if ccinfo.is_x86_64 then
+  ## if x86_64_asm then
   if needle_len == 2 then return nelibc_x86_64_find_pair(h, haystack_len - 1, n) end
   -- Filter on adjacent trailing bytes. Bound false candidates before
   -- switching to Two-Way on the remaining suffix.

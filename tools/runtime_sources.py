@@ -41,6 +41,11 @@ GENERATED_NAME = re.compile(r"#\[" + NAME_PART + r"(?:\.\." + NAME_PART + r")*\]
 NATIVE_INCLUDE = re.compile(r"""^\s*#\s*include\s*["<][^">]*\.(?:c|cpp|s|inc)[">]""", re.I | re.M)
 HEADER_CODE = re.compile(r"\b(?:__inline__?|inline)\b|\b(?:__asm__?|asm)\s*(?:volatile\s*)?\(|"
                          r"^\s*(?:static\s+)?(?:\w+\s+)+\**\w+\s*\([^;{}]*\)\s*\{", re.M)
+# Test callers in tools/ and generated host snapshots are valid. Keep the
+# runtime recipes free of private C inputs and handwritten assembly wrappers.
+BUILD_C = re.compile(r"(?<![\w/])src/[\w./%$(){}-]+\.(?:c|cc|cpp|h)\b|"
+                     r"\b__asm__?\s*\(|>>?\s*[\w./%$(){}-]+\.c\b")
+NELUA_OUTPUT = re.compile(r"\s*\$\(NELUA\)\s+--print-code\s+[^;&|>]+>\s*\$\(OUT\)/[\w-]+-generated\.c\s*")
 ARTIFACT = re.compile(r"\.(?:o|obj|a|so(?:\.\d+)*|dylib|dll|exe|pyc|pyo|wasm)$", re.I)
 
 
@@ -168,6 +173,14 @@ def inspect(root):
                 errors.append(f"{name}: changed since native source review")
     for name in sorted(entries):
         errors.append(f"{name}: stale entry in {REGISTER}")
+    for build_file in [root / "Makefile", *sorted(root.glob("*.mk"))]:
+        if not build_file.is_file():
+            continue
+        for number, line in enumerate(build_file.read_text().splitlines(), 1):
+            if line.lstrip().startswith("#") or NELUA_OUTPUT.fullmatch(line):
+                continue
+            if BUILD_C.search(line):
+                errors.append(f"{build_file.name}:{number}: unexpected C in runtime build rules")
     # Tarballs can still check the entire runtime without a Git checkout.
     if (root / ".git").exists():
         names = subprocess.check_output(["git", "ls-files", "-z"], cwd=root).decode().split("\0")

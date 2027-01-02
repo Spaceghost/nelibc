@@ -1,5 +1,6 @@
 ## pragmas.nogc = true
 ## pragmas.noentrypoint = true
+## local x86_64_asm = ccinfo.is_x86_64 and not NELIBC_PORTABLE_MEMORY
 
 -- Keep this function independent of Nelua's standard library: it is the
 -- beginning of the runtime-free replacement layer.
@@ -61,7 +62,7 @@ local function memmem(haystack: *const void, haystack_len: csize,
 
 local function strlen(s: *const [0]cchar): csize <cexport, codename 'strlen', cattribute '__pure__'>
   local s: *[0]cchar = (@*[0]cchar)(s)
-  ## if ccinfo.is_x86_64 then
+  ## if x86_64_asm then
   return nelibc_x86_64_sse_strlen(s)
   ## else
   local n: csize = 0
@@ -111,7 +112,7 @@ local function strndup(s: *const [0]cchar, maxlen: csize): *cchar <cexport, code
 end
 
 local function strcmp(a: *const [0]cchar, b: *const [0]cchar): cint <cexport, codename 'strcmp', cattribute '__pure__'>
-  ## if ccinfo.is_x86_64 then
+  ## if x86_64_asm then
   return nelibc_x86_64_sse_strcmp(a, b)
   ## else
   local a: *[0]cchar = (@*[0]cchar)(a)
@@ -130,7 +131,7 @@ end
 local function strcasecmp(a: *const [0]cchar, b: *const [0]cchar): cint <cexport, codename 'strcasecmp', cattribute '__pure__'>
   local a: *[0]cchar = (@*[0]cchar)(a)
   local b: *[0]cchar = (@*[0]cchar)(b)
-  ## if ccinfo.is_x86_64 then
+  ## if x86_64_asm then
   return nelibc_x86_64_sse_strcasecmp(a, b)
   ## end
   local i: csize = 0
@@ -153,7 +154,7 @@ end
 local function nelibc_strcasecmp(a: *const [0]cchar, b: *const [0]cchar): cint <cexport, codename 'nelibc_strcasecmp', cattribute '__pure__'>
   local a: *[0]cchar = (@*[0]cchar)(a)
   local b: *[0]cchar = (@*[0]cchar)(b)
-  ## if ccinfo.is_x86_64 then
+  ## if x86_64_asm then
   return nelibc_x86_64_sse_strcasecmp(a, b)
   ## end
   local i: csize = 0
@@ -205,7 +206,7 @@ end
 local function strncasecmp(a: *const [0]cchar, b: *const [0]cchar, n: csize): cint <cexport, codename 'strncasecmp', cattribute '__pure__'>
   local a: *[0]cchar = (@*[0]cchar)(a)
   local b: *[0]cchar = (@*[0]cchar)(b)
-  ## if ccinfo.is_x86_64 then
+  ## if x86_64_asm then
   if n >= 16 then return nelibc_x86_64_sse_strncasecmp(a, b, n) end
   ## end
   local i: csize = 0
@@ -229,7 +230,7 @@ end
 local function nelibc_strncasecmp(a: *const [0]cchar, b: *const [0]cchar, n: csize): cint <cexport, codename 'nelibc_strncasecmp', cattribute '__pure__'>
   local a: *[0]cchar = (@*[0]cchar)(a)
   local b: *[0]cchar = (@*[0]cchar)(b)
-  ## if ccinfo.is_x86_64 then
+  ## if x86_64_asm then
   if n >= 16 then return nelibc_x86_64_sse_strncasecmp(a, b, n) end
   ## end
   local i: csize = 0
@@ -503,7 +504,7 @@ local function strstr(haystack: *const [0]cchar, needle: *const [0]cchar): *ccha
     local switched_anchor: boolean = false
     while position <= last_start do
       local search_start: csize = position
-      ## if ccinfo.is_x86_64 then
+      ## if x86_64_asm then
       local candidate: pointer = nelibc_x86_64_sse_memchr(&h[position + anchor], (@cint)(needle[anchor]), last_start - position + 1)
       if candidate == nilptr then return nilptr end
       position = (@csize)((@usize)(candidate) - (@usize)(haystack)) - anchor

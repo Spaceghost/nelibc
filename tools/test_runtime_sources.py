@@ -93,6 +93,17 @@ class RuntimeSources(unittest.TestCase):
             header.write_text(source)
             self.assertIn("include/test.h", self.errors())
 
+    def test_build_recipes(self):
+        recipe = self.root / "profile.mk"
+        recipe.write_text("test: tools/consumer.c src/memory.nelua src/vector.S\n"
+                          "\t$(NELUA) --print-code -r $< > $(OUT)/test-generated.c\n")
+        self.assertFalse(self.errors())
+        for rule in ("$(CC) -c src/bridge.c", "input: src/sys/bridge.h",
+                     "echo body >> $(OUT)/generated.c", 'print("__asm__(" + text)'):
+            with self.subTest(rule=rule):
+                recipe.write_text(rule)
+                self.assertIn("runtime build rules", self.errors())
+
     def test_non_text_and_links(self):
         self.module.write_bytes(b"\0ELF")
         self.assertIn("binary data", self.errors())

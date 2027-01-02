@@ -1,6 +1,10 @@
 # Optional x86-64 Linux fallback. Build every member with FTLC.
 FTLC ?= ftlc
 FTLCFLAGS ?= -O3
+# The 0.4 linker cannot resolve assembly-only archive members for prebuilt
+# .o callers. Use the same portable Nelua paths as non-x86 builds there.
+# Defer the version check so other profiles never need an installed FTLC.
+FTLC_LEGACY = $(filter 0.4.%,$(word 2,$(shell $(FTLC) --version)))
 FTLC_NELUA_CACHE ?= $(OUT)/ftlc/nelua-cache
 FTLC_BENCH_CPU ?= $(shell python3 -c 'import os; print(min(os.sched_getaffinity(0)))')
 FTLC_MODULES := memory string ctype stdlib_int stdlib_float inet
@@ -11,29 +15,21 @@ FTLC_LIB := $(OUT)/libnelibc-ftlc.a
 $(OUT)/ftlc $(FTLC_NELUA_CACHE):
 	mkdir -p $@
 
+$(OUT)/ftlc/memory.o $(OUT)/ftlc/string.o: private FTLC_MEMORY_FLAGS = $(if $(FTLC_LEGACY),-D NELIBC_PORTABLE_MEMORY=true)
 $(OUT)/ftlc/%.o: src/%.nelua ftlc.mk | $(OUT)/ftlc $(FTLC_NELUA_CACHE)
-	$(NELUA_COMMAND) --cache-dir '$(FTLC_NELUA_CACHE)' -B -r --cc '$(FTLC)' \
+	$(NELUA_COMMAND) $(FTLC_MEMORY_FLAGS) --cache-dir '$(FTLC_NELUA_CACHE)' -B -r --cc '$(FTLC)' \
 		--cflags='$(FTLCFLAGS)' -o $@ $<
 
-# FTLC 0.4.26 omits assembly labels from the archive index used for .o
-# callers. Embed the SSE2 and AVX2 code in the same unit as its C callers.
-# An -include would make the archive depend on a build-time header path.
-$(OUT)/ftlc/memory.o: src/memory.nelua src/memory_x86_64.S ftlc.mk | $(OUT)/ftlc $(FTLC_NELUA_CACHE)
-	$(NELUA_COMMAND) --cache-dir '$(FTLC_NELUA_CACHE)' -c -r --cc '$(FTLC)' \
-		--cflags='$(FTLCFLAGS)' -o $(OUT)/ftlc/memory.c $<
-	$(FTLC) -E -P -DNELIBC_DISABLE_AVX512 src/memory_x86_64.S > $(OUT)/ftlc/memory.s
-	cp $(OUT)/ftlc/memory.c $(OUT)/ftlc/memory-x86.c
-	python3 -c 'import json, sys; print("__asm__(" + json.dumps(sys.stdin.read()) + ");")' \
-		< $(OUT)/ftlc/memory.s >> $(OUT)/ftlc/memory-x86.c
-	$(FTLC) $(FTLCFLAGS) -DNDEBUG -c $(OUT)/ftlc/memory-x86.c -o $@
+$(OUT)/ftlc/memory_x86_64.o: src/memory_x86_64.S ftlc.mk | $(OUT)/ftlc
+	$(FTLC) -DNELIBC_DISABLE_AVX512 -c $< -o $@
 
 $(OUT)/ftlc/inet.o: src/dns_fields.nelua
 $(OUT)/ftlc/fallback_adapter.o: private NELUA_COMMAND += -D NELIBC_FALLBACK=true -D NELIBC_FTLC=true
 $(OUT)/ftlc/fallback_adapter.o: src/string_locale_freestanding.nelua src/string_locale_lock.nelua
 
-$(FTLC_LIB): $(FTLC_OBJECTS)
+$(FTLC_LIB): $(FTLC_OBJECTS) $(OUT)/ftlc/memory_x86_64.o
 	rm -f $@
-	$(AR) rcs $@ $^
+	$(AR) rcs $@ $(if $(FTLC_LEGACY),$(FTLC_OBJECTS),$^)
 
 .PHONY: lib-ftlc smoke-ftlc dogfood-ftlc ftlc-link-check memory-diff-ftlc
 lib-ftlc: $(FTLC_LIB)
@@ -55,11 +51,13 @@ $(OUT)/ftlc/smoke.s: tools/fallback_smoke.c tools/integer_checks.h $(FTLC_LIB)
 	$(FTLC) $(FTLCFLAGS) -S $< $(FTLC_LIB) -o $@
 
 ftlc-link-check: $(OUT)/ftlc/smoke $(OUT)/ftlc/smoke-source $(OUT)/ftlc/smoke.s
+	python3 -B benchmarks/comparison/test_ftlc.py
+	python3 -B benchmarks/comparison/ftlc.py $(FTLC_LIB)
 	$<
 	$(OUT)/ftlc/smoke-source
 	$(READELF) -l -d $< > $<.elf
 	@! grep -Eq 'INTERP|NEEDED' $<.elf
-	@set -e; for name in memcpy strtok strtol inet_pton src_stdlib_float_strtod_impl nelibc_x86_64_sse_memcpy; do \
+	@set -e; for name in memcpy memmove strtok strtol inet_pton src_stdlib_float_strtod_impl $(if $(FTLC_LEGACY),,nelibc_x86_64_sse_memcpy); do \
 		grep -Eq "^[[:space:]]*\.globl[[:space:]]+$$name\$$" $<.s || \
 			{ echo "Missing FTLC definition: $$name" >&2; exit 1; }; \
 	done

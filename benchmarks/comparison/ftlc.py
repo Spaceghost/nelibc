@@ -1,6 +1,6 @@
 """FTLC compiler settings and production archive inspection.
 
-FTLC 0.4.26 stores source and definitions in the .ftlc.tu payload instead of
+FTLC 0.4.26 and 0.6.2 store source and definitions in the .ftlc.tu payload instead of
 an ELF symbol table. Count a public name only when the same archive member
 both exports it in generated C and defines it according to the compiler.
 """
@@ -15,7 +15,7 @@ def compiler_flags(default='-O3'):
     return shlex.split(os.environ.get('FTLCFLAGS', default))
 
 
-def unit_exports(obj):
+def unit_exports(obj, *, assembly=False):
     magic = b"ftlc-unit 1\n"
     offset = obj.find(magic)
     if offset < 0:
@@ -45,6 +45,13 @@ def unit_exports(obj):
         if not proto or proto[1] not in definitions:
             raise ValueError(f"unconfirmed FTLC export: {line}")
         exports.add(proto[1])
+    if assembly:
+        # FTLC wraps .S in an internal translation unit. Confirm its origin
+        # and definition table, but never classify vector helpers as C APIs.
+        path = fields.get("file") or fields.get("path", b"")
+        if (os.path.basename(path) != b"memory_x86_64.S" or exports
+                or "nelibc_x86_64_sse_memcpy" not in definitions):
+            raise ValueError("unexpected FTLC memory assembly unit")
     return exports
 
 
@@ -55,8 +62,9 @@ def archive_exports(archive):
     exports = set()
     for member in members:
         obj = subprocess.check_output(["ar", "p", archive, member])
-        names = unit_exports(obj)
-        if not names and member != "fallback_adapter.o":
+        assembly = member == "memory_x86_64.o"
+        names = unit_exports(obj, assembly=assembly)
+        if not names and not assembly and member != "fallback_adapter.o":
             raise ValueError(f"no Nelua exports in {member}")
         if exports & names:
             raise ValueError(f"duplicate FTLC exports in {member}")
@@ -64,3 +72,9 @@ def archive_exports(archive):
     if not exports:
         raise ValueError("no Nelua exports in FTLC archive")
     return exports
+
+
+if __name__ == "__main__":
+    import sys
+
+    print(f"{len(archive_exports(sys.argv[1]))} confirmed Nelua exports in the FTLC archive")
