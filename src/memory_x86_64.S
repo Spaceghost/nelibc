@@ -1183,6 +1183,7 @@ nelibc_x86_64_sse_memchr:
 .Lmemchr_avx512_aligned:
   vmovd %esi, %xmm0
   vpbroadcastb %xmm0, %zmm0
+.Lmemchr_avx512_single:
   vpcmpeqb 0(%rdi), %zmm0, %k1
   kortestq %k1, %k1
   jnz .Lmemchr_avx512_found_edge
@@ -1190,6 +1191,10 @@ nelibc_x86_64_sse_memchr:
   subq $64, %rdx
   cmpq $256, %rdx
   jb .Lmemchr_avx512_tail
+  /* Keep the four loads in one page. The initial 64-byte probe may
+     have moved us off a 256-byte boundary. */
+  testb %dil, %dil
+  jnz .Lmemchr_avx512_single
 .Lmemchr_avx512_loop:
   vpcmpeqb 0(%rdi), %zmm0, %k1
   vpcmpeqb 64(%rdi), %zmm0, %k2

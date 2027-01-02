@@ -432,11 +432,43 @@ static int guard_page_short_memchr_checks(unsigned char *page, size_t page_size,
   return 0;
 }
 
+/* C11 7.24.5.1 requires the search to stop at the first match.  The bound
+   can extend past the readable prefix and even wrap a computed end address.
+   Start both in the last page and one page earlier, so an aligned main loop
+   must also stop before it loads any bytes from the following page. */
+static int guard_page_memchr_stop(size_t page_size) {
+  unsigned char *base;
+  size_t span = page_size * 2;
+  void *mapping = guarded_page(span, &base);
+  if (mapping == MAP_FAILED) return fail("guard memchr stop setup", 0, 0);
+  memset(base, 0x11, span);
+  unsigned char *match = base + span - 1;
+  *match = 0x5A;
+  for (size_t pages = 0; pages <= 1; ++pages) {
+    for (size_t tail = 1; tail <= 512; ++tail) {
+      size_t readable = pages * page_size + tail;
+      unsigned char *src = base + span - readable;
+      size_t limits[] = {readable + 1, 16, 32, 48, 63, 64, 128, 256, 512,
+                         16384, SIZE_MAX - (uintptr_t)src, SIZE_MAX};
+      for (size_t i = 0; i < sizeof limits / sizeof limits[0]; ++i) {
+        if (limits[i] <= readable) continue;
+        if (memchr(src, 0x15A, limits[i]) != match) {
+          munmap(mapping, span * 3);
+          return fail("guard memchr stop at match", readable, limits[i]);
+        }
+      }
+    }
+  }
+  munmap(mapping, span * 3);
+  return 0;
+}
+
 static int guard_page_checks(void) {
   long page_result = sysconf(_SC_PAGESIZE);
   if (page_result <= 0) return fail("guard page size", 0, 0);
   size_t page_size = (size_t)page_result;
   if (guard_page_explicit_bzero_checks(page_size) != 0) return 1;
+  if (guard_page_memchr_stop(page_size) != 0) return 1;
   unsigned char *source_page;
   unsigned char *destination_page;
   void *source_mapping = guarded_page(page_size, &source_page);

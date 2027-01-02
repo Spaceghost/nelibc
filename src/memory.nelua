@@ -24,7 +24,6 @@ local function nelibc_x86_64_sse_memset(dest: pointer, value: cint, n: csize): p
 local function nelibc_x86_64_sse_memchr(src: *const void, value: cint, n: csize): pointer <cimport,cattribute '__pure__'> end
 local function nelibc_x86_64_short_memchr(src: *const void, value: cint, n: csize): pointer <cimport,cattribute '__pure__'> end
 local function nelibc_x86_64_sse_memrchr(src: *const void, value: cint, n: csize): pointer <cimport,cattribute '__pure__'> end
-local function nelibc_tcc_sse_memchr(src: *const void, value: cint, n: csize): pointer <cimport,cattribute '__pure__'> end
 local function nelibc_tcc_sse_memrchr(src: *const void, value: cint, n: csize): pointer <cimport,cattribute '__pure__'> end
 
 -- Core byte operations. These functions must not call host libc; keep their
@@ -997,20 +996,36 @@ end
 local function copy_word(dest: pointer, src: *const void, size: csize): pointer <cimport '__builtin_memcpy', nodecl> end
 local function trailing_zeros(v: culonglong): cint <cimport '__builtin_ctzll', nodecl> end
 ## end
+## if ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang or ccinfo.is_tcc) then
+-- Only a split search has to save its arguments across the first call.
+local function memchr_across_page(s: *[0]byte, value: cint, n: csize, left: csize): pointer <noinline>
+  local hit = nelibc_x86_64_sse_memchr(s, value, left)
+  if hit ~= nilptr then return hit end
+  return nelibc_x86_64_sse_memchr(&s[left], value, n - left)
+end
+## end
+
 local function memchr(s: *const void, value: cint, n: csize): pointer <cexport, codename 'memchr', cattribute '__pure__'>
-  ## if ccinfo.is_tcc then
-  return nelibc_tcc_sse_memchr(s, value, n)
-  ## end
-  ## if ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang) then
-  if n >= 64 then return nelibc_x86_64_sse_memchr(s, value, n)
-  elseif n >= 16 then
-    local first: *[0]byte = (@*[0]byte)(s)
-    if first[0] == (@byte)(value) then return (@pointer)(s) end
-    return nelibc_x86_64_short_memchr(s, value, n)
-  end
-  ## end
   local bytes: *[0]byte = (@*[0]byte)(s)
   local target: byte = (@byte)(value)
+  ## if ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang or ccinfo.is_tcc) then
+  if n >= 16 then
+    if bytes[0] == target then return (@pointer)(s) end
+    -- A match can end the search before the next page is readable. Split
+    -- once, without forming s+n. From a 256-byte boundary every SIMD group
+    -- fits in a page, including the smaller groups in the tail.
+    local left: csize = 4096_usize - ((@usize)(s) & 4095)
+    if n > left and ((@usize)(s) & 255) ~= 0 then
+      return memchr_across_page(bytes, value, n, left)
+    end
+    ## if not ccinfo.is_tcc then
+    if n < 64 then
+      return nelibc_x86_64_short_memchr(s, value, n)
+    end
+    ## end
+    return nelibc_x86_64_sse_memchr(s, value, n)
+  end
+  ## end
   local i: csize = 0
   ## if ccinfo.is_x86_64 and ccinfo.is_clang then
   -- Load only a complete word on this page. At the edge, the ordered
@@ -1028,27 +1043,6 @@ local function memchr(s: *const void, value: cint, n: csize): pointer <cexport, 
   end
   ## else
   while n - i >= 8 do
-    ## if ccinfo.is_clang then
-    local matches: cuint = 0
-    if bytes[i] == target then matches = matches | 1_cuint end
-    if bytes[i + 1] == target then matches = matches | 2_cuint end
-    if bytes[i + 2] == target then matches = matches | 4_cuint end
-    if bytes[i + 3] == target then matches = matches | 8_cuint end
-    if bytes[i + 4] == target then matches = matches | 16_cuint end
-    if bytes[i + 5] == target then matches = matches | 32_cuint end
-    if bytes[i + 6] == target then matches = matches | 64_cuint end
-    if bytes[i + 7] == target then matches = matches | 128_cuint end
-    if matches ~= 0_cuint then
-      if bytes[i] == target then return &bytes[i] end
-      if bytes[i + 1] == target then return &bytes[i + 1] end
-      if bytes[i + 2] == target then return &bytes[i + 2] end
-      if bytes[i + 3] == target then return &bytes[i + 3] end
-      if bytes[i + 4] == target then return &bytes[i + 4] end
-      if bytes[i + 5] == target then return &bytes[i + 5] end
-      if bytes[i + 6] == target then return &bytes[i + 6] end
-      if bytes[i + 7] == target then return &bytes[i + 7] end
-    end
-    ## else
     if bytes[i] == target then return &bytes[i] end
     if bytes[i + 1] == target then return &bytes[i + 1] end
     if bytes[i + 2] == target then return &bytes[i + 2] end
@@ -1057,7 +1051,6 @@ local function memchr(s: *const void, value: cint, n: csize): pointer <cexport, 
     if bytes[i + 5] == target then return &bytes[i + 5] end
     if bytes[i + 6] == target then return &bytes[i + 6] end
     if bytes[i + 7] == target then return &bytes[i + 7] end
-    ## end
     i = i + 8
     ## if ccinfo.is_x86_64 and ccinfo.is_gcc and not ccinfo.is_clang and require('nelua.ccompiler').get_cc_defines().__COSMOPOLITAN__ then
     -- The x86 dispatch leaves at most one group here. Cosmopolitan GCC
