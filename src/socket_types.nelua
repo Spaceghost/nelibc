@@ -1,0 +1,14 @@
+-- Public Linux socket layouts shared by interface enumeration and netdb.
+global AF_INET: cushort <comptime> = 2
+global AF_INET6: cushort <comptime> = 10
+global SockAddr4: type = @record{family: cushort, port: cushort, address: cuint, pad: [8]byte}
+global SockAddr6: type = @record{
+  family: cushort, port: cushort, flow: cuint, address: [16]byte, scope: cuint
+}
+## static_assert(SockAddr4.value.size == 16)
+## static_assert(SockAddr6.value.size == 28)
+
+global function needs_scope(ip: *const [0]byte): boolean <inline>
+  return (ip[0] == 0xfe and (ip[1] & 0xc0) == 0x80) or
+         (ip[0] == 0xff and (ip[1] & 0x0f) == 2)
+end

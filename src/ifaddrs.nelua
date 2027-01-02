@@ -1,0 +1,342 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+require './socket_types.nelua'
+
+-- Linux rtnetlink. The first dump supplies link flags and names, the
+-- second supplies addresses. A link-only query avoids the second round.
+local Bytes: type = @*[0]byte
+local Text: type = @*[0]cchar
+local Header: type = @record{length: cuint, kind: cushort, flags: cushort, seq: cuint, pid: cuint}
+local Netlink: type = @record{family: cushort, pad: cushort, pid: cuint, groups: cuint}
+local Request: type = @record{header: Header, family: byte}
+local Link: type = @record{
+  family: byte, pad: byte, hardware: cushort, index: cint, flags: cuint, change: cuint
+}
+local IP: type = @record{family: byte, prefix: byte, flags: byte, scope: byte, index: cuint}
+local Attr: type = @record{length: cushort, kind: cushort}
+local Field: type = @record{data: Bytes, size: csize}
+local Fields: type = @[8]Field
+local Packet: type = @record{
+  family: cushort, protocol: cushort, index: cint, hardware: cushort,
+  kind: byte, length: byte, address: [32]byte
+}
+local Address: type = @union{v4: SockAddr4, v6: SockAddr6, packet: Packet}
+local Chunk: type = @record{next: *Chunk, used: csize, capacity: csize}
+local Interface: type = @record{
+  next: *Interface, name: Text, flags: cuint, addr: pointer, mask: pointer, peer: pointer, data: pointer
+}
+local Entry: type = @record{
+  view: Interface, index: cuint, addr: Address, mask: Address, peer: Address,
+  name: [16]cchar, owner: *Chunk
+}
+local List: type = @record{first: *Interface, last: *Interface, chunks: *Chunk}
+local NameIndex: type = @record{index: cuint, name: Text}
+local Table: type = @*[0]NameIndex
+local Buffer: type = @record{data: Bytes, capacity: csize}
+local CHUNK_BYTES: csize <comptime> = #[NELIBC_IFADDRS_CHUNK_BYTES or 4096]#
+local RTM_GETLINK: cushort <comptime> = 18
+local RTM_GETADDR: cushort <comptime> = 22
+local IFF_BROADCAST: cuint <comptime> = 2
+local IFF_POINTOPOINT: cuint <comptime> = 16
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function malloc(n: csize): pointer <cimport> end
+local function realloc(data: pointer, n: csize): pointer <cimport> end
+local function free(data: pointer): void <cimport> end
+local function memcpy(dst: pointer, src: *const void, n: csize): pointer <cimport> end
+local function memset(dst: pointer, value: cint, n: csize): pointer <cimport> end
+local function strlen(s: Text): csize <cimport> end
+local function pthread_setcancelstate(state: cint, previous: *cint): cint <cimport> end
+local function socket(domain: cint, kind: cint, protocol: cint): cint <cimport> end
+local function close(fd: cint): cint <cimport> end
+local function sendto(fd: cint, data: pointer, n: csize, flags: cint, dst: pointer, size: cuint): clong <cimport> end
+local function recv(fd: cint, data: pointer, n: csize, flags: cint): clong <cimport> end
+local function recvfrom(fd: cint, data: pointer, n: csize, flags: cint, src: pointer, size: *cuint): clong <cimport> end
+
+local function fail(err: cint): cint <inline>
+  nelibc_errno_location()[0] = err
+  return -1
+end
+
+local function release(chunk: *Chunk): void
+  while chunk ~= nilptr do
+    local next = chunk.next
+    free(chunk)
+    chunk = next
+  end
+end
+
+local function freeifaddrs(first: *Interface): void <cexport, codename 'freeifaddrs'>
+  if first ~= nilptr then release((@*Entry)(first).owner) end
+end
+
+-- Entries start with the public ifaddrs fields. Stats are copied out of
+-- the receive buffer into the aligned tail of their own entry.
+local function append(list: *List, stats: csize): *Entry
+  local size = (#Entry + stats + 7) & ~7_csize
+  local chunk = list.chunks
+  if chunk == nilptr or size > chunk.capacity - chunk.used then
+    local capacity: csize = CHUNK_BYTES
+    if capacity < size then capacity = size end
+    chunk = (@*Chunk)(malloc(#Chunk + capacity))
+    if chunk == nilptr then return nilptr end
+    chunk.next, chunk.used, chunk.capacity = list.chunks, 0, capacity
+    list.chunks = chunk
+  end
+  local entry = (@*Entry)((@usize)(chunk) + #Chunk + chunk.used)
+  chunk.used = chunk.used + size
+  memset(entry, 0, size)
+  entry.view.name = (@Text)(&entry.name)
+  if list.last == nilptr then list.first = &entry.view else list.last.next = &entry.view end
+  list.last = &entry.view
+  return entry
+end
+
+local function fields(message: *Header, skip: csize, ip_size: csize, out: *Fields): void
+  local offset = #Header + skip
+  local bytes = (@Bytes)(message)
+  while offset + #Attr <= message.length do
+    local item = (@*Attr)(&bytes[offset])
+    local length = (@csize)(item.length)
+    if length < #Attr or length > message.length - offset then break end
+    local kind = item.kind
+    if kind < 8 and (ip_size == 0 or kind == 3 or length == #Attr + ip_size) then
+      out[kind].data = (@Bytes)(&bytes[offset + #Attr])
+      out[kind].size = length - #Attr
+    end
+    offset = offset + ((length + 3) & ~3_csize)
+  end
+end
+
+local function name_valid(field: Field): boolean <inline>
+  return field.size > 0 and field.size <= 16 and field.data[0] ~= 0 and field.data[field.size-1] == 0
+end
+
+local function packet_address(dest: *Address, field: Field, link: *Link): pointer
+  if field.data == nilptr or field.size > 32 then return nilptr end
+  dest.packet.family = 17 -- AF_PACKET
+  dest.packet.index = link.index
+  dest.packet.hardware = link.hardware
+  dest.packet.length = (@byte)(field.size)
+  memcpy(&dest.packet.address, field.data, field.size)
+  return dest
+end
+
+local function add_link(message: *Header, list: *List): cint
+  if message.length < #Header + #Link then return 0 end
+  local link = (@*Link)((@usize)(message) + #Header)
+  local attr: Fields
+  fields(message, #Link, 0, &attr)
+  if link.index <= 0 or not name_valid(attr[3]) then return 0 end -- IFLA_IFNAME
+  local entry = append(list, attr[7].size) -- IFLA_STATS
+  if entry == nilptr then return -1 end
+  memcpy(&entry.name, attr[3].data, attr[3].size)
+  entry.index = (@cuint)(link.index)
+  entry.view.flags = link.flags
+  entry.view.addr = packet_address(&entry.addr, attr[1], link) -- IFLA_ADDRESS
+  if (link.flags & IFF_BROADCAST) ~= 0 then
+    entry.view.peer = packet_address(&entry.peer, attr[2], link)
+  end
+  if attr[7].size ~= 0 then
+    entry.view.data = memcpy((@pointer)((@usize)(entry) + #Entry), attr[7].data, attr[7].size)
+  end
+  return 0
+end
+
+local function ip_address(dest: *Address, bytes: Bytes, family: byte, index: cuint): pointer
+  if family == AF_INET then
+    dest.v4.family = AF_INET
+    memcpy(&dest.v4.address, bytes, 4)
+  else
+    dest.v6.family = AF_INET6
+    memcpy(&dest.v6.address, bytes, 16)
+    if needs_scope(bytes) then dest.v6.scope = index end
+  end
+  return dest
+end
+
+local function add_address(message: *Header, list: *List): cint
+  if message.length < #Header + #IP then return 0 end
+  local ip = (@*IP)((@usize)(message) + #Header)
+  local width: csize = 4
+  if ip.family == AF_INET6 then width = 16 elseif ip.family ~= AF_INET then return 0 end
+  if ip.prefix > width * 8 then return 0 end
+
+  local link = (@*Entry)(list.first)
+  while link ~= nilptr and link.index ~= 0 and link.index ~= ip.index do
+    link = (@*Entry)(link.view.next)
+  end
+  if link == nilptr or link.index == 0 then return 0 end
+  local attr: Fields
+  fields(message, #IP, width, &attr)
+  local peer, address = attr[1].data, attr[2].data -- IFA_ADDRESS, IFA_LOCAL
+  if address == nilptr then address = peer end
+  if address == nilptr then return 0 end
+  local entry = append(list, 0)
+  if entry == nilptr then return -1 end
+  if name_valid(attr[3]) then memcpy(&entry.name, attr[3].data, attr[3].size)
+  else memcpy(&entry.name, &link.name, #link.name) end
+  entry.view.flags = link.view.flags
+  entry.view.addr = ip_address(&entry.addr, address, ip.family, ip.index)
+  local mask: [16]byte
+  for i: csize = 0, < ip.prefix do
+    mask[i // 8] = mask[i // 8] | (0x80_byte >> (i % 8))
+  end
+  entry.view.mask = ip_address(&entry.mask, &mask[0], ip.family, 0)
+  if (link.view.flags & IFF_POINTOPOINT) ~= 0 and peer ~= nilptr and attr[2].data ~= nilptr then
+    entry.view.peer = ip_address(&entry.peer, peer, ip.family, ip.index)
+  elseif (link.view.flags & IFF_BROADCAST) ~= 0 and attr[4].data ~= nilptr then
+    entry.view.peer = ip_address(&entry.peer, attr[4].data, ip.family, ip.index)
+  end
+  return 0
+end
+
+-- A netlink datagram can be larger than the current buffer. Peek first
+-- so a resize never discards a partial dump, then check the sender.
+local function receive(fd: cint, buf: *Buffer): clong
+  while true do
+    local size: clong
+    repeat size = recv(fd, buf.data, buf.capacity, 0x22) -- MSG_PEEK | MSG_TRUNC
+    until size >= 0 or nelibc_errno_location()[0] ~= 4
+    if size < 0 then return -1 end
+    if size == 0 then return fail(5) end
+    if size > 0x7fffffff then return fail(90) end -- EMSGSIZE
+    if (@csize)(size) > buf.capacity then
+      local larger = realloc(buf.data, (@csize)(size))
+      if larger == nilptr then return -1 end
+      buf.data, buf.capacity = (@Bytes)(larger), (@csize)(size)
+    end
+    local sender: Netlink
+    local n: cuint
+    repeat
+      n = #Netlink
+      size = recvfrom(fd, buf.data, buf.capacity, 0x20, &sender, &n)
+    until size >= 0 or nelibc_errno_location()[0] ~= 4
+    if size < 0 then return -1 end
+    if size == 0 then return fail(5) end
+    if (@csize)(size) > buf.capacity then return fail(90) end
+    if n == #Netlink and sender.family == 16 and sender.pid == 0 then return size end
+  end
+end
+
+local function dump(fd: cint, kind: cushort, seq: cuint, buf: *Buffer, list: *List): cint
+  local request: Request = {header = {length = #Header + 1, kind = kind, flags = 0x301, seq = seq}}
+  local kernel: Netlink = {family = 16}
+  local sent: clong
+  repeat sent = sendto(fd, &request, request.header.length, 0, &kernel, #Netlink)
+  until sent >= 0 or nelibc_errno_location()[0] ~= 4
+  if sent < 0 then return -1 end
+  if sent ~= request.header.length then return fail(5) end
+  while true do
+    local n = receive(fd, buf)
+    if n < 0 then return -1 end
+    local size = (@csize)(n)
+    local offset: csize = 0
+    while offset < size do
+      if size - offset < #Header then return fail(5) end
+      local message = (@*Header)(&buf.data[offset])
+      local length = (@csize)(message.length)
+      if length < #Header or length > size - offset then return fail(5) end
+      offset = offset + ((length + 3) & ~3_csize)
+      if message.seq ~= seq then continue end
+      if (message.flags & 0x10) ~= 0 then return fail(11) end -- NLM_F_DUMP_INTR
+      if message.kind == 3 or message.kind == 2 then -- NLMSG_DONE or NLMSG_ERROR
+        if length >= #Header + #cint then
+          local err: cint
+          memcpy(&err, (@pointer)((@usize)(message) + #Header), #cint)
+          if err < 0 then return fail(-err) end
+        end
+        if message.kind == 3 then return 0 end
+        return fail(5)
+      end
+      if kind == RTM_GETLINK and message.kind == 16 and add_link(message, list) < 0 then return -1 end
+      if kind == RTM_GETADDR and message.kind == 20 and add_address(message, list) < 0 then return -1 end
+    end
+  end
+end
+
+local function load(list: *List, addresses: boolean): cint
+  for attempt: cint = 0, < 3 do
+    local fd = socket(16, 0x80003, 0) -- AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC, NETLINK_ROUTE
+    if fd < 0 then return -1 end
+    local buf: Buffer = {capacity = 8192}
+    buf.data = (@Bytes)(malloc(buf.capacity))
+    local rc: cint = -1
+    if buf.data ~= nilptr then
+      rc = dump(fd, RTM_GETLINK, 1, &buf, list)
+      if rc == 0 and addresses then rc = dump(fd, RTM_GETADDR, 2, &buf, list) end
+    end
+    local err = nelibc_errno_location()[0]
+    free(buf.data)
+    close(fd)
+    if rc == 0 then return 0 end
+    release(list.chunks)
+    list.first, list.last, list.chunks = nilptr, nilptr, nilptr
+    if err ~= 11 then return fail(err) end
+  end
+  return fail(11)
+end
+
+local function getifaddrs(output: **Interface): cint <cexport, codename 'getifaddrs'>
+  $output = nilptr
+  local previous: cint
+  pthread_setcancelstate(1, &previous)
+  local list: List
+  local rc = load(&list, true)
+  local err = nelibc_errno_location()[0]
+  if list.first ~= nilptr then
+    (@*Entry)(list.first).owner = list.chunks
+    $output = list.first
+  end
+  pthread_setcancelstate(previous, nilptr)
+  if rc < 0 then return fail(err) end
+  return 0
+end
+
+local function if_freenameindex(table: Table): void <cexport, codename 'if_freenameindex'>
+  free(table)
+end
+
+-- Place the strings after the sentinel-terminated array in one allocation.
+local function names(first: *Interface): Table
+  local count, bytes = 0_csize, 0_csize
+  local item = first
+  while item ~= nilptr do
+    local n = strlen(item.name) + 1
+    if count >= ~0_csize // #NameIndex - 1 or bytes > ~0_csize - n then
+      fail(12)
+      return nilptr
+    end
+    bytes = bytes + n
+    count = count + 1
+    item = item.next
+  end
+  local table_size = (count + 1) * #NameIndex
+  if table_size > ~0_csize - bytes then fail(12); return nilptr end
+  local output = (@Table)(malloc(table_size + bytes))
+  if output == nilptr then return nilptr end
+  local pos = (@usize)(output) + table_size
+  item = first
+  for i: csize = 0, < count do
+    local n = strlen(item.name) + 1
+    output[i].index = (@*Entry)(item).index
+    output[i].name = (@Text)(pos)
+    memcpy(output[i].name, item.name, n)
+    pos = pos + n
+    item = item.next
+  end
+  output[count].index, output[count].name = 0, nilptr
+  return output
+end
+
+local function if_nameindex(): Table <cexport, codename 'if_nameindex'>
+  local previous: cint
+  pthread_setcancelstate(1, &previous)
+  local list: List
+  local output: Table
+  if load(&list, false) == 0 then output = names(list.first) end
+  local err = nelibc_errno_location()[0]
+  release(list.chunks)
+  pthread_setcancelstate(previous, nilptr)
+  if output == nilptr then nelibc_errno_location()[0] = err end
+  return output
+end

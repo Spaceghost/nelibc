@@ -27,6 +27,7 @@ string src/string.nelua
 inet src/inet.nelua
 inet_globals src/inet_globals.nelua
 netif src/netif.nelua
+ifaddrs src/ifaddrs.nelua
 dns_name src/dns_name.nelua
 dl_standalone src/dl_standalone.nelua
 pty_standalone src/pty_standalone.nelua
@@ -78,7 +79,7 @@ done
 
 for c in credential_adapter stdio_lock_standalone \
     stdio_startup_stub environment_adapter \
-    complex_abi netdb netdb_dns netdb_files netdb_legacy ifaddrs; do
+    complex_abi netdb netdb_dns netdb_files netdb_legacy; do
   cp "src/$c.c" "$OUT/src/$c.c"
 done
 cp src/netdb_internal.h "$OUT/src/netdb_internal.h"

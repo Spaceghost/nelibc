@@ -158,7 +158,7 @@ MUSL_STDIO_WRAP_FLAGS ?= -Wl,-u,nelibc_hybrid_free -Wl,--wrap=fread -Wl,--wrap=f
 
 # Keep address conversion, DNS parsing and compression independently linkable.
 NETWORK_MODULES := inet dns_name dns_records dns_comp
-SHARED_MODULES := $(NETWORK_MODULES) netif pty_standalone fcntl mqueue
+SHARED_MODULES := $(NETWORK_MODULES) netif ifaddrs pty_standalone fcntl mqueue
 PATH_MODULES := glob ftw catalog
 STANDALONE_MODULES := $(SHARED_MODULES) $(PATH_MODULES) err syslog monetary auxv_linux inet_globals ipc exec semaphore popen mntent syscall
 # The direct syscall smoke also links these members without building the archive.
@@ -202,15 +202,7 @@ $(foreach p,$(NETWORK_VARIANTS) aarch64-gcc armv7,$(OUT)/inet-$(p).o $(OUT)/dns_
 $(foreach p,$(NETWORK_VARIANTS) aarch64-gcc,$(OUT)/pty_standalone-$(p).o): src/fs_types.nelua
 $(foreach p,standalone-gcc standalone-zig standalone-tcc aarch64-gcc,$(OUT)/ipc-$(p).o): src/fs_types.nelua
 
-# The netlink snapshot implementation serves standalone and hybrid profiles.
-$(OUT)/ifaddrs-zig.o: src/ifaddrs.c include/ifaddrs.h include/net/if.h | $(OUT)
-	$(ZIG) cc $(ZIGFLAGS) -O2 -pthread -Iinclude -fno-builtin -c $< -o $@
-$(OUT)/ifaddrs-gcc.o: src/ifaddrs.c include/ifaddrs.h include/net/if.h | $(OUT)
-	gcc -O2 -pthread -Iinclude -fno-builtin -c $< -o $@
-$(OUT)/ifaddrs-zig-musl.o: src/ifaddrs.c include/ifaddrs.h include/net/if.h | $(OUT)
-	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -O2 -pthread -Iinclude -fno-builtin -c $< -o $@
-$(OUT)/ifaddrs-tcc.o: src/ifaddrs.c include/ifaddrs.h include/net/if.h | $(OUT)
-	$(TCC) -O2 -pthread -Iinclude -fno-builtin -c $< -o $@
+$(foreach p,$(NETWORK_VARIANTS) aarch64-gcc,$(OUT)/ifaddrs-$(p).o): src/socket_types.nelua
 
 # Pseudo-terminal helpers share the standalone implementation, with host
 # profile error semantics selected at Nelua compile time.
@@ -284,10 +276,10 @@ $(OUT)/fenv-standalone-gcc.o: src/fenv_standalone.nelua | $(OUT)
 $(OUT)/fenv-standalone-tcc.o: src/fenv_standalone.nelua | $(OUT)
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $@ $<
 
-$(OUT)/libnelibc-zig.a: $(OUT)/math-core-zig.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/ifaddrs-zig.o $(OUT)/pty-zig.o
-$(OUT)/libnelibc-gcc.a: $(OUT)/math-core-gcc.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/ifaddrs-gcc.o $(OUT)/pty-gcc.o
-$(OUT)/libnelibc-zig-musl.a: $(OUT)/math-core-zig-musl.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/ifaddrs-zig-musl.o $(OUT)/pty-zig-musl.o
-$(OUT)/libnelibc-tcc.a: $(OUT)/math-core-tcc.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/ifaddrs-tcc.o $(OUT)/pty-tcc.o
+$(OUT)/libnelibc-zig.a: $(OUT)/math-core-zig.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/pty-zig.o
+$(OUT)/libnelibc-gcc.a: $(OUT)/math-core-gcc.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/pty-gcc.o
+$(OUT)/libnelibc-zig-musl.a: $(OUT)/math-core-zig-musl.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/pty-zig-musl.o
+$(OUT)/libnelibc-tcc.a: $(OUT)/math-core-tcc.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/pty-tcc.o
 $(OUT)/libnelibc-standalone-zig.a: $(OUT)/setjmp-x86_64.o $(OUT)/math-core-zig.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o
 $(OUT)/libnelibc-standalone-gcc.a: $(OUT)/setjmp-x86_64.o $(OUT)/math-core-gcc.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o
 $(OUT)/libnelibc-standalone-tcc.a: $(OUT)/setjmp-x86_64.o $(OUT)/math-core-tcc.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o
@@ -653,7 +645,7 @@ AARCH64_LIBC_NELUA_OBJECTS := $(addprefix $(OUT)/,$(addsuffix -aarch64-gcc.o,\
 	string_locale_standalone $(STANDALONE_MODULES) search_standalone regex_standalone pwd_standalone \
 	termios_standalone wordexp_standalone crypt_standalone extras_standalone \
 	iconv_standalone spawn_standalone dl_standalone))
-STANDALONE_ADAPTERS := netdb netdb_dns netdb_files netdb_legacy ifaddrs
+STANDALONE_ADAPTERS := netdb netdb_dns netdb_files netdb_legacy
 AARCH64_LIBC_ADAPTERS := $(addprefix $(OUT)/,$(addsuffix -aarch64-gcc.o,\
 	$(STANDALONE_ADAPTERS)))
 
@@ -666,7 +658,6 @@ $(OUT)/locale_standalone-aarch64-gcc.o: src/uchar_standalone.nelua src/locale_ty
 $(addprefix $(OUT)/monetary-,standalone-gcc.o standalone-zig.o standalone-tcc.o aarch64-gcc.o): src/locale_types.nelua
 $(OUT)/stdlib-aarch64-gcc.o: src/stdlib_int.nelua src/getenv.nelua
 $(OUT)/netdb-aarch64-gcc.o $(OUT)/netdb_dns-aarch64-gcc.o $(OUT)/netdb_files-aarch64-gcc.o $(OUT)/netdb_legacy-aarch64-gcc.o: src/netdb_internal.h include/netdb.h include/net/if.h
-$(OUT)/ifaddrs-aarch64-gcc.o: include/ifaddrs.h include/net/if.h
 
 $(AARCH64_STDIO_ADAPTERS) $(AARCH64_LIBC_ADAPTERS): $(OUT)/%-aarch64-gcc.o: src/%.c Makefile | $(OUT)
 	$(AARCH64_CC) -O2 $(AARCH64_NELUA_FLAGS) -DNELIBC_STANDALONE -mno-outline-atomics -Iinclude -c $< -o $@
@@ -882,7 +873,7 @@ $(OUT)/libnelibc-zig.a: Makefile zig $(call shared-objs,zig) $(OUT)/search-linea
 	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin -fno-sanitize=all -c src/alloc_hybrid_adapter.c -o $(OUT)/alloc-hybrid-adapter-zig.o
 	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin -c src/credential_adapter.c -o $(OUT)/credential-adapter-zig.o
 	rm -f $@
-	$(AR) rcs $@ $(call hybrid-stdio-objs,zig) $(OUT)/string-locale-zig.o $(OUT)/string-locale-lock-zig.o $(OUT)/string-zig.o $(call shared-objs,zig) $(OUT)/ifaddrs-zig.o $(OUT)/pty-zig.o $(OUT)/search-linear-zig.o $(OUT)/strerror-r-hybrid-zig.o $(OUT)/memory-zig.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-zig.o $(OUT)/stdlib-zig.o $(OUT)/stdlib-float-zig.o $(OUT)/errno-host-zig.o $(OUT)/environment-adapter-zig.o $(OUT)/stdio-host-adapter-zig.o $(OUT)/alloc-hybrid-adapter-zig.o $(OUT)/alloc-hybrid-exports-zig.o $(OUT)/calloc-hybrid-zig.o $(OUT)/aligned-alloc-hybrid-zig.o $(OUT)/posix-memalign-hybrid-zig.o $(OUT)/atexit-hybrid-zig.o $(OUT)/rewind-hybrid-zig.o $(OUT)/fdopen-hybrid-zig.o $(OUT)/tmpfile-hybrid-zig.o $(OUT)/stdio-seek-hybrid-zig.o $(OUT)/stdio-file-lock-hybrid-zig.o $(OUT)/stdio-fpos-hybrid-zig.o $(OUT)/stdio-setvbuf-hybrid-zig.o $(OUT)/stdio-buffer-extras-hybrid-zig.o $(OUT)/open-memstream-hybrid-zig.o $(OUT)/fmemopen-hybrid-zig.o $(OUT)/fopen-hybrid-zig.o $(OUT)/credential-adapter-zig.o $(OUT)/stdio-hybrid-zig.o $(OUT)/fclose-hybrid-zig.o $(OUT)/alloc-zig.o $(OUT)/unistd-zig.o $(OUT)/sys-linux-x86_64-zig.o $(OUT)/sys-linux-x86_64-zig-asm.o $(OUT)/sys-ops-zig.o
+	$(AR) rcs $@ $(call hybrid-stdio-objs,zig) $(OUT)/string-locale-zig.o $(OUT)/string-locale-lock-zig.o $(OUT)/string-zig.o $(call shared-objs,zig) $(OUT)/pty-zig.o $(OUT)/search-linear-zig.o $(OUT)/strerror-r-hybrid-zig.o $(OUT)/memory-zig.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-zig.o $(OUT)/stdlib-zig.o $(OUT)/stdlib-float-zig.o $(OUT)/errno-host-zig.o $(OUT)/environment-adapter-zig.o $(OUT)/stdio-host-adapter-zig.o $(OUT)/alloc-hybrid-adapter-zig.o $(OUT)/alloc-hybrid-exports-zig.o $(OUT)/calloc-hybrid-zig.o $(OUT)/aligned-alloc-hybrid-zig.o $(OUT)/posix-memalign-hybrid-zig.o $(OUT)/atexit-hybrid-zig.o $(OUT)/rewind-hybrid-zig.o $(OUT)/fdopen-hybrid-zig.o $(OUT)/tmpfile-hybrid-zig.o $(OUT)/stdio-seek-hybrid-zig.o $(OUT)/stdio-file-lock-hybrid-zig.o $(OUT)/stdio-fpos-hybrid-zig.o $(OUT)/stdio-setvbuf-hybrid-zig.o $(OUT)/stdio-buffer-extras-hybrid-zig.o $(OUT)/open-memstream-hybrid-zig.o $(OUT)/fmemopen-hybrid-zig.o $(OUT)/fopen-hybrid-zig.o $(OUT)/credential-adapter-zig.o $(OUT)/stdio-hybrid-zig.o $(OUT)/fclose-hybrid-zig.o $(OUT)/alloc-zig.o $(OUT)/unistd-zig.o $(OUT)/sys-linux-x86_64-zig.o $(OUT)/sys-linux-x86_64-zig-asm.o $(OUT)/sys-ops-zig.o
 	$(AR) rcs $@ $(OUT)/math-core-zig.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
@@ -920,7 +911,7 @@ $(OUT)/libnelibc-gcc.a: Makefile gcc $(call shared-objs,gcc) $(OUT)/search-linea
 	gcc -Iinclude -fno-builtin -c src/alloc_hybrid_adapter.c -o $(OUT)/alloc-hybrid-adapter-gcc.o
 	gcc -Iinclude -fno-builtin -c src/credential_adapter.c -o $(OUT)/credential-adapter-gcc.o
 	rm -f $@
-	$(AR) rcs $@ $(call hybrid-stdio-objs,gcc) $(OUT)/string-locale-gcc.o $(OUT)/string-locale-lock-gcc.o $(OUT)/string-gcc.o $(call shared-objs,gcc) $(OUT)/ifaddrs-gcc.o $(OUT)/pty-gcc.o $(OUT)/search-linear-gcc.o $(OUT)/strerror-r-hybrid-gcc.o $(OUT)/memory-gcc.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-gcc.o $(OUT)/stdlib-gcc.o $(OUT)/stdlib-float-gcc.o $(OUT)/errno-host-gcc.o $(OUT)/environment-adapter-gcc.o $(OUT)/stdio-host-adapter-gcc.o $(OUT)/alloc-hybrid-adapter-gcc.o $(OUT)/alloc-hybrid-exports-gcc.o $(OUT)/calloc-hybrid-gcc.o $(OUT)/aligned-alloc-hybrid-gcc.o $(OUT)/posix-memalign-hybrid-gcc.o $(OUT)/atexit-hybrid-gcc.o $(OUT)/rewind-hybrid-gcc.o $(OUT)/fdopen-hybrid-gcc.o $(OUT)/tmpfile-hybrid-gcc.o $(OUT)/stdio-seek-hybrid-gcc.o $(OUT)/stdio-file-lock-hybrid-gcc.o $(OUT)/stdio-fpos-hybrid-gcc.o $(OUT)/stdio-setvbuf-hybrid-gcc.o $(OUT)/stdio-buffer-extras-hybrid-gcc.o $(OUT)/open-memstream-hybrid-gcc.o $(OUT)/fmemopen-hybrid-gcc.o $(OUT)/fopen-hybrid-gcc.o $(OUT)/credential-adapter-gcc.o $(OUT)/stdio-hybrid-gcc.o $(OUT)/fclose-hybrid-gcc.o $(OUT)/alloc-gcc.o $(OUT)/unistd-gcc.o $(OUT)/sys-linux-x86_64-gcc.o $(OUT)/sys-linux-x86_64-gcc-asm.o $(OUT)/sys-ops-gcc.o
+	$(AR) rcs $@ $(call hybrid-stdio-objs,gcc) $(OUT)/string-locale-gcc.o $(OUT)/string-locale-lock-gcc.o $(OUT)/string-gcc.o $(call shared-objs,gcc) $(OUT)/pty-gcc.o $(OUT)/search-linear-gcc.o $(OUT)/strerror-r-hybrid-gcc.o $(OUT)/memory-gcc.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-gcc.o $(OUT)/stdlib-gcc.o $(OUT)/stdlib-float-gcc.o $(OUT)/errno-host-gcc.o $(OUT)/environment-adapter-gcc.o $(OUT)/stdio-host-adapter-gcc.o $(OUT)/alloc-hybrid-adapter-gcc.o $(OUT)/alloc-hybrid-exports-gcc.o $(OUT)/calloc-hybrid-gcc.o $(OUT)/aligned-alloc-hybrid-gcc.o $(OUT)/posix-memalign-hybrid-gcc.o $(OUT)/atexit-hybrid-gcc.o $(OUT)/rewind-hybrid-gcc.o $(OUT)/fdopen-hybrid-gcc.o $(OUT)/tmpfile-hybrid-gcc.o $(OUT)/stdio-seek-hybrid-gcc.o $(OUT)/stdio-file-lock-hybrid-gcc.o $(OUT)/stdio-fpos-hybrid-gcc.o $(OUT)/stdio-setvbuf-hybrid-gcc.o $(OUT)/stdio-buffer-extras-hybrid-gcc.o $(OUT)/open-memstream-hybrid-gcc.o $(OUT)/fmemopen-hybrid-gcc.o $(OUT)/fopen-hybrid-gcc.o $(OUT)/credential-adapter-gcc.o $(OUT)/stdio-hybrid-gcc.o $(OUT)/fclose-hybrid-gcc.o $(OUT)/alloc-gcc.o $(OUT)/unistd-gcc.o $(OUT)/sys-linux-x86_64-gcc.o $(OUT)/sys-linux-x86_64-gcc-asm.o $(OUT)/sys-ops-gcc.o
 	$(AR) rcs $@ $(OUT)/math-core-gcc.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
@@ -956,7 +947,7 @@ $(OUT)/libnelibc-zig-musl.a: Makefile zig-musl $(call shared-objs,zig-musl) $(OU
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -Iinclude -fno-builtin -fno-sanitize=all -DNELIBC_STATIC_MUSL -c src/alloc_hybrid_adapter.c -o $(OUT)/alloc-hybrid-adapter-zig-musl.o
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -Iinclude -fno-builtin -DNELIBC_STATIC_MUSL -c src/credential_adapter.c -o $(OUT)/credential-adapter-zig-musl.o
 	rm -f $@
-	$(AR) rcs $@ $(OUT)/malloc-hybrid-zig-musl.o $(call hybrid-stdio-objs,zig-musl) $(OUT)/string-locale-zig-musl.o $(OUT)/string-locale-lock-zig-musl.o $(OUT)/string-zig-musl.o $(call shared-objs,zig-musl) $(OUT)/ifaddrs-zig-musl.o $(OUT)/pty-zig-musl.o $(OUT)/search-linear-zig-musl.o $(OUT)/strerror-r-hybrid-zig-musl.o $(OUT)/memory-zig-musl.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-zig-musl.o $(OUT)/stdlib-zig-musl.o $(OUT)/stdlib-float-zig-musl.o $(OUT)/errno-host-zig-musl.o $(OUT)/environment-adapter-zig-musl.o $(OUT)/stdio-host-adapter-zig-musl.o $(OUT)/alloc-hybrid-adapter-zig-musl.o $(OUT)/calloc-hybrid-zig-musl.o $(OUT)/aligned-alloc-hybrid-zig-musl.o $(OUT)/posix-memalign-hybrid-zig-musl.o $(OUT)/rewind-hybrid-zig-musl.o $(OUT)/fdopen-hybrid-zig-musl.o $(OUT)/tmpfile-hybrid-zig-musl.o $(OUT)/stdio-setbuf-musl-hybrid-zig-musl.o $(OUT)/stdio-buffer-extras-hybrid-zig-musl.o $(OUT)/open-memstream-hybrid-zig-musl.o $(OUT)/fmemopen-hybrid-zig-musl.o $(OUT)/fopen-hybrid-zig-musl.o $(OUT)/credential-adapter-zig-musl.o $(OUT)/stdio-hybrid-zig-musl.o $(OUT)/atexit-musl-hybrid-zig-musl.o $(OUT)/alloc-zig-musl.o $(OUT)/unistd-zig-musl.o $(OUT)/sys-linux-x86_64-zig-musl.o $(OUT)/sys-linux-x86_64-zig-musl-asm.o $(OUT)/sys-ops-zig-musl.o
+	$(AR) rcs $@ $(OUT)/malloc-hybrid-zig-musl.o $(call hybrid-stdio-objs,zig-musl) $(OUT)/string-locale-zig-musl.o $(OUT)/string-locale-lock-zig-musl.o $(OUT)/string-zig-musl.o $(call shared-objs,zig-musl) $(OUT)/pty-zig-musl.o $(OUT)/search-linear-zig-musl.o $(OUT)/strerror-r-hybrid-zig-musl.o $(OUT)/memory-zig-musl.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-zig-musl.o $(OUT)/stdlib-zig-musl.o $(OUT)/stdlib-float-zig-musl.o $(OUT)/errno-host-zig-musl.o $(OUT)/environment-adapter-zig-musl.o $(OUT)/stdio-host-adapter-zig-musl.o $(OUT)/alloc-hybrid-adapter-zig-musl.o $(OUT)/calloc-hybrid-zig-musl.o $(OUT)/aligned-alloc-hybrid-zig-musl.o $(OUT)/posix-memalign-hybrid-zig-musl.o $(OUT)/rewind-hybrid-zig-musl.o $(OUT)/fdopen-hybrid-zig-musl.o $(OUT)/tmpfile-hybrid-zig-musl.o $(OUT)/stdio-setbuf-musl-hybrid-zig-musl.o $(OUT)/stdio-buffer-extras-hybrid-zig-musl.o $(OUT)/open-memstream-hybrid-zig-musl.o $(OUT)/fmemopen-hybrid-zig-musl.o $(OUT)/fopen-hybrid-zig-musl.o $(OUT)/credential-adapter-zig-musl.o $(OUT)/stdio-hybrid-zig-musl.o $(OUT)/atexit-musl-hybrid-zig-musl.o $(OUT)/alloc-zig-musl.o $(OUT)/unistd-zig-musl.o $(OUT)/sys-linux-x86_64-zig-musl.o $(OUT)/sys-linux-x86_64-zig-musl-asm.o $(OUT)/sys-ops-zig-musl.o
 	$(AR) rcs $@ $(OUT)/math-core-zig-musl.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
@@ -995,7 +986,7 @@ $(OUT)/libnelibc-tcc.a: Makefile tcc $(call shared-objs,tcc) $(OUT)/search-linea
 	$(TCC) -Iinclude -fno-builtin -c src/alloc_hybrid_adapter.c -o $(OUT)/alloc-hybrid-adapter-tcc.o
 	$(TCC) -Iinclude -fno-builtin -c src/credential_adapter.c -o $(OUT)/credential-adapter-tcc.o
 	rm -f $@
-	$(AR) rcs $@ $(call hybrid-stdio-objs,tcc) $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-tcc.o $(call shared-objs,tcc) $(OUT)/ifaddrs-tcc.o $(OUT)/pty-tcc.o $(OUT)/search-linear-tcc.o $(OUT)/strerror-r-hybrid-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-tcc.o $(OUT)/stdlib-tcc.o $(OUT)/stdlib-float-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-tcc.o $(OUT)/stdio-host-adapter-tcc.o $(OUT)/alloc-hybrid-adapter-tcc.o $(OUT)/alloc-hybrid-exports-tcc.o $(OUT)/calloc-hybrid-tcc.o $(OUT)/aligned-alloc-hybrid-tcc.o $(OUT)/posix-memalign-hybrid-tcc.o $(OUT)/atexit-hybrid-tcc.o $(OUT)/rewind-hybrid-tcc.o $(OUT)/fdopen-hybrid-tcc.o $(OUT)/tmpfile-hybrid-tcc.o $(OUT)/stdio-seek-hybrid-tcc.o $(OUT)/stdio-file-lock-hybrid-tcc.o $(OUT)/stdio-fpos-hybrid-tcc.o $(OUT)/stdio-setvbuf-hybrid-tcc.o $(OUT)/stdio-buffer-extras-hybrid-tcc.o $(OUT)/open-memstream-hybrid-tcc.o $(OUT)/fmemopen-hybrid-tcc.o $(OUT)/fopen-hybrid-tcc.o $(OUT)/credential-adapter-tcc.o $(OUT)/stdio-hybrid-tcc.o $(OUT)/fclose-hybrid-tcc.o $(OUT)/alloc-tcc.o $(OUT)/unistd-tcc.o $(OUT)/sys-linux-x86_64-tcc.o $(OUT)/sys-linux-x86_64-tcc-asm.o $(OUT)/sys-ops-tcc.o
+	$(AR) rcs $@ $(call hybrid-stdio-objs,tcc) $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-tcc.o $(call shared-objs,tcc) $(OUT)/pty-tcc.o $(OUT)/search-linear-tcc.o $(OUT)/strerror-r-hybrid-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-tcc.o $(OUT)/stdlib-tcc.o $(OUT)/stdlib-float-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-tcc.o $(OUT)/stdio-host-adapter-tcc.o $(OUT)/alloc-hybrid-adapter-tcc.o $(OUT)/alloc-hybrid-exports-tcc.o $(OUT)/calloc-hybrid-tcc.o $(OUT)/aligned-alloc-hybrid-tcc.o $(OUT)/posix-memalign-hybrid-tcc.o $(OUT)/atexit-hybrid-tcc.o $(OUT)/rewind-hybrid-tcc.o $(OUT)/fdopen-hybrid-tcc.o $(OUT)/tmpfile-hybrid-tcc.o $(OUT)/stdio-seek-hybrid-tcc.o $(OUT)/stdio-file-lock-hybrid-tcc.o $(OUT)/stdio-fpos-hybrid-tcc.o $(OUT)/stdio-setvbuf-hybrid-tcc.o $(OUT)/stdio-buffer-extras-hybrid-tcc.o $(OUT)/open-memstream-hybrid-tcc.o $(OUT)/fmemopen-hybrid-tcc.o $(OUT)/fopen-hybrid-tcc.o $(OUT)/credential-adapter-tcc.o $(OUT)/stdio-hybrid-tcc.o $(OUT)/fclose-hybrid-tcc.o $(OUT)/alloc-tcc.o $(OUT)/unistd-tcc.o $(OUT)/sys-linux-x86_64-tcc.o $(OUT)/sys-linux-x86_64-tcc-asm.o $(OUT)/sys-ops-tcc.o
 	$(AR) rcs $@ $(OUT)/math-core-tcc.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
@@ -4051,14 +4042,18 @@ netif-name-shootout: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a tools/ne
 	for sample in 1 2 3 4 5; do for profile in host-gcc nelibc-gcc host-musl nelibc-musl; do taskset -c $(NETIF_NAME_BENCH_CPU) $(OUT)/netif-name-bench-$$profile $$profile $$sample >> $(OUT)/netif-name-shootout.csv || exit; done; done
 	python3 tools/netif_name_summary.py $(OUT)/netif-name-shootout.csv > $(OUT)/netif-name-shootout.md
 
+# Force a separate allocation for every interface in the chunk ownership tests.
+$(OUT)/ifaddrs-small.o: src/ifaddrs.nelua src/socket_types.nelua Makefile | $(OUT)
+	$(NELUA) -B -r -D NELIBC_IFADDRS_CHUNK_BYTES=128 --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin' -o $@ $<
+
 .PHONY: ifaddrs-diff ifaddrs-shootout
 IFADDRS_BENCH_CPU ?= $(NELIBC_BENCH_CPU)
-ifaddrs-diff: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a tools/ifaddrs_probe.c src/ifaddrs.c
+ifaddrs-diff: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a tools/ifaddrs_probe.c $(OUT)/ifaddrs-small.o
 	gcc -O2 -fno-builtin tools/ifaddrs_probe.c -o $(OUT)/ifaddrs-host-gcc
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin tools/ifaddrs_probe.c -o $(OUT)/ifaddrs-host-musl
 	gcc -O2 -pthread -fno-builtin -Iinclude tools/ifaddrs_probe.c $(OUT)/libnelibc-gcc.a -o $(OUT)/ifaddrs-nelibc-gcc
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -pthread -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) tools/ifaddrs_probe.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/ifaddrs-nelibc-musl
-	gcc -O2 -pthread -fno-builtin -Iinclude -DNELIBC_IFADDRS_CHUNK_BYTES=128 tools/ifaddrs_probe.c src/ifaddrs.c -o $(OUT)/ifaddrs-small-chunks-gcc
+	gcc -O2 -pthread -fno-builtin -Iinclude tools/ifaddrs_probe.c $(OUT)/ifaddrs-small.o $(OUT)/libnelibc-gcc.a -o $(OUT)/ifaddrs-small-chunks-gcc
 	for profile in host-gcc host-musl nelibc-gcc nelibc-musl small-chunks-gcc; do $(OUT)/ifaddrs-$$profile > $(OUT)/ifaddrs-$$profile.raw || exit; LC_ALL=C sort $(OUT)/ifaddrs-$$profile.raw > $(OUT)/ifaddrs-$$profile.csv || exit; done
 	diff -u $(OUT)/ifaddrs-host-gcc.csv $(OUT)/ifaddrs-nelibc-gcc.csv
 	diff -u $(OUT)/ifaddrs-host-musl.csv $(OUT)/ifaddrs-nelibc-musl.csv
@@ -4075,12 +4070,12 @@ ifaddrs-shootout: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a tools/ifadd
 
 .PHONY: if-nameindex-diff if-nameindex-shootout
 IF_NAMEINDEX_BENCH_CPU ?= $(NELIBC_BENCH_CPU)
-if-nameindex-diff: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT)/libnelibc-standalone-gcc.a $(OUT)/libnelibc-standalone-zig.a tools/if_nameindex_probe.c include/net/if.h
+if-nameindex-diff: $(OUT)/ifaddrs-small.o $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT)/libnelibc-standalone-gcc.a $(OUT)/libnelibc-standalone-zig.a tools/if_nameindex_probe.c include/net/if.h
 	gcc -O2 -fno-builtin tools/if_nameindex_probe.c -o $(OUT)/if-nameindex-host-gcc
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin tools/if_nameindex_probe.c -o $(OUT)/if-nameindex-host-musl
 	gcc -O2 -pthread -fno-builtin -Iinclude tools/if_nameindex_probe.c $(OUT)/libnelibc-gcc.a -o $(OUT)/if-nameindex-nelibc-gcc
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -pthread -fno-builtin -Iinclude $(MUSL_STDIO_WRAP_FLAGS) tools/if_nameindex_probe.c $(OUT)/libnelibc-zig-musl.a -o $(OUT)/if-nameindex-nelibc-musl
-	gcc -O2 -pthread -fno-builtin -Iinclude -DNELIBC_IFADDRS_CHUNK_BYTES=128 tools/if_nameindex_probe.c src/ifaddrs.c -o $(OUT)/if-nameindex-small-chunks-gcc
+	gcc -O2 -pthread -fno-builtin -Iinclude tools/if_nameindex_probe.c $(OUT)/ifaddrs-small.o $(OUT)/libnelibc-gcc.a -o $(OUT)/if-nameindex-small-chunks-gcc
 	gcc -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/if_nameindex_probe.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-gcc.a -Wl,--no-whole-archive -o $(OUT)/if-nameindex-standalone-gcc
 	$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -Wl,-e,_start -Wl,--build-id=none -Iinclude tools/if_nameindex_probe.c -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -o $(OUT)/if-nameindex-standalone-zig
 	for profile in host-gcc host-musl nelibc-gcc nelibc-musl standalone-gcc standalone-zig small-chunks-gcc; do $(OUT)/if-nameindex-$$profile > $(OUT)/if-nameindex-$$profile.raw || exit; LC_ALL=C sort $(OUT)/if-nameindex-$$profile.raw > $(OUT)/if-nameindex-$$profile.csv || exit; done
