@@ -4,7 +4,7 @@
 require 'C.stdarg'
 
 local function nelibc_errno_location(): *[0]cint <cimport> end
-local function nelibc_va_copy(destination: cvalist, source: cvalist): void <cimport> end
+local function va_copy(destination: cvalist, source: cvalist): void <cimport 'va_copy', nodecl> end
 local function vsnprintf(buffer: *[0]cchar, size: csize,
     format: *const [0]cchar, arguments: cvalist): cint <cimport> end
 local function malloc(size: csize): pointer <cimport> end
@@ -20,7 +20,7 @@ local function vasprintf(output: *[0]*[0]cchar, format: *const [0]cchar,
   output[0] = nilptr
 
   local count_arguments: cvalist
-  nelibc_va_copy(count_arguments, arguments)
+  va_copy(count_arguments, arguments)
   local count: cint = vsnprintf(nilptr, 0, format, count_arguments)
   C.va_end(count_arguments)
   if count < 0 then return -1 end
@@ -30,7 +30,7 @@ local function vasprintf(output: *[0]*[0]cchar, format: *const [0]cchar,
   if output_buffer == nilptr then return -1 end
 
   local write_arguments: cvalist
-  nelibc_va_copy(write_arguments, arguments)
+  va_copy(write_arguments, arguments)
   local result: cint = vsnprintf((@*[0]cchar)(output_buffer), size,
       format, write_arguments)
   C.va_end(write_arguments)

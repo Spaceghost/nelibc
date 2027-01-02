@@ -75,7 +75,7 @@ echo "$MODULES" | while read -r name source; do
   $NELUA -c -r "$@" -o "$OUT/src/$name.c" "$source"
 done
 
-for c in stdio_varargs credential_adapter stdio_lock_standalone \
+for c in credential_adapter stdio_lock_standalone \
     stdio_startup_stub environment_adapter mqueue_adapter \
     complex_abi netdb netdb_dns netdb_files netdb_legacy ifaddrs; do
   cp "src/$c.c" "$OUT/src/$c.c"
@@ -111,7 +111,6 @@ GCC_ONLY := $(shell $(CC) --version 2>/dev/null | head -1 | grep -q -i 'gcc' && 
 CFLAGS_stdlib := -ftls-model=local-exec
 CFLAGS_errno := -ftls-model=local-exec
 CFLAGS_dl_standalone := -ftls-model=local-exec
-CFLAGS_stdio_varargs := -std=c11
 CFLAGS_syscall_host := -std=c11
 CFLAGS_boot_host := -std=c11
 # Clang-only: no address-significance table, so objcopy can drop a section.

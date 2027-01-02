@@ -7,39 +7,37 @@
 ## cinclude [[#endif]]
 
 require 'C.stdarg'
+require './long_double.nelua'
 
-
-local function nelibc_va_arg_int(arguments: *cvalist): cint <cimport> end
-local function nelibc_va_arg_pointer(arguments: *cvalist): pointer <cimport> end
-local function nelibc_va_arg_long(arguments: *cvalist): clong <cimport> end
-local function nelibc_va_arg_long_long(arguments: *cvalist): clonglong <cimport> end
-local function nelibc_va_arg_unsigned_long(arguments: *cvalist): culong <cimport> end
-local function nelibc_va_arg_unsigned_long_long(arguments: *cvalist): culonglong <cimport> end
-local function nelibc_va_arg_size(arguments: *cvalist): csize <cimport> end
-local function nelibc_va_arg_unsigned_int(arguments: *cvalist): cuint <cimport> end
-local function nelibc_va_arg_double(arguments: *cvalist): cdouble <cimport> end
-local function nelibc_long_double_words(value: clongdouble, low: *culonglong,
-    high: *culonglong, sign_exponent: *cuint): void <cimport> end
-local function nelibc_va_arg_long_double_bits(arguments: *cvalist, mantissa: *culonglong,
-    high: *culonglong, sign_exponent: *cuint): void <cimport> end
-local function nelibc_va_arg_long_double_as_double(arguments: *cvalist, exact: *cint): cdouble <cimport> end
-local function nelibc_va_arg_long_double_parts(arguments: *cvalist, exact: *cint,
-    mantissa: *culonglong, high: *culonglong, sign_exponent: *cuint): cdouble <cimport> end
-local function nelibc_va_arg_pointer_at(arguments: *cvalist, position: csize): pointer <cimport> end
 local function isspace(character: cint): cint <cimport,cattribute '__pure__'> end
-local function nelibc_scan_strtoll(text: *const [0]cchar, end_text: **cchar,
+local function strtoll(text: *const [0]cchar, end_text: **cchar,
     base: cint): clonglong <cimport> end
-local function nelibc_scan_strtoull(text: *const [0]cchar, end_text: **cchar,
+local function strtoull(text: *const [0]cchar, end_text: **cchar,
     base: cint): culonglong <cimport> end
-local function nelibc_scan_strtof(text: *const [0]cchar, end_text: **cchar): cfloat <cimport> end
-local function nelibc_scan_strtod(text: *const [0]cchar, end_text: **cchar): cdouble <cimport> end
-local function nelibc_scan_strtold(text: *const [0]cchar, end_text: **cchar): clongdouble <cimport> end
+local function strtof(text: *const [0]cchar, end_text: **cchar): cfloat <cimport> end
+local function strtod(text: *const [0]cchar, end_text: **cchar): cdouble <cimport> end
+local function strtold(text: *const [0]cchar, end_text: **cchar): clongdouble <cimport> end
 local function va_copy(destination: cvalist, source: cvalist): void <cimport 'va_copy', nodecl> end
-local function nelibc_store_format_count(pointer: pointer, length: cint, count: csize): void <cimport> end
 
-local function scan_argument_pointer(arguments: *cvalist, position: csize): pointer <inline>
-  if position == 0 then return nelibc_va_arg_pointer(arguments) end
-  return nelibc_va_arg_pointer_at(arguments, position)
+-- A positional scanf argument is relative to the initial cursor. Leave
+-- that cursor untouched so positions can be repeated in any order.
+local function scan_argument_pointer(arguments: *cvalist, position: csize): pointer
+  if position == 0 then return C.va_arg(arguments, pointer) end
+  local copy: cvalist <noinit>
+  va_copy(copy, $arguments)
+  local value: pointer
+  for i: csize = 0, < position do value = C.va_arg(&copy, pointer) end
+  C.va_end(copy)
+  return value
+end
+
+-- %n has the same signed destination widths in printf and both scanners.
+local function store_count(destination: pointer, length: cint, count: csize): void <inline>
+  if length == 1 or length == 3 then (@*[0]clong)(destination)[0] = (@clong)(count)
+  elseif length == 2 then (@*[0]clonglong)(destination)[0] = (@clonglong)(count)
+  elseif length == 4 then (@*[0]int8)(destination)[0] = (@int8)(count)
+  elseif length == 5 then (@*[0]cshort)(destination)[0] = (@cshort)(count)
+  else (@*[0]cint)(destination)[0] = (@cint)(count) end
 end
 
 local DoubleBits: type = @union{bits: culonglong, value: cdouble}
@@ -953,25 +951,7 @@ local function vfwscanf_cursor(stream: *FILE, format: *const [0]cint,
     if conversion == 110 then
       if not suppress then
         local destination: pointer = scan_argument_pointer(arguments, argument_position)
-        if length_modifier == 4 then
-          local count_destination: *[0]cchar = (@*[0]cchar)(destination)
-          count_destination[0] = (@cchar)(input_count)
-        elseif length_modifier == 5 then
-          local count_destination: *[0]cshort = (@*[0]cshort)(destination)
-          count_destination[0] = (@cshort)(input_count)
-        elseif length_modifier == 1 then
-          local count_destination: *[0]clong = (@*[0]clong)(destination)
-          count_destination[0] = (@clong)(input_count)
-        elseif length_modifier == 2 then
-          local count_destination: *[0]clonglong = (@*[0]clonglong)(destination)
-          count_destination[0] = (@clonglong)(input_count)
-        elseif length_modifier == 3 then
-          local count_destination: *[0]clong = (@*[0]clong)(destination)
-          count_destination[0] = (@clong)(input_count)
-        else
-          local count_destination: *[0]cint = (@*[0]cint)(destination)
-          count_destination[0] = (@cint)(input_count)
-        end
+        store_count(destination, length_modifier, input_count)
       end
       continue
     end
@@ -1683,25 +1663,7 @@ local function vfscanf_cursor(stream: *FILE, format: *const [0]cchar,
     if conversion == 110 then
       if not suppress then
         local destination: pointer = scan_argument_pointer(arguments, argument_position)
-        if length_modifier == 4 then
-          local count_destination: *[0]cchar = (@*[0]cchar)(destination)
-          count_destination[0] = (@cchar)(input_count)
-        elseif length_modifier == 5 then
-          local count_destination: *[0]cshort = (@*[0]cshort)(destination)
-          count_destination[0] = (@cshort)(input_count)
-        elseif length_modifier == 1 then
-          local count_destination: *[0]clong = (@*[0]clong)(destination)
-          count_destination[0] = (@clong)(input_count)
-        elseif length_modifier == 2 then
-          local count_destination: *[0]clonglong = (@*[0]clonglong)(destination)
-          count_destination[0] = (@clonglong)(input_count)
-        elseif length_modifier == 3 then
-          local count_destination: *[0]clong = (@*[0]clong)(destination)
-          count_destination[0] = (@clong)(input_count)
-        else
-          local count_destination: *[0]cint = (@*[0]cint)(destination)
-          count_destination[0] = (@cint)(input_count)
-        end
+        store_count(destination, length_modifier, input_count)
       end
       continue
     end
@@ -1800,9 +1762,9 @@ local function vfscanf_cursor(stream: *FILE, format: *const [0]cchar,
       local signed_value: clonglong = 0
       local unsigned_value: culonglong = 0
       if signed_conversion then
-        signed_value = nelibc_scan_strtoll(token, &end_text, base)
+        signed_value = strtoll(token, &end_text, base)
       else
-        unsigned_value = nelibc_scan_strtoull(token, &end_text, base)
+        unsigned_value = strtoull(token, &end_text, base)
       end
       local converted: boolean = end_text == &token[token_length]
       nelibc_free((@pointer)(token))
@@ -1987,9 +1949,9 @@ local function vfscanf_cursor(stream: *FILE, format: *const [0]cchar,
       local float_value: cfloat = 0.0_cfloat
       local double_value: cdouble = 0.0_cdouble
       local long_double_value: clongdouble = 0.0_clongdouble
-      if length_modifier == 6 then long_double_value = nelibc_scan_strtold(token, &end_text)
-      elseif length_modifier == 1 then double_value = nelibc_scan_strtod(token, &end_text)
-      else float_value = nelibc_scan_strtof(token, &end_text) end
+      if length_modifier == 6 then long_double_value = strtold(token, &end_text)
+      elseif length_modifier == 1 then double_value = strtod(token, &end_text)
+      else float_value = strtof(token, &end_text) end
       local converted: boolean = end_text == &token[token_length]
       nelibc_free((@pointer)(token))
       if not converted then break end
@@ -3587,7 +3549,7 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
     end
     local width: cint = 0
     if format[index] == 42 then
-      width = nelibc_va_arg_int(arguments)
+      width = C.va_arg(arguments, cint)
       index = index + 1
       if width == -2147483648 then
         nelibc_errno_location()[0] = 75 -- EOVERFLOW: -INT_MIN is not an int
@@ -3613,7 +3575,7 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
       precision_set = true
       index = index + 1
       if format[index] == 42 then
-        precision = nelibc_va_arg_int(arguments)
+        precision = C.va_arg(arguments, cint)
         if precision < 0 then precision_set = false; precision = 0 end
         index = index + 1
       else
@@ -3657,7 +3619,7 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
       if conversion == 99 then conversion = 67 end -- lc
     end
     if conversion == 110 then -- n
-      local count_pointer: pointer = nelibc_va_arg_pointer(arguments)
+      local count_pointer: pointer = C.va_arg(arguments, pointer)
       if (stream.flags & FORMAT_COUNT_ONLY) == 0 then
         local count: csize = written
         if (stream.flags & WIDE_FORMAT) ~= 0 then
@@ -3671,14 +3633,14 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
             return -1
           end
         end
-        nelibc_store_format_count(count_pointer, length_mod, count)
+        store_count(count_pointer, length_mod, count)
       end
     elseif conversion == 115 or conversion == 109 then -- s or %m (no argument)
       local string_pointer: pointer
       if conversion == 109 then
         string_pointer = nelibc_strerror(format_errno)
       else
-        string_pointer = nelibc_va_arg_pointer(arguments)
+        string_pointer = C.va_arg(arguments, pointer)
       end
       if string_pointer == nilptr then string_pointer = (@pointer)('(null)'_cstring) end
       local string_bytes: *[0]byte = (@*[0]byte)(string_pointer)
@@ -3716,18 +3678,18 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
       written = written + emit_bytes(stream, string_pointer, string_length)
       if left_align then written = written + emit_padding(stream, 32, pad) end
     elseif conversion == 83 then -- ls or S
-      local wide_pointer = (@*[0]cint)(nelibc_va_arg_pointer(arguments))
+      local wide_pointer = (@*[0]cint)(C.va_arg(arguments, pointer))
       written = written + emit_wide_string(stream, wide_pointer, width,
           left_align, precision_set, precision)
     elseif conversion == 99 then -- c
-      local character: byte = (@byte)(nelibc_va_arg_int(arguments))
+      local character: byte = (@byte)(C.va_arg(arguments, cint))
       local pad: csize = 0
       if width > 1 then pad = (@csize)(width - 1) end
       if not left_align then written = written + emit_padding(stream, 32, pad) end
       written = written + emit_padding(stream, character, 1)
       if left_align then written = written + emit_padding(stream, 32, pad) end
     elseif conversion == 67 then -- lc or C
-      local wide: cint = nelibc_va_arg_int(arguments)
+      local wide: cint = C.va_arg(arguments, cint)
       local encoded: [64]cchar = {}
       local state: [16]culong = {}
       local encoded_length: csize = wcrtomb((@*[0]cchar)(&encoded[0]), wide,
@@ -3768,7 +3730,7 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
         local low: culonglong = 0
         local high: culonglong = 0
         local sign_exponent: cuint = 0
-        nelibc_va_arg_long_double_bits(arguments, &low, &high, &sign_exponent)
+        long_double_words(C.va_arg(arguments, clongdouble), &low, &high, &sign_exponent)
         negative = (sign_exponent & 0x8000) ~= 0
         local exponent_field = (@cint)(sign_exponent & 0x7fff)
         fraction_width = 112
@@ -3792,7 +3754,7 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
         local mantissa: culonglong = 0
         local sign_exponent: cuint = 0
         local high: culonglong = 0
-        nelibc_va_arg_long_double_bits(arguments, &mantissa, &high, &sign_exponent)
+        long_double_words(C.va_arg(arguments, clongdouble), &mantissa, &high, &sign_exponent)
         negative = (sign_exponent & 32768) ~= 0
         local exponent_field: cint = (@cint)(sign_exponent & 32767)
         local integer_bit: boolean = (mantissa >> 63) ~= 0
@@ -3821,7 +3783,7 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
         end
         ## end
       else
-        local bits: culonglong = nelibc_double_bits(nelibc_va_arg_double(arguments))
+        local bits: culonglong = nelibc_double_bits(C.va_arg(arguments, cdouble))
         negative = (bits >> 63) ~= 0
         local exponent_bits: culonglong = (bits >> 52) & 2047
         fraction_bits = bits & 4503599627370495
@@ -3977,11 +3939,19 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
       local long_high: culonglong = 0
       local long_sign_exponent: cuint = 0
       if length_mod == 6 then
-        local exact: cint = 0
-        value = nelibc_va_arg_long_double_parts(arguments, &exact, &long_mantissa, &long_high, &long_sign_exponent)
-        long_inexact = exact == 0
+        local wide = C.va_arg(arguments, clongdouble)
+        long_double_words(wide, &long_mantissa, &long_high, &long_sign_exponent)
+        ## if ccinfo.is_arm64 then
+        -- Keep finite binary128 values on the exact path. A speculative
+        -- conversion to double could raise an unwanted FP exception.
+        long_inexact = (long_sign_exponent & 0x7fff) ~= 0x7fff
+        if not long_inexact then value = (@cdouble)(wide) end
+        ## else
+        value = (@cdouble)(wide)
+        long_inexact = wide == wide and (@clongdouble)(value) ~= wide
+        ## end
       else
-        value = nelibc_va_arg_double(arguments)
+        value = C.va_arg(arguments, cdouble)
       end
       -- the sign bit, not value < 0: -0.0 prints as "-0.000000" (C 7.21.6.1);
       -- for a long double the bits' own sign, since narrowing an unnormal or a
@@ -4005,7 +3975,7 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
           (((conversion == 101 or conversion == 69) and precision > 18) or
            ((conversion == 103 or conversion == 71) and precision > 17000)) then
         local wide: clongdouble = (@clongdouble)(value)
-        nelibc_long_double_words(wide, &long_mantissa, &long_high, &long_sign_exponent)
+        long_double_words(wide, &long_mantissa, &long_high, &long_sign_exponent)
         if negative then long_sign_exponent = long_sign_exponent | 0x8000 end
         long_inexact = true
       end
@@ -4524,12 +4494,12 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
       local negative: boolean = false
       local numeric_value: culonglong = 0
       if is_pointer then
-        numeric_value = (@culonglong)((@usize)(nelibc_va_arg_pointer(arguments)))
+        numeric_value = (@culonglong)((@usize)(C.va_arg(arguments, pointer)))
       elseif is_signed then
         local signed_value: clonglong = 0
-        if length_mod == 1 then signed_value = (@clonglong)(nelibc_va_arg_long(arguments))
-        elseif length_mod == 2 or length_mod == 3 or length_mod == 6 then signed_value = nelibc_va_arg_long_long(arguments)
-        else signed_value = (@clonglong)(nelibc_va_arg_int(arguments)) end
+        if length_mod == 1 then signed_value = (@clonglong)(C.va_arg(arguments, clong))
+        elseif length_mod == 2 or length_mod == 3 or length_mod == 6 then signed_value = C.va_arg(arguments, clonglong)
+        else signed_value = (@clonglong)(C.va_arg(arguments, cint)) end
         if signed_value < 0 then
           negative = true
           numeric_value = 0_culonglong - (@culonglong)(signed_value)
@@ -4537,10 +4507,10 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
           numeric_value = (@culonglong)(signed_value)
         end
       else
-        if length_mod == 1 then numeric_value = (@culonglong)(nelibc_va_arg_unsigned_long(arguments))
-        elseif length_mod == 2 or length_mod == 6 then numeric_value = nelibc_va_arg_unsigned_long_long(arguments)
-        elseif length_mod == 3 then numeric_value = (@culonglong)(nelibc_va_arg_size(arguments))
-        else numeric_value = (@culonglong)(nelibc_va_arg_unsigned_int(arguments)) end
+        if length_mod == 1 then numeric_value = (@culonglong)(C.va_arg(arguments, culong))
+        elseif length_mod == 2 or length_mod == 6 then numeric_value = C.va_arg(arguments, culonglong)
+        elseif length_mod == 3 then numeric_value = (@culonglong)(C.va_arg(arguments, csize))
+        else numeric_value = (@culonglong)(C.va_arg(arguments, cuint)) end
       end
       local digits: [64]byte
       local digit_count: csize = 0

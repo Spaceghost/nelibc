@@ -6,15 +6,13 @@
 -- radix and grouping. Neither call needs to switch the thread's locale.
 require 'C.stdarg'
 require './locale_types.nelua'
+require './long_double.nelua'
 
 local Text: type = @*const [0]cchar
 local Bytes: type = @*[0]byte
 local DoubleBits: type = @union{value: cdouble, bits: culonglong}
 local function nelibc_errno_location(): *[0]cint <cimport> end
 local function nelibc_monetary_conventions(locale: pointer, data: *LocaleConv): cint <cimport> end
-local function nelibc_va_arg_double(args: *cvalist): cdouble <cimport> end
-local function nelibc_va_arg_long_double_bits(args: *cvalist, low: *culonglong,
-    high: *culonglong, sign_exponent: *cuint): void <cimport> end
 local function nelibc_format_fixed_double(value: cdouble, precision: cint,
     radix: cint, output: Bytes, capacity: csize): csize <cimport> end
 local function nelibc_format_long_double_parts(low: culonglong, high: culonglong,
@@ -199,7 +197,7 @@ local function render(out: *Output, f: *Field, lc: *LocaleConv, args: *cvalist):
   local high: culonglong
   local exponent: cuint
   if f.extended then
-    nelibc_va_arg_long_double_bits(args, &low, &high, &exponent)
+    long_double_words(C.va_arg(args, clongdouble), &low, &high, &exponent)
     negative = (exponent & 0x8000) ~= 0
     special = (exponent & 0x7fff) == 0x7fff
     ## if ccinfo.is_arm64 then
@@ -208,7 +206,7 @@ local function render(out: *Output, f: *Field, lc: *LocaleConv, args: *cvalist):
     nan = (low & 0x7fffffffffffffff_culonglong) ~= 0
     ## end
   else
-    value.value = nelibc_va_arg_double(args)
+    value.value = C.va_arg(args, cdouble)
     negative = (value.bits >> 63) ~= 0
     special = ((value.bits >> 52) & 2047) == 2047
     nan = (value.bits & 0x000fffffffffffff_culonglong) ~= 0

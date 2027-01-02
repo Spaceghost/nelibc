@@ -1,0 +1,19 @@
+-- Exact long-double representation for formatted and monetary output.
+-- Both targets are little-endian. x87 stores its integer bit explicitly.
+-- A binary128 significand has an implicit bit only for normal numbers.
+local Representation: type = @union{value: clongdouble, words: [2]culonglong}
+
+global function long_double_words(value: clongdouble, low: *culonglong,
+    high: *culonglong, sign_exponent: *cuint): void <inline>
+  local raw: Representation = {value = value}
+  $low = raw.words[0]
+  ## if ccinfo.is_arm64 then
+  $sign_exponent = (@cuint)(raw.words[1] >> 48)
+  $high = raw.words[1] & 0xffffffffffff_culonglong
+  local exp = $sign_exponent & 0x7fff
+  if exp ~= 0 and exp ~= 0x7fff then $high = $high | (1_culonglong << 48) end
+  ## else
+  $high = 0
+  $sign_exponent = (@cuint)(raw.words[1] & 0xffff)
+  ## end
+end
