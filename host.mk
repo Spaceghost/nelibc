@@ -42,7 +42,7 @@ $(OUT)/sys-linux-x86_64-host-gcc-asm.o: src/sys/linux_x86_64.S | $(OUT)
 	$(OBJCOPY) $(HOST_ASM_STRIP) $(OUT)/sys-linux-x86_64-host-gcc-asm-full.o $@
 
 # The host archive is the standalone archive with the Linux entry point and
-# the Linux operation backend (src/sys/linux_x86_64_ops.c) removed, and the
+# the Linux operation backend (src/sys/linux_x86_64_ops.nelua) removed, and the
 # syscall assembly object and environment adapter swapped for the
 # host-compiled ones above. The dispatcher defines nelibc_sys3/6 itself.
 # Linux startup owns the initial auxiliary vector. A callback host has none.

@@ -1,6 +1,6 @@
 /* Nelibc platform operations: the vocabulary the libc modules use to ask
  * the platform for work. The numbers are Nelibc's own, not any kernel's.
- * A backend answers them: src/sys/linux_x86_64_ops.c maps each to the
+ * A backend answers them: src/sys/linux_x86_64_ops.nelua maps each to the
  * Linux x86-64 syscall it names; src/host/syscall_host.nelua answers them
  * from a nelibc_host callback table. The operation names say which
  * Linux syscall's semantics and argument shapes the modules expect;

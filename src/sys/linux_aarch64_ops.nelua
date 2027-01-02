@@ -1,0 +1,117 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+require './linux_numbers.nelua'
+require './stat_linux_aarch64.nelua'
+
+-- nelibc_sys operations this module uses; tools/sys_ops.py keeps the block current. (begin)
+local SYS_OPEN: culong <comptime> = 2
+local SYS_STAT: culong <comptime> = 4
+local SYS_FSTAT: culong <comptime> = 5
+local SYS_LSTAT: culong <comptime> = 6
+local SYS_POLL: culong <comptime> = 7
+local SYS_ACCESS: culong <comptime> = 20
+local SYS_PIPE: culong <comptime> = 21
+local SYS_SELECT: culong <comptime> = 22
+local SYS_DUP2: culong <comptime> = 28
+local SYS_CLONE: culong <comptime> = 51
+local SYS_FORK: culong <comptime> = 52
+local SYS_FCNTL: culong <comptime> = 59
+local SYS_READLINK: culong <comptime> = 68
+local SYS_CHMOD: culong <comptime> = 69
+local SYS_GETPGRP: culong <comptime> = 86
+local SYS_GETPGID: culong <comptime> = 96
+local SYS_EPOLL_WAIT: culong <comptime> = 153
+local SYS_OPENAT: culong <comptime> = 163
+local SYS_NEWFSTATAT: culong <comptime> = 167
+local SYS_READLINKAT: culong <comptime> = 172
+local SYS_FCHMODAT: culong <comptime> = 173
+local SYS_FACCESSAT: culong <comptime> = 174
+local SYS_PSELECT6: culong <comptime> = 175
+local SYS_PPOLL: culong <comptime> = 176
+local SYS_EPOLL_PWAIT: culong <comptime> = 184
+local SYS_DUP3: culong <comptime> = 193
+local SYS_PIPE2: culong <comptime> = 194
+-- (end nelibc_sys operations)
+
+local AT_FDCWD: culong <comptime> = (@culong)(-100_clong)
+local AT_SYMLINK_NOFOLLOW: culong <comptime> = 0x100
+local F_GETFD: culong <comptime> = 1
+local SIGCHLD: culong <comptime> = 17
+
+local function stat_call(dir: culong, path: culong, out: culong, flags: culong, byfd: boolean): clong
+  if out == 0 then return -14 end -- EFAULT
+  local info: KernelStat <noinit>
+  local rc: clong
+  if byfd then
+    rc = raw3(linux_numbers[SYS_FSTAT], dir, (@culong)(&info), 0)
+  else
+    rc = raw6(linux_numbers[SYS_NEWFSTATAT], dir, path, (@culong)(&info), flags, 0, 0)
+  end
+  if rc == 0 then store_stat((@*FileStat)(out), &info) end
+  return rc
+end
+
+local TimePair: type = @record{seconds: clong, fraction: clong}
+
+local function select_call(n: culong, r: culong, w: culong, x: culong, address: culong): clong
+  local nr = linux_numbers[SYS_PSELECT6]
+  if address == 0 then return raw6(nr, n, r, w, x, 0, 0) end
+  local requested = (@*TimePair)(address)
+  local sec, usec = requested.seconds, requested.fraction
+  if sec < 0 or usec < 0 or sec > 0x7fffffffffffffff_clong - usec // 1000000 then
+    return -22 -- EINVAL
+  end
+  local timeout: TimePair = {sec + usec // 1000000, (usec % 1000000) * 1000}
+  local rc = raw6(nr, n, r, w, x, (@culong)(&timeout), 0)
+  -- Linux also writes the unslept time on interruption.
+  requested.seconds = timeout.seconds
+  requested.fraction = timeout.fraction // 1000
+  return rc
+end
+
+local function poll_call(fds: culong, count: culong, ms: cint): clong
+  local timeout: TimePair
+  local address: culong = 0
+  if ms >= 0 then
+    timeout = {ms // 1000, (ms % 1000) * 1000000}
+    address = (@culong)(&timeout)
+  end
+  return raw6(linux_numbers[SYS_PPOLL], fds, count, address, 0, 0, 0)
+end
+
+local function sys6(op: culong, a: culong, b: culong, c: culong, d: culong, e: culong, f: culong): clong
+    <cexport, codename 'nelibc_sys6'>
+  switch op
+  case SYS_FSTAT then return stat_call(a, 0, b, 0, true)
+  case SYS_NEWFSTATAT then return stat_call(a, b, c, d, false)
+  case SYS_STAT then return stat_call(AT_FDCWD, a, b, 0, false)
+  case SYS_LSTAT then return stat_call(AT_FDCWD, a, b, AT_SYMLINK_NOFOLLOW, false)
+  case SYS_OPEN then return raw6(linux_numbers[SYS_OPENAT], AT_FDCWD, a, b, c, 0, 0)
+  case SYS_ACCESS then return raw3(linux_numbers[SYS_FACCESSAT], AT_FDCWD, a, b)
+  case SYS_PIPE then return raw3(linux_numbers[SYS_PIPE2], a, 0, 0)
+  case SYS_DUP2 then
+    if (@cint)(a) == (@cint)(b) then
+      local rc = raw3(linux_numbers[SYS_FCNTL], a, F_GETFD, 0)
+      if rc < 0 then return rc end
+      return (@cint)(a)
+    end
+    return raw3(linux_numbers[SYS_DUP3], a, b, 0)
+  case SYS_READLINK then return raw6(linux_numbers[SYS_READLINKAT], AT_FDCWD, a, b, c, 0, 0)
+  case SYS_CHMOD then return raw3(linux_numbers[SYS_FCHMODAT], AT_FDCWD, a, b)
+  case SYS_GETPGRP then return raw3(linux_numbers[SYS_GETPGID], 0, 0, 0)
+  case SYS_FORK then
+    -- No sharing flags or replacement stack. Both copies return here.
+    return raw6(linux_numbers[SYS_CLONE], SIGCHLD, 0, 0, 0, 0, 0)
+  case SYS_CLONE then return -38 -- Thread startup has a separate register and stack shim.
+  case SYS_EPOLL_WAIT then return raw6(linux_numbers[SYS_EPOLL_PWAIT], a, b, c, d, 0, 0)
+  case SYS_SELECT then return select_call(a, b, c, d, e)
+  case SYS_POLL then return poll_call(a, b, (@cint)(c))
+  end
+  if op >= #linux_numbers or linux_numbers[op] == 0xffff then return -38 end
+  return raw6(linux_numbers[op], a, b, c, d, e, f)
+end
+
+local function sys3(op: culong, a: culong, b: culong, c: culong): clong <cexport, codename 'nelibc_sys3'>
+  return sys6(op, a, b, c, 0, 0, 0)
+end

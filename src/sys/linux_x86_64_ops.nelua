@@ -1,0 +1,20 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+require './linux_numbers.nelua'
+
+local function linux_number(op: culong): culong <cexport, codename 'nelibc_sys_linux_x86_64_number'>
+  if op >= #linux_numbers then return ~0_culong end
+  return linux_numbers[op]
+end
+
+local function sys3(op: culong, a: culong, b: culong, c: culong): clong <cexport, codename 'nelibc_sys3'>
+  if op >= #linux_numbers then return -38 end -- ENOSYS
+  return raw3(linux_numbers[op], a, b, c)
+end
+
+local function sys6(op: culong, a: culong, b: culong, c: culong, d: culong, e: culong, f: culong): clong
+    <cexport, codename 'nelibc_sys6'>
+  if op >= #linux_numbers then return -38 end
+  return raw6(linux_numbers[op], a, b, c, d, e, f)
+end

@@ -299,7 +299,7 @@ TinyCC archive and stays unrun with the rest of the TinyCC profile.
 
 The modules stopped naming Linux syscalls: `tools/sys_ops.py` generates the
 `NELIBC_SYS_*` vocabulary (`include/nelibc_sys.h`, 230 operations), the
-Linux x86-64 number table (`src/sys/linux_x86_64_ops.c`), and the `SYS_*`
+Linux x86-64 number table (`src/sys/linux_x86_64_ops.nelua`), and the `SYS_*`
 constant block each Nelua module uses; `make sys-ops-check` fails when any
 of them is stale. The host profile answers the operations by name and its
 callback is `thread_area_set` (the architecture's thread register), with no

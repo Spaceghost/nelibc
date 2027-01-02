@@ -4,15 +4,14 @@
 The Nelua modules and C adapters ask the platform for operations by
 `NELIBC_SYS_*` number (`nelibc_sys3`/`nelibc_sys6`, include/nelibc_sys.h).
 That vocabulary is Nelibc's own: a backend maps it to what its platform
-has. src/sys/linux_x86_64_ops.c maps it to Linux x86-64 syscall numbers
+has. src/sys/linux_x86_64_ops.nelua maps it to Linux x86-64 syscall numbers
 through the table this script generates; the host profile
 (src/host/syscall_host.nelua) answers the operations from a callback table and
 never sees a Linux number.
 
 This script is the single source of the vocabulary. It writes:
   include/nelibc_sys.h          the enum and the entry points
-  src/sys/linux_x86_64_ops.h    the Linux x86-64 number per operation
-  src/sys/linux_aarch64_ops.h   the AArch64 kernel-header mapping
+  src/sys/linux_numbers.nelua   syscall numbers for both Linux backends
   src/*.nelua                   the `SYS_*` constant block each module uses
                                 (between the two marker comments)
 Run it after editing OPERATIONS; `--check` fails if any output is stale.
@@ -117,6 +116,7 @@ NELUA_MODULES = [
     "src/syscall.nelua",
     "src/stdio_lock.nelua",
     "src/host/syscall_host.nelua",
+    "src/sys/linux_aarch64_ops.nelua",
     "src/alloc.nelua",
     "src/sys/linux_x86_64.nelua",
 ]
@@ -130,7 +130,7 @@ def header() -> str:
     lines = [
         "/* Nelibc platform operations: the vocabulary the libc modules use to ask",
         " * the platform for work. The numbers are Nelibc's own, not any kernel's.",
-        " * A backend answers them: src/sys/linux_x86_64_ops.c maps each to the",
+        " * A backend answers them: src/sys/linux_x86_64_ops.nelua maps each to the",
         " * Linux x86-64 syscall it names; src/host/syscall_host.nelua answers them",
         " * from a nelibc_host callback table. The operation names say which",
         " * Linux syscall's semantics and argument shapes the modules expect;",
@@ -176,44 +176,14 @@ def header() -> str:
     return "\n".join(lines)
 
 
-def linux_table() -> str:
-    lines = [
-        "/* Linux x86-64 syscall number per Nelibc operation, indexed by",
-        " * NELIBC_SYS_*.",
-        f" * {GENERATED}",
-        " */",
-        "static const unsigned short nelibc_sys_linux_x86_64_numbers[NELIBC_SYS_COUNT] = {",
-    ]
+def linux_table(text: str) -> str:
+    begin, end = "-- (begin Linux syscall numbers)", "-- (end Linux syscall numbers)"
+    lines = [begin, f"-- {GENERATED}",
+             f"global linux_numbers: [{len(OPERATIONS)}]cushort <const> = {{"]
     for name, number in OPERATIONS:
-        lines.append(f"  {number}, /* {name} */")
-    lines += ["};", ""]
-    return "\n".join(lines)
-
-
-# These operations need argument translations, or still use architecture-
-# specific Nelibc structs and calling conventions.
-AARCH64_SPECIAL_OPERATIONS = {
-    "open", "access", "pipe", "dup2", "readlink", "chmod", "getpgrp", "poll",
-    "stat", "lstat", "fstat", "newfstatat", "select", "pause", "alarm", "time",
-    "clone", "fork", "vfork", "epoll_wait",
-}
-
-
-def linux_aarch64_table() -> str:
-    lines = [
-        "/* AArch64 direct syscall numbers plus one. Zero denotes no mapping.",
-        f" * {GENERATED}",
-        " */",
-        "static const unsigned short linux_aarch64_numbers[NELIBC_SYS_COUNT] = {",
-    ]
-    for name, _ in OPERATIONS:
-        if name in AARCH64_SPECIAL_OPERATIONS:
-            continue
-        lines += [f"#ifdef __NR_{name}",
-                  f"  [NELIBC_SYS_{name.upper()}] = __NR_{name} + 1,",
-                  "#endif"]
-    lines += ["};", ""]
-    return "\n".join(lines)
+        lines.append(f"  #[syscall('{name}', {number})]#,")
+    lines.append("}")
+    return text[:text.index(begin)] + "\n".join(lines) + "\n" + text[text.index(end):]
 
 
 def module_block(text: str) -> str:
@@ -240,9 +210,9 @@ def with_block(text: str) -> str:
 def outputs() -> dict[Path, str]:
     result = {
         ROOT / "include/nelibc_sys.h": header(),
-        ROOT / "src/sys/linux_x86_64_ops.h": linux_table(),
-        ROOT / "src/sys/linux_aarch64_ops.h": linux_aarch64_table(),
     }
+    numbers = ROOT / "src/sys/linux_numbers.nelua"
+    result[numbers] = linux_table(numbers.read_text())
     for module in NELUA_MODULES:
         path = ROOT / module
         result[path] = with_block(path.read_text())

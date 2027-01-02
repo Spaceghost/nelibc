@@ -1,0 +1,21 @@
+require '../fs_types.nelua'
+
+-- AArch64 Linux returns this 128-byte layout. Nelibc exposes FileStat
+-- on both 64-bit platforms, including its 64-bit nlink and blksize.
+global KernelStat: type = @record{
+  dev: culong, ino: culong, mode: cuint, nlink: cuint, uid: cuint, gid: cuint,
+  rdev: culong, pad1: culong, size: clong, blksize: cint, pad2: cint, blocks: clong,
+  atime: clong, atime_nsec: culong, mtime: clong, mtime_nsec: culong,
+  ctime: clong, ctime_nsec: culong, unused: [2]cuint
+}
+
+global function store_stat(out: *FileStat, info: *KernelStat): void
+  $out = {
+    st_dev = info.dev, st_ino = info.ino, st_nlink = info.nlink,
+    st_mode = info.mode, st_uid = info.uid, st_gid = info.gid,
+    st_rdev = info.rdev, st_size = info.size, st_blksize = info.blksize, st_blocks = info.blocks,
+    st_atime = info.atime, st_atime_nsec = (@clong)(info.atime_nsec),
+    st_mtime = info.mtime, st_mtime_nsec = (@clong)(info.mtime_nsec),
+    st_ctime = info.ctime, st_ctime_nsec = (@clong)(info.ctime_nsec)
+  }
+end
