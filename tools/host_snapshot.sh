@@ -77,6 +77,7 @@ stdio src/stdio.nelua
 stdio_lock src/stdio_lock.nelua
 stdio_startup_stub src/stdio_startup_stub.nelua
 math_core src/math_core.nelua
+complex_abi src/complex_abi.nelua
 fenv src/fenv_standalone.nelua
 '
 echo "$MODULES" | while read -r name source; do
@@ -86,7 +87,7 @@ echo "$MODULES" | while read -r name source; do
   $NELUA -c -r "$@" -o "$OUT/src/$name.c" "$source"
 done
 
-for c in credential_adapter environment_adapter complex_abi; do
+for c in credential_adapter environment_adapter; do
   cp "src/$c.c" "$OUT/src/$c.c"
 done
 cp src/host/context_x86_64.S "$OUT/src/context_x86_64.S"
