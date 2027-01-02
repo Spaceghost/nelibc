@@ -279,9 +279,10 @@ local function check_buffers(n: csize, offset: csize): void
   prepare(n)
   check(call_strlen(&text[0]) == n, 'strlen', n, offset)
   check(call_strcmp(&text[0], &output[0]) == 0, 'strcmp equal', n, offset)
-  check(call_strstr(&text[0], '') == &text[0], 'strstr empty', n, offset)
+  -- Equal contents at a different address do not satisfy strstr.
+  check((@pointer)(call_strstr(&text[0], '')) == (@pointer)(&text[0]), 'strstr empty', n, offset)
   if n >= 5 then
-    check(call_strstr(&text[0], 'aaaaz') == &text[n-5], 'strstr tail', n, offset)
+    check((@pointer)(call_strstr(&text[0], 'aaaaz')) == (@pointer)(&text[n-5]), 'strstr tail', n, offset)
   end
 end
 
