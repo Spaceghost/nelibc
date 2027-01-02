@@ -270,10 +270,10 @@ $(OUT)/math-core-tcc.o: src/math_core.nelua | $(OUT)
 $(OUT)/math-core-x86_64.o: src/math_core_x86_64.S | $(OUT)
 	$(ZIG) cc $(ZIGFLAGS) -c $< -o $@
 
-# SysV x86-64 complex-value ABI shim. TinyCC cannot parse C complex types, so
-# this tiny calling-convention adapter is compiled by Zig cc for every profile.
-$(OUT)/complex-abi-x86_64.o: src/complex_abi.c | $(OUT)
-	$(ZIG) cc $(ZIGFLAGS) -Iinclude -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c $< -o $@
+# Use one SysV x86-64 object for all profiles. TinyCC cannot lower the
+# native complex types used at the ABI boundary.
+$(OUT)/complex-abi-x86_64.o: src/complex_abi.nelua | $(OUT)
+	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all' -o $@ $<
 
 $(OUT)/setjmp-x86_64.o: src/setjmp_x86_64.S | $(OUT)
 	$(ZIG) cc $(ZIGFLAGS) -c $< -o $@

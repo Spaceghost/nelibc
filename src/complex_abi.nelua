@@ -1,0 +1,81 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- C complex values have the representation of a two-element array,
+-- real component first. Keep the native ABI type in every signature
+-- (especially for x87 returns) and inspect its storage through a union.
+-- The scalar implementations in math_core.nelua do all the arithmetic.
+## for _, spec in ipairs{{'f', 'float', cfloat}, {'', 'double', cdouble}, {'l', 'long double', clongdouble}} do
+do
+  ## local suffix, abi, scalar = table.unpack(spec)
+  ## local tail = suffix == '' and '' or '_'..suffix
+  local Real: type = #[scalar]#
+  local Complex: type <cimport,nodecl,codename #[abi..' _Complex']#> = @record{re: Real, im: Real}
+  local Pair: type = @record{re: Real, im: Real}
+  local Value: type = @union{z: Complex, parts: Pair}
+
+  local function real(z: Complex): Real <cexport, codename #['creal'..suffix]#>
+    local value: Value = {z = z}
+    return value.parts.re
+  end
+
+  local function imag(z: Complex): Real <cexport, codename #['cimag'..suffix]#>
+    local value: Value = {z = z}
+    return value.parts.im
+  end
+
+  local function magnitude(x: Real, y: Real): Real <cimport #['nelibc_cabs'..suffix..'_parts']#> end
+  local function phase(x: Real, y: Real): Real <cimport #['nelibc_carg'..suffix]#> end
+  local function conjugate(y: Real): Real <cimport #['nelibc_conj'..suffix..'_imaginary']#> end
+  local function proj_re(x: Real, y: Real): Real <cimport #['nelibc_cproj'..suffix..'_real']#> end
+  local function proj_im(x: Real, y: Real): Real <cimport #['nelibc_cproj'..suffix..'_imaginary']#> end
+
+  local function absolute(z: Complex): Real <cexport, codename #['cabs'..suffix]#>
+    local value: Value = {z = z}
+    return magnitude(value.parts.re, value.parts.im)
+  end
+
+  local function argument(z: Complex): Real <cexport, codename #['carg'..suffix]#>
+    local value: Value = {z = z}
+    return phase(value.parts.re, value.parts.im)
+  end
+
+  local function conj(z: Complex): Complex <cexport, codename #['conj'..suffix]#>
+    local value: Value = {z = z}
+    value.parts.im = conjugate(value.parts.im)
+    return value.z
+  end
+
+  local function project(z: Complex): Complex <cexport, codename #['cproj'..suffix]#>
+    local value: Value = {z = z}
+    local result: Value
+    result.parts.re = proj_re(value.parts.re, value.parts.im)
+    result.parts.im = proj_im(value.parts.re, value.parts.im)
+    return result.z
+  end
+
+  ## for _, name in ipairs{'csqrt', 'cexp', 'clog', 'csin', 'ccos', 'csinh', 'ccosh', 'ctan', 'ctanh', 'catan', 'catanh', 'casin', 'cacos', 'casinh', 'cacosh'} do
+  do
+    ## local basic = name == 'csqrt' or name == 'cexp' or name == 'clog'
+    ## local helper = 'nelibc_'..name..(basic and suffix..'_parts' or 'parts'..tail)
+    local function apply(x: Real, y: Real, re: *Real, im: *Real): void <cimport #[helper]#> end
+    local function evaluate(z: Complex): Complex <cexport, codename #[name..suffix]#>
+      local value: Value = {z = z}
+      local result: Value
+      apply(value.parts.re, value.parts.im, &result.parts.re, &result.parts.im)
+      return result.z
+    end
+  end
+  ## end
+
+  local function power(x: Real, y: Real, u: Real, v: Real, re: *Real, im: *Real): void
+    <cimport #['nelibc_cpowparts'..tail]#> end
+  local function pow(base: Complex, exponent: Complex): Complex <cexport, codename #['cpow'..suffix]#>
+    local a: Value = {z = base}
+    local b: Value = {z = exponent}
+    local result: Value
+    power(a.parts.re, a.parts.im, b.parts.re, b.parts.im, &result.parts.re, &result.parts.im)
+    return result.z
+  end
+end
+## end

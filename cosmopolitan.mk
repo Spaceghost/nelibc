@@ -24,9 +24,6 @@ $(OUT)/cosmo/fallback_adapter.o: src/string_locale_freestanding.nelua src/string
 $(OUT)/cosmo/%.o: src/%.S cosmopolitan.mk | $(OUT)/cosmo
 	$(COSMOCC) -c $< -o $@
 
-$(OUT)/cosmo/%.o: src/%.c cosmopolitan.mk | $(OUT)/cosmo
-	$(COSMOCC) $(COSMOFLAGS) -c $< -o $@
-
 $(OUT)/libnelibc-cosmo.a: $(COSMO_OBJECTS)
 	rm -f $@
 	$(COSMOAR) rcs $@ $^
