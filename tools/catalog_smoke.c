@@ -13,7 +13,7 @@
 #include <unistd.h>
 
 #ifdef NELIBC_STANDALONE
-#include "../src/sys/auxv_linux.h"
+#include "auxv_linux.h"
 #endif
 
 #define CHECK(test) do { if (!(test)) { \

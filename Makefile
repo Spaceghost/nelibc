@@ -518,7 +518,7 @@ $(OUT)/linux-aarch64-ops.o: src/sys/linux_aarch64_ops.nelua src/sys/linux_number
 
 $(OUT)/freestanding-aarch64-tls-gcc: private ARM_STARTUP_FIXTURE = -DNELIBC_ARM_TEST_TLS
 
-$(OUT)/freestanding-aarch64-gcc $(OUT)/freestanding-aarch64-tls-gcc: tools/freestanding_aarch64_smoke.c $(OUT)/start-linux-aarch64.o $(OUT)/boot-linux-aarch64.o $(OUT)/clone-linux-aarch64.o $(OUT)/linux-aarch64-raw-syscall.o $(OUT)/linux-aarch64-ops.o include/nelibc_sys.h src/sys/thread_linux_aarch64.h include/sys/stat.h include/sys/epoll.h include/sys/select.h include/sys/time.h
+$(OUT)/freestanding-aarch64-gcc $(OUT)/freestanding-aarch64-tls-gcc: tools/freestanding_aarch64_smoke.c $(OUT)/start-linux-aarch64.o $(OUT)/boot-linux-aarch64.o $(OUT)/clone-linux-aarch64.o $(OUT)/linux-aarch64-raw-syscall.o $(OUT)/linux-aarch64-ops.o include/nelibc_sys.h tools/thread_linux_aarch64.h include/sys/stat.h include/sys/epoll.h include/sys/select.h include/sys/time.h
 	$(AARCH64_CC) -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector \
 		-fno-pie -no-pie -ftls-model=local-exec -DNELIBC_STANDALONE -Iinclude -nostdlib -static -Wl,-e,_start \
 		$(ARM_STARTUP_FIXTURE) $(filter-out %.h,$^) -o $@
@@ -683,7 +683,7 @@ $(OUT)/libnelibc-standalone-aarch64-gcc.a: $(OUT)/boot-linux-aarch64-standalone.
 	$(AR) rcsD $@.tmp $^
 	mv $@.tmp $@
 
-$(OUT)/auxv-aarch64-gcc: tools/auxv_smoke.c tools/auxv_checks.h include/sys/auxv.h
+$(OUT)/auxv-aarch64-gcc: tools/auxv_smoke.c tools/auxv_checks.h tools/auxv_linux.h include/sys/auxv.h
 $(OUT)/threads-aarch64-gcc: tools/threads_smoke.c include/threads.h
 $(OUT)/integer-aarch64-gcc: tools/integer_smoke.c tools/integer_checks.h
 $(OUT)/dns-name-aarch64-gcc: tools/dns_name_smoke.c include/resolv.h
@@ -696,7 +696,7 @@ $(OUT)/uchar-aarch64-gcc: tools/uchar_smoke.c include/uchar.h include/nelibc_mbs
 $(OUT)/dirent-aarch64-gcc: tools/dirent_aarch64_smoke.c
 $(OUT)/locale-aarch64-gcc: tools/locale_smoke.c include/monetary.h include/locale.h include/langinfo.h
 $(OUT)/monetary-aarch64-gcc: tools/monetary_smoke.c include/monetary.h include/locale.h
-$(OUT)/catalog-aarch64-gcc: tools/catalog_smoke.c include/nl_types.h include/langinfo.h src/sys/auxv_linux.h
+$(OUT)/catalog-aarch64-gcc: tools/catalog_smoke.c include/nl_types.h include/langinfo.h tools/auxv_linux.h
 $(OUT)/paths-aarch64-gcc: tools/paths_smoke.c include/glob.h include/ftw.h
 $(OUT)/signal-api-aarch64-gcc: tools/signal_api_smoke.c include/signal.h
 $(OUT)/diagnostics-aarch64-gcc: tools/diagnostics_smoke.c $(DIAGNOSTIC_HEADERS)

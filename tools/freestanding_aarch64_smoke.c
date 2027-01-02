@@ -9,7 +9,7 @@
 #include <sys/select.h>
 
 #include "../include/nelibc_sys.h"
-#include "../src/sys/thread_linux_aarch64.h"
+#include "thread_linux_aarch64.h"
 
 extern char **environ;
 

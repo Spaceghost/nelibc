@@ -82,7 +82,7 @@ smoke-matrix: smoke-dns-name smoke-dns-packet smoke-dns-reference
 
 .PHONY: smoke-auxv
 AUXV_SMOKES := $(addprefix $(CHECK_DIR)/auxv_smoke-,$(CHECK_STATIC))
-$(AUXV_SMOKES): tools/auxv_checks.h include/sys/auxv.h
+$(AUXV_SMOKES): tools/auxv_checks.h tools/auxv_linux.h include/sys/auxv.h
 smoke-auxv: $(AUXV_SMOKES)
 	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
 
@@ -109,7 +109,7 @@ smoke-diagnostics: $(DIAGNOSTIC_SMOKES)
 	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
 
 CATALOG_SMOKES := $(addprefix $(CHECK_DIR)/catalog_smoke-,$(CHECK_STATIC))
-$(CATALOG_SMOKES): include/nl_types.h include/langinfo.h src/sys/auxv_linux.h
+$(CATALOG_SMOKES): include/nl_types.h include/langinfo.h tools/auxv_linux.h
 .PHONY: smoke-catalog smoke-catalog-gnu
 smoke-catalog: $(CATALOG_SMOKES)
 	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done

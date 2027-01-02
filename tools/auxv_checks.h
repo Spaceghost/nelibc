@@ -1,7 +1,7 @@
 #ifndef NELIBC_AUXV_CHECKS_H
 #define NELIBC_AUXV_CHECKS_H
 
-#include "../src/sys/auxv_linux.h"
+#include "auxv_linux.h"
 
 /* Exercise the startup decisions without changing credentials. Restore
  * the kernel's vector before returning to the rest of the smoke. */

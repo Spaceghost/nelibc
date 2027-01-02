@@ -11,7 +11,6 @@ src/math_registers_aarch64.S	assembly	f45790b7beaa27cc556397feefca455a2ada307e25
 src/memory_x86_64.S	assembly	5aa9972f335370363485cca1e362c749b132825cba00451b9308318d8ede61bf	SSE, AVX and string instruction implementations
 src/setjmp_aarch64.S	assembly	c630bee9575d891f8d17409763c6e889ef5de1024a296fd035b6d888e940aad9	Save and restore AArch64 execution context
 src/setjmp_x86_64.S	assembly	23a0e89e4735347e2aa1a23873b7d77a48ae39a8058d6da938758a863a6d6a1e	Save and restore x86-64 execution context
-src/sys/auxv_linux.h	private	a7f17475e6547c953088d14cdfceb96eb711f0eb0a69cea49069c5aa12892ca7	Auxiliary vector startup declarations
 src/sys/clone_linux_aarch64.S	assembly	6899552ac09eb3f23293fdfd45acf3844b49a59cf23f5240b8abc8c35d0e47ec	AArch64 child stack and thread entry
 src/sys/linux_aarch64.S	assembly	3798933eb9fe14d3da9734551025b742293b9fa58dc57293f47c34266feaf227	AArch64 syscall and signal entry and yield instruction
 src/sys/linux_x86_64.S	assembly	2286ee26c2d5892a43105a7af475e1d6f35e888d28d01fdb8699ba6c6e069ec5	x86-64 syscall, signal, context and detached thread exit instructions
@@ -19,4 +18,3 @@ src/sys/start_linux_aarch64.S	assembly	5a86a796e1d63b56188d46cce07ea395687c9ed58
 src/sys/start_linux_armv7.S	assembly	c039d333cf68fb9ed7a0b1ae92a0fb4763d6231cbe4c65433bf006ece9ddbb28	ARM EABI initial register and stack setup
 src/sys/start_linux_x86_64.S	assembly	540b37c33530f265cf548c02655db9eb084da25f0e341aaff432ec06cd7edfb0	Freestanding x86-64 entry
 src/sys/start_linux_x86_64_standalone.S	assembly	f9276f74be55036f3d1b98415499637e72d990afb2f96b2b6c611e886aecb4f1	Standalone x86-64 entry
-src/sys/thread_linux_aarch64.h	private	57e0d199c392dfc01357352a829f075a7f84b0f7f3d0419ed6d28ec088889fef	AArch64 thread and TLS declarations
