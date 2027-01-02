@@ -2,10 +2,6 @@
 ## pragmas.noentrypoint = true
 -- Standalone stdio uses Nelibc's FILE type; its replacements intentionally
 -- do not include the host's stdio declarations.
-## cinclude [[#if defined(__clang__)]]
-## cinclude [[#pragma clang diagnostic ignored "-Wbuiltin-requires-header"]]
-## cinclude [[#endif]]
-
 require 'C.stdarg'
 require './long_double.nelua'
 

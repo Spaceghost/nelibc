@@ -395,8 +395,7 @@ zig: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/string-locale-zig.o $(OUT)/string
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags=-fno-builtin -o $(OUT)/string-zig.o $(SOURCE)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags=-fno-builtin -o $(OUT)/memory-zig.o src/memory.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags=-fno-builtin -o $(OUT)/ctype-zig.o src/ctype.nelua
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -DNELIBC_QSORT_HOLE_SIFT' -o $(OUT)/stdlib-zig.o src/stdlib.nelua
-	$(OBJCOPY) --localize-symbol=nelibc_test_qsort_depth_fallbacks $(OUT)/stdlib-zig.o
+	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' -D NELIBC_QSORT_HOLE_SIFT=true --cflags='-fno-builtin' -o $(OUT)/stdlib-zig.o src/stdlib.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags=-fno-builtin -o $(OUT)/stdlib-float-zig.o src/stdlib_float.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags=-fno-builtin -o $(OUT)/errno-host-zig.o src/errno/host.nelua
 	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin tools/abi_smoke.c $(OUT)/string-locale-zig.o $(OUT)/string-locale-lock-zig.o $(OUT)/string-zig.o $(OUT)/memory-zig.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-zig.o $(OUT)/stdlib-zig.o $(OUT)/stdlib-float-zig.o $(OUT)/errno-host-zig.o src/environment_adapter.c -o $(OUT)/abi-smoke-zig
@@ -410,8 +409,7 @@ zig-musl: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/string-locale-zig-musl.o $(O
 	$(NELUA) $(MUSL_SIGNALS) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/string-zig-musl.o $(SOURCE)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/memory-zig-musl.o src/memory.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/ctype-zig-musl.o src/ctype.nelua
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin -DNELIBC_QSORT_HOLE_SIFT' -o $(OUT)/stdlib-zig-musl.o src/stdlib.nelua
-	$(OBJCOPY) --localize-symbol=nelibc_test_qsort_depth_fallbacks $(OUT)/stdlib-zig-musl.o
+	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' -D NELIBC_QSORT_HOLE_SIFT=true --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/stdlib-zig-musl.o src/stdlib.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/stdlib-float-zig-musl.o src/stdlib_float.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/errno-host-zig-musl.o src/errno/host.nelua
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -Iinclude -fno-builtin tools/abi_smoke.c $(OUT)/string-locale-zig-musl.o $(OUT)/string-locale-lock-zig-musl.o $(OUT)/string-zig-musl.o $(OUT)/memory-zig-musl.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-zig-musl.o $(OUT)/stdlib-zig-musl.o $(OUT)/stdlib-float-zig-musl.o $(OUT)/errno-host-zig-musl.o src/environment_adapter.c -o $(OUT)/abi-smoke-zig-musl
@@ -464,8 +462,7 @@ gcc: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/string-locale-gcc.o $(OUT)/string
 	$(NELUA) -B -r --cc gcc --cflags=-fno-builtin -o $(OUT)/string-gcc.o $(SOURCE)
 	$(NELUA) -B -r --cc gcc --cflags=-fno-builtin -o $(OUT)/memory-gcc.o src/memory.nelua
 	$(NELUA) -B -r --cc gcc --cflags=-fno-builtin -o $(OUT)/ctype-gcc.o src/ctype.nelua
-	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -DNELIBC_QSORT_GCC_INTROSORT' -o $(OUT)/stdlib-gcc.o src/stdlib.nelua
-	$(OBJCOPY) --localize-symbol=nelibc_test_qsort_depth_fallbacks $(OUT)/stdlib-gcc.o
+	$(NELUA) -B -r --cc gcc -D NELIBC_QSORT_GCC_INTROSORT=true --cflags='-U_FORTIFY_SOURCE -fno-builtin' -o $(OUT)/stdlib-gcc.o src/stdlib.nelua
 	$(NELUA) -B -r --cc gcc --cflags=-fno-builtin -o $(OUT)/stdlib-float-gcc.o src/stdlib_float.nelua
 	$(NELUA) -B -r --cc gcc --cflags=-fno-builtin -o $(OUT)/errno-host-gcc.o src/errno/host.nelua
 	gcc -Iinclude -fno-builtin tools/abi_smoke.c $(OUT)/string-locale-gcc.o $(OUT)/string-locale-lock-gcc.o $(OUT)/string-gcc.o $(OUT)/memory-gcc.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-gcc.o $(OUT)/stdlib-gcc.o $(OUT)/stdlib-float-gcc.o $(OUT)/errno-host-gcc.o src/environment_adapter.c -o $(OUT)/abi-smoke-gcc
@@ -1578,8 +1575,8 @@ int-diff-matrix: int-diff-zig int-diff-gcc int-diff-zig-musl int-diff-tcc
 
 qsort-diff-zig: $(OUT)/libnelibc-zig.a
 	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin tools/qsort_diff.c -o $(OUT)/qsort-diff-host-zig
-	$(NELUA) --print-code -r src/stdlib.nelua > $(OUT)/stdlib-zig-qsort-test-generated.c
-	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_QSORT_DIAGNOSTICS -DNELIBC_QSORT_HOLE_SIFT -fno-builtin -Iinclude -c $(OUT)/stdlib-zig-qsort-test-generated.c -o $(OUT)/stdlib-zig-qsort-test.o
+	$(NELUA) --print-code -r -D NELIBC_QSORT_DIAGNOSTICS=true -D NELIBC_QSORT_HOLE_SIFT=true src/stdlib.nelua > $(OUT)/stdlib-zig-qsort-test-generated.c
+	$(ZIG) cc $(ZIGFLAGS) -fno-builtin -Iinclude -c $(OUT)/stdlib-zig-qsort-test-generated.c -o $(OUT)/stdlib-zig-qsort-test.o
 	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_QSORT_DIAGNOSTICS -Iinclude -fno-builtin tools/qsort_diff.c $(OUT)/stdlib-zig-qsort-test.o $(OUT)/libnelibc-zig.a -o $(OUT)/qsort-diff-nelibc-zig
 	$(OUT)/qsort-diff-host-zig > $(OUT)/qsort-diff-host-zig.csv
 	$(OUT)/qsort-diff-nelibc-zig > $(OUT)/qsort-diff-nelibc-zig.csv
@@ -1587,8 +1584,8 @@ qsort-diff-zig: $(OUT)/libnelibc-zig.a
 
 qsort-diff-gcc: $(OUT)/libnelibc-gcc.a
 	gcc -Iinclude -fno-builtin tools/qsort_diff.c -o $(OUT)/qsort-diff-host-gcc
-	$(NELUA) --print-code -r src/stdlib.nelua > $(OUT)/stdlib-gcc-qsort-test-generated.c
-	gcc -DNELIBC_QSORT_DIAGNOSTICS -DNELIBC_QSORT_GCC_INTROSORT -fno-builtin -Iinclude -c $(OUT)/stdlib-gcc-qsort-test-generated.c -o $(OUT)/stdlib-gcc-qsort-test.o
+	$(NELUA) --print-code -r -D NELIBC_QSORT_DIAGNOSTICS=true -D NELIBC_QSORT_GCC_INTROSORT=true src/stdlib.nelua > $(OUT)/stdlib-gcc-qsort-test-generated.c
+	gcc -fno-builtin -Iinclude -c $(OUT)/stdlib-gcc-qsort-test-generated.c -o $(OUT)/stdlib-gcc-qsort-test.o
 	gcc -DNELIBC_QSORT_DIAGNOSTICS -Iinclude -fno-builtin tools/qsort_diff.c $(OUT)/stdlib-gcc-qsort-test.o $(OUT)/libnelibc-gcc.a -o $(OUT)/qsort-diff-nelibc-gcc
 	$(OUT)/qsort-diff-host-gcc > $(OUT)/qsort-diff-host-gcc.csv
 	$(OUT)/qsort-diff-nelibc-gcc > $(OUT)/qsort-diff-nelibc-gcc.csv
@@ -1596,8 +1593,8 @@ qsort-diff-gcc: $(OUT)/libnelibc-gcc.a
 
 qsort-diff-zig-musl: $(OUT)/libnelibc-zig-musl.a
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -Iinclude -fno-builtin tools/qsort_diff.c -o $(OUT)/qsort-diff-host-zig-musl
-	$(NELUA) --print-code -r src/stdlib.nelua > $(OUT)/stdlib-zig-musl-qsort-test-generated.c
-	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -DNELIBC_QSORT_DIAGNOSTICS -DNELIBC_QSORT_HOLE_SIFT -fno-builtin -Iinclude -c $(OUT)/stdlib-zig-musl-qsort-test-generated.c -o $(OUT)/stdlib-zig-musl-qsort-test.o
+	$(NELUA) --print-code -r -D NELIBC_QSORT_DIAGNOSTICS=true -D NELIBC_QSORT_HOLE_SIFT=true src/stdlib.nelua > $(OUT)/stdlib-zig-musl-qsort-test-generated.c
+	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -fno-builtin -Iinclude -c $(OUT)/stdlib-zig-musl-qsort-test-generated.c -o $(OUT)/stdlib-zig-musl-qsort-test.o
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -DNELIBC_QSORT_DIAGNOSTICS -Iinclude -fno-builtin $(MUSL_STDIO_WRAP_FLAGS) tools/qsort_diff.c $(OUT)/stdlib-zig-musl-qsort-test.o $(OUT)/libnelibc-zig-musl.a -o $(OUT)/qsort-diff-nelibc-zig-musl
 	$(OUT)/qsort-diff-host-zig-musl > $(OUT)/qsort-diff-host-zig-musl.csv
 	$(OUT)/qsort-diff-nelibc-zig-musl > $(OUT)/qsort-diff-nelibc-zig-musl.csv
@@ -1605,8 +1602,8 @@ qsort-diff-zig-musl: $(OUT)/libnelibc-zig-musl.a
 
 qsort-diff-tcc: $(OUT)/libnelibc-tcc.a
 	$(TCC) -Iinclude -fno-builtin tools/qsort_diff.c -o $(OUT)/qsort-diff-host-tcc
-	$(NELUA) --print-code -r src/stdlib.nelua > $(OUT)/stdlib-tcc-qsort-test-generated.c
-	$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_QSORT_DIAGNOSTICS -DNELIBC_QSORT_HOLE_SIFT -fno-builtin -Iinclude -fno-sanitize=all -c $(OUT)/stdlib-tcc-qsort-test-generated.c -o $(OUT)/stdlib-tcc-qsort-test.o
+	$(NELUA) --print-code -r -D NELIBC_QSORT_DIAGNOSTICS=true -D NELIBC_QSORT_HOLE_SIFT=true src/stdlib.nelua > $(OUT)/stdlib-tcc-qsort-test-generated.c
+	$(ZIG) cc $(ZIGFLAGS) -O2 -fno-builtin -Iinclude -fno-sanitize=all -c $(OUT)/stdlib-tcc-qsort-test-generated.c -o $(OUT)/stdlib-tcc-qsort-test.o
 	$(TCC) -DNELIBC_QSORT_DIAGNOSTICS -Iinclude -fno-builtin tools/qsort_diff.c $(OUT)/stdlib-tcc-qsort-test.o $(OUT)/libnelibc-tcc.a -o $(OUT)/qsort-diff-nelibc-tcc
 	$(OUT)/qsort-diff-host-tcc > $(OUT)/qsort-diff-host-tcc.csv
 	$(OUT)/qsort-diff-nelibc-tcc > $(OUT)/qsort-diff-nelibc-tcc.csv
@@ -2327,7 +2324,6 @@ musl: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/string-locale-musl.o $(OUT)/stri
 	$(NELUA) -B -r --cc musl-gcc --cflags=-fno-builtin -o $(OUT)/memory-musl.o src/memory.nelua
 	$(NELUA) -B -r --cc musl-gcc --cflags=-fno-builtin -o $(OUT)/ctype-musl.o src/ctype.nelua
 	$(NELUA) -B -r --cc musl-gcc --cflags=-fno-builtin -o $(OUT)/stdlib-musl.o src/stdlib.nelua
-	$(OBJCOPY) --localize-symbol=nelibc_test_qsort_depth_fallbacks $(OUT)/stdlib-musl.o
 	$(NELUA) -B -r --cc musl-gcc --cflags=-fno-builtin -o $(OUT)/stdlib-float-musl.o src/stdlib_float.nelua
 	$(NELUA) -B -r --cc musl-gcc --cflags=-fno-builtin -o $(OUT)/errno-host-musl.o src/errno/host.nelua
 	musl-gcc -Iinclude -fno-builtin tools/abi_smoke.c $(OUT)/string-locale-musl.o $(OUT)/string-locale-lock-musl.o $(OUT)/string-musl.o $(OUT)/memory-musl.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-musl.o $(OUT)/stdlib-musl.o $(OUT)/stdlib-float-musl.o $(OUT)/errno-host-musl.o src/environment_adapter.c -o $(OUT)/abi-smoke-musl
@@ -2354,9 +2350,8 @@ tcc: $(OUT) $(OUT)/memory-tcc-simd.o $(OUT)/string-locale-tcc.o $(OUT)/string-lo
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/memory-tcc.o src/memory.nelua
 	$(TCC) -c -fno-builtin src/memory_tcc_x86_64.c -o $(OUT)/memory-tcc-helper.o
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/ctype-tcc.o src/ctype.nelua
-	$(NELUA) --print-code -r src/stdlib.nelua > $(OUT)/stdlib-tcc-generated.c
-	$(ZIG) cc $(ZIGFLAGS) -O2 -DNELIBC_QSORT_HOLE_SIFT -fno-builtin -Iinclude -fno-sanitize=all -c $(OUT)/stdlib-tcc-generated.c -o $(OUT)/stdlib-tcc.o
-	$(OBJCOPY) --localize-symbol=nelibc_test_qsort_depth_fallbacks $(OUT)/stdlib-tcc.o
+	$(NELUA) --print-code -r -D NELIBC_QSORT_HOLE_SIFT=true src/stdlib.nelua > $(OUT)/stdlib-tcc-generated.c
+	$(ZIG) cc $(ZIGFLAGS) -O2 -fno-builtin -Iinclude -fno-sanitize=all -c $(OUT)/stdlib-tcc-generated.c -o $(OUT)/stdlib-tcc.o
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/stdlib-float-tcc.o src/stdlib_float.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/errno-host-tcc.o src/errno/host.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/stdio-hybrid-tcc.o src/stdio_hybrid.nelua
