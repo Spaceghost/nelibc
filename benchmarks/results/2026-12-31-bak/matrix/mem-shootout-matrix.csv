@@ -1,0 +1,865 @@
+compiler,libc,implementation,function,size_bytes,iterations,median_ns_per_call
+Zig cc,glibc,libc,memcpy,36,1864135,2.04
+Zig cc,glibc,libc,mempcpy,36,1864135,2.09
+Zig cc,glibc,libc,memmove-overlap-backward,36,1864135,4.77
+Zig cc,glibc,libc,memmove-overlap-forward,36,1864135,4.76
+Zig cc,glibc,libc,memmove-disjoint-dst-after,36,1864135,1.22
+Zig cc,glibc,libc,memmove-disjoint-dst-before,36,1864135,1.22
+Zig cc,glibc,libc,memccpy,36,1864135,4.90
+Zig cc,glibc,libc,memset,36,1864135,1.49
+Zig cc,glibc,libc,memcmp,36,1864135,1.72
+Zig cc,glibc,libc,memcmp-first-diff,36,1864135,1.97
+Zig cc,glibc,libc,memcmp-middle-diff,36,1864135,1.96
+Zig cc,glibc,libc,memcmp-last-diff,36,1864135,1.98
+Zig cc,glibc,libc,memchr,36,1864135,2.20
+Zig cc,glibc,libc,memrchr,36,1864135,2.08
+Zig cc,glibc,libc,memmem-rare4,36,1864135,22.04
+Zig cc,glibc,libc,memcpy,64,1048576,1.93
+Zig cc,glibc,libc,mempcpy,64,1048576,1.95
+Zig cc,glibc,libc,memmove-overlap-backward,64,1048576,4.18
+Zig cc,glibc,libc,memmove-overlap-forward,64,1048576,4.74
+Zig cc,glibc,libc,memmove-disjoint-dst-after,64,1048576,1.23
+Zig cc,glibc,libc,memmove-disjoint-dst-before,64,1048576,1.25
+Zig cc,glibc,libc,memccpy,64,1048576,5.11
+Zig cc,glibc,libc,memset,64,1048576,1.50
+Zig cc,glibc,libc,memcmp,64,1048576,1.71
+Zig cc,glibc,libc,memcmp-first-diff,64,1048576,1.96
+Zig cc,glibc,libc,memcmp-middle-diff,64,1048576,1.96
+Zig cc,glibc,libc,memcmp-last-diff,64,1048576,1.96
+Zig cc,glibc,libc,memchr,64,1048576,2.45
+Zig cc,glibc,libc,memrchr,64,1048576,2.21
+Zig cc,glibc,libc,memmem-rare4,64,1048576,28.49
+Zig cc,glibc,libc,memcpy,132,508400,5.88
+Zig cc,glibc,libc,mempcpy,132,508400,5.93
+Zig cc,glibc,libc,memmove-overlap-backward,132,508400,6.73
+Zig cc,glibc,libc,memmove-overlap-forward,132,508400,6.43
+Zig cc,glibc,libc,memmove-disjoint-dst-after,132,508400,3.22
+Zig cc,glibc,libc,memmove-disjoint-dst-before,132,508400,2.69
+Zig cc,glibc,libc,memccpy,132,508400,7.95
+Zig cc,glibc,libc,memset,132,508400,3.18
+Zig cc,glibc,libc,memcmp,132,508400,3.43
+Zig cc,glibc,libc,memcmp-first-diff,132,508400,1.96
+Zig cc,glibc,libc,memcmp-middle-diff,132,508400,2.22
+Zig cc,glibc,libc,memcmp-last-diff,132,508400,3.90
+Zig cc,glibc,libc,memchr,132,508400,2.94
+Zig cc,glibc,libc,memrchr,132,508400,2.74
+Zig cc,glibc,libc,memmem-rare4,132,508400,29.55
+Zig cc,glibc,libc,memcpy,4096,16384,33.31
+Zig cc,glibc,libc,mempcpy,4096,16384,33.52
+Zig cc,glibc,libc,memmove-overlap-backward,4096,16384,37.43
+Zig cc,glibc,libc,memmove-overlap-forward,4096,16384,37.05
+Zig cc,glibc,libc,memmove-disjoint-dst-after,4096,16384,33.30
+Zig cc,glibc,libc,memmove-disjoint-dst-before,4096,16384,33.95
+Zig cc,glibc,libc,memccpy,4096,16384,64.12
+Zig cc,glibc,libc,memset,4096,16384,58.11
+Zig cc,glibc,libc,memcmp,4096,16384,37.74
+Zig cc,glibc,libc,memcmp-first-diff,4096,16384,1.92
+Zig cc,glibc,libc,memcmp-middle-diff,4096,16384,18.70
+Zig cc,glibc,libc,memcmp-last-diff,4096,16384,34.84
+Zig cc,glibc,libc,memchr,4096,16384,33.39
+Zig cc,glibc,libc,memrchr,4096,16384,28.19
+Zig cc,glibc,libc,memmem-rare4,4096,16384,426.70
+Zig cc,glibc,libc,memcpy,4100,16368,34.20
+Zig cc,glibc,libc,mempcpy,4100,16368,34.08
+Zig cc,glibc,libc,memmove-overlap-backward,4100,16368,37.59
+Zig cc,glibc,libc,memmove-overlap-forward,4100,16368,39.26
+Zig cc,glibc,libc,memmove-disjoint-dst-after,4100,16368,35.24
+Zig cc,glibc,libc,memmove-disjoint-dst-before,4100,16368,37.72
+Zig cc,glibc,libc,memccpy,4100,16368,68.70
+Zig cc,glibc,libc,memset,4100,16368,59.42
+Zig cc,glibc,libc,memcmp,4100,16368,41.67
+Zig cc,glibc,libc,memcmp-first-diff,4100,16368,2.01
+Zig cc,glibc,libc,memcmp-middle-diff,4100,16368,19.16
+Zig cc,glibc,libc,memcmp-last-diff,4100,16368,35.74
+Zig cc,glibc,libc,memchr,4100,16368,33.00
+Zig cc,glibc,libc,memrchr,4100,16368,27.91
+Zig cc,glibc,libc,memmem-rare4,4100,16368,412.72
+Zig cc,glibc,libc,memcpy,65536,1024,1180.59
+Zig cc,glibc,libc,mempcpy,65536,1024,1174.54
+Zig cc,glibc,libc,memmove-overlap-backward,65536,1024,858.43
+Zig cc,glibc,libc,memmove-overlap-forward,65536,1024,873.28
+Zig cc,glibc,libc,memmove-disjoint-dst-after,65536,1024,1459.15
+Zig cc,glibc,libc,memmove-disjoint-dst-before,65536,1024,1238.31
+Zig cc,glibc,libc,memccpy,65536,1024,1880.50
+Zig cc,glibc,libc,memset,65536,1024,1287.75
+Zig cc,glibc,libc,memcmp,65536,1024,1271.22
+Zig cc,glibc,libc,memcmp-first-diff,65536,1024,2.03
+Zig cc,glibc,libc,memcmp-middle-diff,65536,1024,638.49
+Zig cc,glibc,libc,memcmp-last-diff,65536,1024,1258.17
+Zig cc,glibc,libc,memchr,65536,1024,619.86
+Zig cc,glibc,libc,memrchr,65536,1024,614.77
+Zig cc,glibc,libc,memmem-rare4,65536,1024,6411.67
+Zig cc,glibc,libc,memmem-needle-tail-4,65536,256,12143.21
+Zig cc,glibc,libc,memmem-periodic-absent-4,65536,256,250063.65
+Zig cc,glibc,libc,memmem-needle-tail-8,65536,256,5517.56
+Zig cc,glibc,libc,memmem-periodic-absent-8,65536,256,244082.65
+Zig cc,glibc,libc,memmem-needle-tail-12,65536,256,80738.88
+Zig cc,glibc,libc,memmem-periodic-absent-12,65536,256,244164.54
+Zig cc,glibc,libc,memmem-needle-tail-16,65536,256,34768.56
+Zig cc,glibc,libc,memmem-periodic-absent-16,65536,256,244137.63
+Zig cc,glibc,libc,memmem-needle-tail-24,65536,256,17001.57
+Zig cc,glibc,libc,memmem-periodic-absent-24,65536,256,249153.25
+Zig cc,glibc,libc,memmem-needle-tail-32,65536,256,10624.67
+Zig cc,glibc,libc,memmem-periodic-absent-32,65536,256,242285.87
+Zig cc,glibc,libc,memmem-needle-tail-64,65536,256,4613.63
+Zig cc,glibc,libc,memmem-periodic-absent-64,65536,256,241961.97
+Zig cc,glibc,libc,memmem-needle-tail-128,65536,256,2631.31
+Zig cc,glibc,libc,memmem-periodic-absent-128,65536,256,244774.56
+Zig cc,glibc,libc,memmem-needle-tail-256,65536,256,2611.36
+Zig cc,glibc,libc,memmem-periodic-absent-256,65536,256,248641.99
+Zig cc,glibc,nelibc,memcpy,36,1864135,3.34
+Zig cc,glibc,nelibc,mempcpy,36,1864135,3.75
+Zig cc,glibc,nelibc,memmove-overlap-backward,36,1864135,4.93
+Zig cc,glibc,nelibc,memmove-overlap-forward,36,1864135,4.43
+Zig cc,glibc,nelibc,memmove-disjoint-dst-after,36,1864135,2.71
+Zig cc,glibc,nelibc,memmove-disjoint-dst-before,36,1864135,2.45
+Zig cc,glibc,nelibc,memccpy,36,1864135,7.10
+Zig cc,glibc,nelibc,memset,36,1864135,2.01
+Zig cc,glibc,nelibc,memcmp,36,1864135,3.19
+Zig cc,glibc,nelibc,memcmp-first-diff,36,1864135,2.74
+Zig cc,glibc,nelibc,memcmp-middle-diff,36,1864135,2.69
+Zig cc,glibc,nelibc,memcmp-last-diff,36,1864135,3.20
+Zig cc,glibc,nelibc,memchr,36,1864135,3.22
+Zig cc,glibc,nelibc,memrchr,36,1864135,14.57
+Zig cc,glibc,nelibc,memmem-rare4,36,1864135,17.18
+Zig cc,glibc,nelibc,memcpy,64,1048576,2.45
+Zig cc,glibc,nelibc,mempcpy,64,1048576,2.94
+Zig cc,glibc,nelibc,memmove-overlap-backward,64,1048576,4.23
+Zig cc,glibc,nelibc,memmove-overlap-forward,64,1048576,4.42
+Zig cc,glibc,nelibc,memmove-disjoint-dst-after,64,1048576,2.69
+Zig cc,glibc,nelibc,memmove-disjoint-dst-before,64,1048576,2.46
+Zig cc,glibc,nelibc,memccpy,64,1048576,6.36
+Zig cc,glibc,nelibc,memset,64,1048576,1.96
+Zig cc,glibc,nelibc,memcmp,64,1048576,2.94
+Zig cc,glibc,nelibc,memcmp-first-diff,64,1048576,3.46
+Zig cc,glibc,nelibc,memcmp-middle-diff,64,1048576,3.55
+Zig cc,glibc,nelibc,memcmp-last-diff,64,1048576,3.55
+Zig cc,glibc,nelibc,memchr,64,1048576,2.94
+Zig cc,glibc,nelibc,memrchr,64,1048576,3.19
+Zig cc,glibc,nelibc,memmem-rare4,64,1048576,24.01
+Zig cc,glibc,nelibc,memcpy,132,508400,6.63
+Zig cc,glibc,nelibc,mempcpy,132,508400,5.50
+Zig cc,glibc,nelibc,memmove-overlap-backward,132,508400,6.14
+Zig cc,glibc,nelibc,memmove-overlap-forward,132,508400,5.39
+Zig cc,glibc,nelibc,memmove-disjoint-dst-after,132,508400,3.18
+Zig cc,glibc,nelibc,memmove-disjoint-dst-before,132,508400,3.18
+Zig cc,glibc,nelibc,memccpy,132,508400,10.71
+Zig cc,glibc,nelibc,memset,132,508400,3.43
+Zig cc,glibc,nelibc,memcmp,132,508400,6.12
+Zig cc,glibc,nelibc,memcmp-first-diff,132,508400,2.94
+Zig cc,glibc,nelibc,memcmp-middle-diff,132,508400,5.88
+Zig cc,glibc,nelibc,memcmp-last-diff,132,508400,6.12
+Zig cc,glibc,nelibc,memchr,132,508400,7.59
+Zig cc,glibc,nelibc,memrchr,132,508400,6.12
+Zig cc,glibc,nelibc,memmem-rare4,132,508400,12.80
+Zig cc,glibc,nelibc,memcpy,4096,16384,53.12
+Zig cc,glibc,nelibc,mempcpy,4096,16384,53.63
+Zig cc,glibc,nelibc,memmove-overlap-backward,4096,16384,38.61
+Zig cc,glibc,nelibc,memmove-overlap-forward,4096,16384,34.10
+Zig cc,glibc,nelibc,memmove-disjoint-dst-after,4096,16384,68.93
+Zig cc,glibc,nelibc,memmove-disjoint-dst-before,4096,16384,32.15
+Zig cc,glibc,nelibc,memccpy,4096,16384,87.44
+Zig cc,glibc,nelibc,memset,4096,16384,54.85
+Zig cc,glibc,nelibc,memcmp,4096,16384,47.53
+Zig cc,glibc,nelibc,memcmp-first-diff,4096,16384,2.94
+Zig cc,glibc,nelibc,memcmp-middle-diff,4096,16384,24.47
+Zig cc,glibc,nelibc,memcmp-last-diff,4096,16384,50.46
+Zig cc,glibc,nelibc,memchr,4096,16384,33.48
+Zig cc,glibc,nelibc,memrchr,4096,16384,34.35
+Zig cc,glibc,nelibc,memmem-rare4,4096,16384,41.45
+Zig cc,glibc,nelibc,memcpy,4100,16368,54.60
+Zig cc,glibc,nelibc,mempcpy,4100,16368,55.14
+Zig cc,glibc,nelibc,memmove-overlap-backward,4100,16368,40.50
+Zig cc,glibc,nelibc,memmove-overlap-forward,4100,16368,34.50
+Zig cc,glibc,nelibc,memmove-disjoint-dst-after,4100,16368,74.83
+Zig cc,glibc,nelibc,memmove-disjoint-dst-before,4100,16368,33.94
+Zig cc,glibc,nelibc,memccpy,4100,16368,96.41
+Zig cc,glibc,nelibc,memset,4100,16368,57.38
+Zig cc,glibc,nelibc,memcmp,4100,16368,49.85
+Zig cc,glibc,nelibc,memcmp-first-diff,4100,16368,3.01
+Zig cc,glibc,nelibc,memcmp-middle-diff,4100,16368,25.08
+Zig cc,glibc,nelibc,memcmp-last-diff,4100,16368,49.89
+Zig cc,glibc,nelibc,memchr,4100,16368,34.53
+Zig cc,glibc,nelibc,memrchr,4100,16368,35.20
+Zig cc,glibc,nelibc,memmem-rare4,4100,16368,42.73
+Zig cc,glibc,nelibc,memcpy,65536,1024,1529.05
+Zig cc,glibc,nelibc,mempcpy,65536,1024,1425.28
+Zig cc,glibc,nelibc,memmove-overlap-backward,65536,1024,864.00
+Zig cc,glibc,nelibc,memmove-overlap-forward,65536,1024,892.89
+Zig cc,glibc,nelibc,memmove-disjoint-dst-after,65536,1024,1551.25
+Zig cc,glibc,nelibc,memmove-disjoint-dst-before,65536,1024,1416.17
+Zig cc,glibc,nelibc,memccpy,65536,1024,2153.68
+Zig cc,glibc,nelibc,memset,65536,1024,1255.04
+Zig cc,glibc,nelibc,memcmp,65536,1024,1749.70
+Zig cc,glibc,nelibc,memcmp-first-diff,65536,1024,3.28
+Zig cc,glibc,nelibc,memcmp-middle-diff,65536,1024,873.47
+Zig cc,glibc,nelibc,memcmp-last-diff,65536,1024,1734.10
+Zig cc,glibc,nelibc,memchr,65536,1024,692.16
+Zig cc,glibc,nelibc,memrchr,65536,1024,682.79
+Zig cc,glibc,nelibc,memmem-rare4,65536,1024,708.27
+Zig cc,glibc,nelibc,memmem-needle-tail-4,65536,256,702.36
+Zig cc,glibc,nelibc,memmem-periodic-absent-4,65536,256,687.39
+Zig cc,glibc,nelibc,memmem-needle-tail-8,65536,256,1869.47
+Zig cc,glibc,nelibc,memmem-periodic-absent-8,65536,256,1861.68
+Zig cc,glibc,nelibc,memmem-needle-tail-12,65536,256,1863.34
+Zig cc,glibc,nelibc,memmem-periodic-absent-12,65536,256,1864.81
+Zig cc,glibc,nelibc,memmem-needle-tail-16,65536,256,1864.36
+Zig cc,glibc,nelibc,memmem-periodic-absent-16,65536,256,1861.02
+Zig cc,glibc,nelibc,memmem-needle-tail-24,65536,256,1859.44
+Zig cc,glibc,nelibc,memmem-periodic-absent-24,65536,256,1849.36
+Zig cc,glibc,nelibc,memmem-needle-tail-32,65536,256,1855.30
+Zig cc,glibc,nelibc,memmem-periodic-absent-32,65536,256,1851.94
+Zig cc,glibc,nelibc,memmem-needle-tail-64,65536,256,1016.16
+Zig cc,glibc,nelibc,memmem-periodic-absent-64,65536,256,676.47
+Zig cc,glibc,nelibc,memmem-needle-tail-128,65536,256,1069.90
+Zig cc,glibc,nelibc,memmem-periodic-absent-128,65536,256,694.77
+Zig cc,glibc,nelibc,memmem-needle-tail-256,65536,256,946.81
+Zig cc,glibc,nelibc,memmem-periodic-absent-256,65536,256,681.12
+GCC,glibc,libc,memcpy,36,1864135,2.39
+GCC,glibc,libc,mempcpy,36,1864135,2.40
+GCC,glibc,libc,memmove-overlap-backward,36,1864135,4.26
+GCC,glibc,libc,memmove-overlap-forward,36,1864135,4.26
+GCC,glibc,libc,memmove-disjoint-dst-after,36,1864135,1.35
+GCC,glibc,libc,memmove-disjoint-dst-before,36,1864135,1.35
+GCC,glibc,libc,memccpy,36,1864135,4.93
+GCC,glibc,libc,memset,36,1864135,1.51
+GCC,glibc,libc,memcmp,36,1864135,1.71
+GCC,glibc,libc,memcmp-first-diff,36,1864135,1.98
+GCC,glibc,libc,memcmp-middle-diff,36,1864135,1.98
+GCC,glibc,libc,memcmp-last-diff,36,1864135,1.96
+GCC,glibc,libc,memchr,36,1864135,2.45
+GCC,glibc,libc,memrchr,36,1864135,2.85
+GCC,glibc,libc,memmem-rare4,36,1864135,20.48
+GCC,glibc,libc,memcpy,64,1048576,1.53
+GCC,glibc,libc,mempcpy,64,1048576,1.51
+GCC,glibc,libc,memmove-overlap-backward,64,1048576,4.32
+GCC,glibc,libc,memmove-overlap-forward,64,1048576,4.63
+GCC,glibc,libc,memmove-disjoint-dst-after,64,1048576,1.42
+GCC,glibc,libc,memmove-disjoint-dst-before,64,1048576,1.38
+GCC,glibc,libc,memccpy,64,1048576,5.05
+GCC,glibc,libc,memset,64,1048576,1.54
+GCC,glibc,libc,memcmp,64,1048576,1.78
+GCC,glibc,libc,memcmp-first-diff,64,1048576,1.96
+GCC,glibc,libc,memcmp-middle-diff,64,1048576,1.96
+GCC,glibc,libc,memcmp-last-diff,64,1048576,2.02
+GCC,glibc,libc,memchr,64,1048576,2.48
+GCC,glibc,libc,memrchr,64,1048576,2.75
+GCC,glibc,libc,memmem-rare4,64,1048576,26.55
+GCC,glibc,libc,memcpy,132,508400,5.31
+GCC,glibc,libc,mempcpy,132,508400,5.28
+GCC,glibc,libc,memmove-overlap-backward,132,508400,6.74
+GCC,glibc,libc,memmove-overlap-forward,132,508400,6.50
+GCC,glibc,libc,memmove-disjoint-dst-after,132,508400,3.18
+GCC,glibc,libc,memmove-disjoint-dst-before,132,508400,2.70
+GCC,glibc,libc,memccpy,132,508400,7.44
+GCC,glibc,libc,memset,132,508400,2.82
+GCC,glibc,libc,memcmp,132,508400,3.06
+GCC,glibc,libc,memcmp-first-diff,132,508400,2.02
+GCC,glibc,libc,memcmp-middle-diff,132,508400,2.20
+GCC,glibc,libc,memcmp-last-diff,132,508400,4.21
+GCC,glibc,libc,memchr,132,508400,3.18
+GCC,glibc,libc,memrchr,132,508400,2.94
+GCC,glibc,libc,memmem-rare4,132,508400,29.63
+GCC,glibc,libc,memcpy,4096,16384,32.30
+GCC,glibc,libc,mempcpy,4096,16384,32.36
+GCC,glibc,libc,memmove-overlap-backward,4096,16384,36.04
+GCC,glibc,libc,memmove-overlap-forward,4096,16384,36.77
+GCC,glibc,libc,memmove-disjoint-dst-after,4096,16384,37.35
+GCC,glibc,libc,memmove-disjoint-dst-before,4096,16384,36.23
+GCC,glibc,libc,memccpy,4096,16384,65.57
+GCC,glibc,libc,memset,4096,16384,37.02
+GCC,glibc,libc,memcmp,4096,16384,33.25
+GCC,glibc,libc,memcmp-first-diff,4096,16384,1.96
+GCC,glibc,libc,memcmp-middle-diff,4096,16384,18.69
+GCC,glibc,libc,memcmp-last-diff,4096,16384,33.77
+GCC,glibc,libc,memchr,4096,16384,26.62
+GCC,glibc,libc,memrchr,4096,16384,26.93
+GCC,glibc,libc,memmem-rare4,4096,16384,412.69
+GCC,glibc,libc,memcpy,4100,16368,32.41
+GCC,glibc,libc,mempcpy,4100,16368,32.37
+GCC,glibc,libc,memmove-overlap-backward,4100,16368,36.18
+GCC,glibc,libc,memmove-overlap-forward,4100,16368,37.19
+GCC,glibc,libc,memmove-disjoint-dst-after,4100,16368,35.90
+GCC,glibc,libc,memmove-disjoint-dst-before,4100,16368,35.16
+GCC,glibc,libc,memccpy,4100,16368,64.12
+GCC,glibc,libc,memset,4100,16368,38.23
+GCC,glibc,libc,memcmp,4100,16368,37.51
+GCC,glibc,libc,memcmp-first-diff,4100,16368,1.96
+GCC,glibc,libc,memcmp-middle-diff,4100,16368,18.68
+GCC,glibc,libc,memcmp-last-diff,4100,16368,33.58
+GCC,glibc,libc,memchr,4100,16368,32.40
+GCC,glibc,libc,memrchr,4100,16368,27.30
+GCC,glibc,libc,memmem-rare4,4100,16368,409.14
+GCC,glibc,libc,memcpy,65536,1024,1161.71
+GCC,glibc,libc,mempcpy,65536,1024,1134.52
+GCC,glibc,libc,memmove-overlap-backward,65536,1024,839.53
+GCC,glibc,libc,memmove-overlap-forward,65536,1024,858.32
+GCC,glibc,libc,memmove-disjoint-dst-after,65536,1024,1443.07
+GCC,glibc,libc,memmove-disjoint-dst-before,65536,1024,1160.43
+GCC,glibc,libc,memccpy,65536,1024,1825.47
+GCC,glibc,libc,memset,65536,1024,818.37
+GCC,glibc,libc,memcmp,65536,1024,1203.15
+GCC,glibc,libc,memcmp-first-diff,65536,1024,1.97
+GCC,glibc,libc,memcmp-middle-diff,65536,1024,615.66
+GCC,glibc,libc,memcmp-last-diff,65536,1024,1205.57
+GCC,glibc,libc,memchr,65536,1024,587.88
+GCC,glibc,libc,memrchr,65536,1024,582.25
+GCC,glibc,libc,memmem-rare4,65536,1024,6161.99
+GCC,glibc,libc,memmem-needle-tail-4,65536,256,12139.46
+GCC,glibc,libc,memmem-periodic-absent-4,65536,256,242861.64
+GCC,glibc,libc,memmem-needle-tail-8,65536,256,5274.53
+GCC,glibc,libc,memmem-periodic-absent-8,65536,256,241837.51
+GCC,glibc,libc,memmem-needle-tail-12,65536,256,81045.32
+GCC,glibc,libc,memmem-periodic-absent-12,65536,256,246903.56
+GCC,glibc,libc,memmem-needle-tail-16,65536,256,34563.55
+GCC,glibc,libc,memmem-periodic-absent-16,65536,256,243622.16
+GCC,glibc,libc,memmem-needle-tail-24,65536,256,16472.08
+GCC,glibc,libc,memmem-periodic-absent-24,65536,256,244697.79
+GCC,glibc,libc,memmem-needle-tail-32,65536,256,10764.38
+GCC,glibc,libc,memmem-periodic-absent-32,65536,256,242991.90
+GCC,glibc,libc,memmem-needle-tail-64,65536,256,4743.00
+GCC,glibc,libc,memmem-periodic-absent-64,65536,256,254176.33
+GCC,glibc,libc,memmem-needle-tail-128,65536,256,2714.81
+GCC,glibc,libc,memmem-periodic-absent-128,65536,256,247556.92
+GCC,glibc,libc,memmem-needle-tail-256,65536,256,2560.33
+GCC,glibc,libc,memmem-periodic-absent-256,65536,256,242330.41
+GCC,glibc,nelibc,memcpy,36,1864135,2.97
+GCC,glibc,nelibc,mempcpy,36,1864135,3.59
+GCC,glibc,nelibc,memmove-overlap-backward,36,1864135,4.85
+GCC,glibc,nelibc,memmove-overlap-forward,36,1864135,4.95
+GCC,glibc,nelibc,memmove-disjoint-dst-after,36,1864135,2.74
+GCC,glibc,nelibc,memmove-disjoint-dst-before,36,1864135,3.12
+GCC,glibc,nelibc,memccpy,36,1864135,6.22
+GCC,glibc,nelibc,memset,36,1864135,2.24
+GCC,glibc,nelibc,memcmp,36,1864135,3.00
+GCC,glibc,nelibc,memcmp-first-diff,36,1864135,2.52
+GCC,glibc,nelibc,memcmp-middle-diff,36,1864135,2.48
+GCC,glibc,nelibc,memcmp-last-diff,36,1864135,2.97
+GCC,glibc,nelibc,memchr,36,1864135,3.34
+GCC,glibc,nelibc,memrchr,36,1864135,8.51
+GCC,glibc,nelibc,memmem-rare4,36,1864135,11.26
+GCC,glibc,nelibc,memcpy,64,1048576,2.48
+GCC,glibc,nelibc,mempcpy,64,1048576,2.79
+GCC,glibc,nelibc,memmove-overlap-backward,64,1048576,4.69
+GCC,glibc,nelibc,memmove-overlap-forward,64,1048576,4.52
+GCC,glibc,nelibc,memmove-disjoint-dst-after,64,1048576,2.73
+GCC,glibc,nelibc,memmove-disjoint-dst-before,64,1048576,2.48
+GCC,glibc,nelibc,memccpy,64,1048576,5.96
+GCC,glibc,nelibc,memset,64,1048576,2.35
+GCC,glibc,nelibc,memcmp,64,1048576,2.81
+GCC,glibc,nelibc,memcmp-first-diff,64,1048576,3.35
+GCC,glibc,nelibc,memcmp-middle-diff,64,1048576,3.52
+GCC,glibc,nelibc,memcmp-last-diff,64,1048576,3.51
+GCC,glibc,nelibc,memchr,64,1048576,3.01
+GCC,glibc,nelibc,memrchr,64,1048576,3.51
+GCC,glibc,nelibc,memmem-rare4,64,1048576,13.36
+GCC,glibc,nelibc,memcpy,132,508400,5.36
+GCC,glibc,nelibc,mempcpy,132,508400,6.02
+GCC,glibc,nelibc,memmove-overlap-backward,132,508400,5.66
+GCC,glibc,nelibc,memmove-overlap-forward,132,508400,5.61
+GCC,glibc,nelibc,memmove-disjoint-dst-after,132,508400,3.51
+GCC,glibc,nelibc,memmove-disjoint-dst-before,132,508400,4.40
+GCC,glibc,nelibc,memccpy,132,508400,10.96
+GCC,glibc,nelibc,memset,132,508400,2.69
+GCC,glibc,nelibc,memcmp,132,508400,6.61
+GCC,glibc,nelibc,memcmp-first-diff,132,508400,2.76
+GCC,glibc,nelibc,memcmp-middle-diff,132,508400,6.03
+GCC,glibc,nelibc,memcmp-last-diff,132,508400,6.32
+GCC,glibc,nelibc,memchr,132,508400,7.82
+GCC,glibc,nelibc,memrchr,132,508400,6.37
+GCC,glibc,nelibc,memmem-rare4,132,508400,13.39
+GCC,glibc,nelibc,memcpy,4096,16384,31.63
+GCC,glibc,nelibc,mempcpy,4096,16384,32.36
+GCC,glibc,nelibc,memmove-overlap-backward,4096,16384,42.90
+GCC,glibc,nelibc,memmove-overlap-forward,4096,16384,31.87
+GCC,glibc,nelibc,memmove-disjoint-dst-after,4096,16384,66.00
+GCC,glibc,nelibc,memmove-disjoint-dst-before,4096,16384,32.11
+GCC,glibc,nelibc,memccpy,4096,16384,70.31
+GCC,glibc,nelibc,memset,4096,16384,36.51
+GCC,glibc,nelibc,memcmp,4096,16384,32.50
+GCC,glibc,nelibc,memcmp-first-diff,4096,16384,2.69
+GCC,glibc,nelibc,memcmp-middle-diff,4096,16384,17.84
+GCC,glibc,nelibc,memcmp-last-diff,4096,16384,35.69
+GCC,glibc,nelibc,memchr,4096,16384,31.62
+GCC,glibc,nelibc,memrchr,4096,16384,32.11
+GCC,glibc,nelibc,memmem-rare4,4096,16384,39.70
+GCC,glibc,nelibc,memcpy,4100,16368,33.58
+GCC,glibc,nelibc,mempcpy,4100,16368,34.34
+GCC,glibc,nelibc,memmove-overlap-backward,4100,16368,43.74
+GCC,glibc,nelibc,memmove-overlap-forward,4100,16368,34.25
+GCC,glibc,nelibc,memmove-disjoint-dst-after,4100,16368,69.50
+GCC,glibc,nelibc,memmove-disjoint-dst-before,4100,16368,32.67
+GCC,glibc,nelibc,memccpy,4100,16368,73.64
+GCC,glibc,nelibc,memset,4100,16368,37.73
+GCC,glibc,nelibc,memcmp,4100,16368,34.30
+GCC,glibc,nelibc,memcmp-first-diff,4100,16368,2.69
+GCC,glibc,nelibc,memcmp-middle-diff,4100,16368,17.81
+GCC,glibc,nelibc,memcmp-last-diff,4100,16368,34.35
+GCC,glibc,nelibc,memchr,4100,16368,32.52
+GCC,glibc,nelibc,memrchr,4100,16368,34.61
+GCC,glibc,nelibc,memmem-rare4,4100,16368,39.86
+GCC,glibc,nelibc,memcpy,65536,1024,1209.19
+GCC,glibc,nelibc,mempcpy,65536,1024,1206.22
+GCC,glibc,nelibc,memmove-overlap-backward,65536,1024,845.43
+GCC,glibc,nelibc,memmove-overlap-forward,65536,1024,851.93
+GCC,glibc,nelibc,memmove-disjoint-dst-after,65536,1024,1484.77
+GCC,glibc,nelibc,memmove-disjoint-dst-before,65536,1024,1322.77
+GCC,glibc,nelibc,memccpy,65536,1024,1933.45
+GCC,glibc,nelibc,memset,65536,1024,842.77
+GCC,glibc,nelibc,memcmp,65536,1024,1332.35
+GCC,glibc,nelibc,memcmp-first-diff,65536,1024,2.96
+GCC,glibc,nelibc,memcmp-middle-diff,65536,1024,649.14
+GCC,glibc,nelibc,memcmp-last-diff,65536,1024,1352.98
+GCC,glibc,nelibc,memchr,65536,1024,617.02
+GCC,glibc,nelibc,memrchr,65536,1024,621.83
+GCC,glibc,nelibc,memmem-rare4,65536,1024,634.70
+GCC,glibc,nelibc,memmem-needle-tail-4,65536,256,630.88
+GCC,glibc,nelibc,memmem-periodic-absent-4,65536,256,626.91
+GCC,glibc,nelibc,memmem-needle-tail-8,65536,256,1820.42
+GCC,glibc,nelibc,memmem-periodic-absent-8,65536,256,1824.29
+GCC,glibc,nelibc,memmem-needle-tail-12,65536,256,1827.51
+GCC,glibc,nelibc,memmem-periodic-absent-12,65536,256,1818.96
+GCC,glibc,nelibc,memmem-needle-tail-16,65536,256,1819.98
+GCC,glibc,nelibc,memmem-periodic-absent-16,65536,256,1942.17
+GCC,glibc,nelibc,memmem-needle-tail-24,65536,256,1819.82
+GCC,glibc,nelibc,memmem-periodic-absent-24,65536,256,1938.96
+GCC,glibc,nelibc,memmem-needle-tail-32,65536,256,1817.39
+GCC,glibc,nelibc,memmem-periodic-absent-32,65536,256,1808.49
+GCC,glibc,nelibc,memmem-needle-tail-64,65536,256,986.66
+GCC,glibc,nelibc,memmem-periodic-absent-64,65536,256,615.01
+GCC,glibc,nelibc,memmem-needle-tail-128,65536,256,970.60
+GCC,glibc,nelibc,memmem-periodic-absent-128,65536,256,617.12
+GCC,glibc,nelibc,memmem-needle-tail-256,65536,256,803.88
+GCC,glibc,nelibc,memmem-periodic-absent-256,65536,256,621.71
+Zig cc,musl,libc,memcpy,36,1864135,3.51
+Zig cc,musl,libc,mempcpy,36,1864135,10.93
+Zig cc,musl,libc,memmove-overlap-backward,36,1864135,6.57
+Zig cc,musl,libc,memmove-overlap-forward,36,1864135,6.78
+Zig cc,musl,libc,memmove-disjoint-dst-after,36,1864135,3.05
+Zig cc,musl,libc,memmove-disjoint-dst-before,36,1864135,3.21
+Zig cc,musl,libc,memccpy,36,1864135,15.68
+Zig cc,musl,libc,memset,36,1864135,2.69
+Zig cc,musl,libc,memcmp,36,1864135,19.27
+Zig cc,musl,libc,memcmp-first-diff,36,1864135,1.96
+Zig cc,musl,libc,memcmp-middle-diff,36,1864135,11.30
+Zig cc,musl,libc,memcmp-last-diff,36,1864135,19.65
+Zig cc,musl,libc,memchr,36,1864135,11.37
+Zig cc,musl,libc,memrchr,36,1864135,20.25
+Zig cc,musl,libc,memmem-rare4,36,1864135,57.52
+Zig cc,musl,libc,memcpy,64,1048576,3.40
+Zig cc,musl,libc,mempcpy,64,1048576,17.82
+Zig cc,musl,libc,memmove-overlap-backward,64,1048576,6.27
+Zig cc,musl,libc,memmove-overlap-forward,64,1048576,6.39
+Zig cc,musl,libc,memmove-disjoint-dst-after,64,1048576,4.17
+Zig cc,musl,libc,memmove-disjoint-dst-before,64,1048576,4.90
+Zig cc,musl,libc,memccpy,64,1048576,24.23
+Zig cc,musl,libc,memset,64,1048576,2.94
+Zig cc,musl,libc,memcmp,64,1048576,33.32
+Zig cc,musl,libc,memcmp-first-diff,64,1048576,1.96
+Zig cc,musl,libc,memcmp-middle-diff,64,1048576,18.29
+Zig cc,musl,libc,memcmp-last-diff,64,1048576,36.08
+Zig cc,musl,libc,memchr,64,1048576,20.95
+Zig cc,musl,libc,memrchr,64,1048576,34.86
+Zig cc,musl,libc,memmem-rare4,64,1048576,91.16
+Zig cc,musl,libc,memcpy,132,508400,4.28
+Zig cc,musl,libc,mempcpy,132,508400,39.15
+Zig cc,musl,libc,memmove-overlap-backward,132,508400,7.53
+Zig cc,musl,libc,memmove-overlap-forward,132,508400,7.49
+Zig cc,musl,libc,memmove-disjoint-dst-after,132,508400,5.14
+Zig cc,musl,libc,memmove-disjoint-dst-before,132,508400,5.63
+Zig cc,musl,libc,memccpy,132,508400,46.50
+Zig cc,musl,libc,memset,132,508400,4.30
+Zig cc,musl,libc,memcmp,132,508400,70.80
+Zig cc,musl,libc,memcmp-first-diff,132,508400,2.02
+Zig cc,musl,libc,memcmp-middle-diff,132,508400,35.00
+Zig cc,musl,libc,memcmp-last-diff,132,508400,72.60
+Zig cc,musl,libc,memchr,132,508400,48.92
+Zig cc,musl,libc,memrchr,132,508400,74.92
+Zig cc,musl,libc,memmem-rare4,132,508400,172.98
+Zig cc,musl,libc,memcpy,4096,16384,65.56
+Zig cc,musl,libc,mempcpy,4096,16384,1017.51
+Zig cc,musl,libc,memmove-overlap-backward,4096,16384,67.59
+Zig cc,musl,libc,memmove-overlap-forward,4096,16384,88.72
+Zig cc,musl,libc,memmove-disjoint-dst-after,4096,16384,65.57
+Zig cc,musl,libc,memmove-disjoint-dst-before,4096,16384,85.49
+Zig cc,musl,libc,memccpy,4096,16384,1143.17
+Zig cc,musl,libc,memset,4096,16384,63.17
+Zig cc,musl,libc,memcmp,4096,16384,2029.23
+Zig cc,musl,libc,memcmp-first-diff,4096,16384,1.96
+Zig cc,musl,libc,memcmp-middle-diff,4096,16384,1012.55
+Zig cc,musl,libc,memcmp-last-diff,4096,16384,2023.19
+Zig cc,musl,libc,memchr,4096,16384,1024.33
+Zig cc,musl,libc,memrchr,4096,16384,2029.86
+Zig cc,musl,libc,memmem-rare4,4096,16384,4904.62
+Zig cc,musl,libc,memcpy,4100,16368,65.94
+Zig cc,musl,libc,mempcpy,4100,16368,1058.47
+Zig cc,musl,libc,memmove-overlap-backward,4100,16368,70.13
+Zig cc,musl,libc,memmove-overlap-forward,4100,16368,90.95
+Zig cc,musl,libc,memmove-disjoint-dst-after,4100,16368,67.65
+Zig cc,musl,libc,memmove-disjoint-dst-before,4100,16368,87.64
+Zig cc,musl,libc,memccpy,4100,16368,1152.14
+Zig cc,musl,libc,memset,4100,16368,66.20
+Zig cc,musl,libc,memcmp,4100,16368,2033.28
+Zig cc,musl,libc,memcmp-first-diff,4100,16368,1.96
+Zig cc,musl,libc,memcmp-middle-diff,4100,16368,1031.58
+Zig cc,musl,libc,memcmp-last-diff,4100,16368,2021.57
+Zig cc,musl,libc,memchr,4100,16368,1020.36
+Zig cc,musl,libc,memrchr,4100,16368,2027.52
+Zig cc,musl,libc,memmem-rare4,4100,16368,4938.13
+Zig cc,musl,libc,memcpy,65536,1024,1648.22
+Zig cc,musl,libc,mempcpy,65536,1024,19804.93
+Zig cc,musl,libc,memmove-overlap-backward,65536,1024,1429.74
+Zig cc,musl,libc,memmove-overlap-forward,65536,1024,1584.06
+Zig cc,musl,libc,memmove-disjoint-dst-after,65536,1024,1575.04
+Zig cc,musl,libc,memmove-disjoint-dst-before,65536,1024,1983.37
+Zig cc,musl,libc,memccpy,65536,1024,20547.64
+Zig cc,musl,libc,memset,65536,1024,1367.31
+Zig cc,musl,libc,memcmp,65536,1024,32222.06
+Zig cc,musl,libc,memcmp-first-diff,65536,1024,1.97
+Zig cc,musl,libc,memcmp-middle-diff,65536,1024,16083.92
+Zig cc,musl,libc,memcmp-last-diff,65536,1024,32725.73
+Zig cc,musl,libc,memchr,65536,1024,16289.53
+Zig cc,musl,libc,memrchr,65536,1024,32602.19
+Zig cc,musl,libc,memmem-rare4,65536,1024,78159.23
+Zig cc,musl,libc,memmem-needle-tail-4,65536,256,159918.89
+Zig cc,musl,libc,memmem-periodic-absent-4,65536,256,156845.98
+Zig cc,musl,libc,memmem-needle-tail-8,65536,256,29292.62
+Zig cc,musl,libc,memmem-periodic-absent-8,65536,256,233749.55
+Zig cc,musl,libc,memmem-needle-tail-12,65536,256,19139.24
+Zig cc,musl,libc,memmem-periodic-absent-12,65536,256,232486.37
+Zig cc,musl,libc,memmem-needle-tail-16,65536,256,14364.77
+Zig cc,musl,libc,memmem-periodic-absent-16,65536,256,233319.58
+Zig cc,musl,libc,memmem-needle-tail-24,65536,256,9060.77
+Zig cc,musl,libc,memmem-periodic-absent-24,65536,256,242305.94
+Zig cc,musl,libc,memmem-needle-tail-32,65536,256,7056.60
+Zig cc,musl,libc,memmem-periodic-absent-32,65536,256,245232.32
+Zig cc,musl,libc,memmem-needle-tail-64,65536,256,4356.02
+Zig cc,musl,libc,memmem-periodic-absent-64,65536,256,272265.63
+Zig cc,musl,libc,memmem-needle-tail-128,65536,256,2258.45
+Zig cc,musl,libc,memmem-periodic-absent-128,65536,256,371033.85
+Zig cc,musl,libc,memmem-needle-tail-256,65536,256,1229.57
+Zig cc,musl,libc,memmem-periodic-absent-256,65536,256,620495.36
+Zig cc,musl,nelibc,memcpy,36,1864135,3.02
+Zig cc,musl,nelibc,mempcpy,36,1864135,3.84
+Zig cc,musl,nelibc,memmove-overlap-backward,36,1864135,5.58
+Zig cc,musl,nelibc,memmove-overlap-forward,36,1864135,4.43
+Zig cc,musl,nelibc,memmove-disjoint-dst-after,36,1864135,2.45
+Zig cc,musl,nelibc,memmove-disjoint-dst-before,36,1864135,2.20
+Zig cc,musl,nelibc,memccpy,36,1864135,7.01
+Zig cc,musl,nelibc,memset,36,1864135,1.96
+Zig cc,musl,nelibc,memcmp,36,1864135,3.20
+Zig cc,musl,nelibc,memcmp-first-diff,36,1864135,2.74
+Zig cc,musl,nelibc,memcmp-middle-diff,36,1864135,2.70
+Zig cc,musl,nelibc,memcmp-last-diff,36,1864135,3.28
+Zig cc,musl,nelibc,memchr,36,1864135,3.29
+Zig cc,musl,nelibc,memrchr,36,1864135,15.05
+Zig cc,musl,nelibc,memmem-rare4,36,1864135,13.94
+Zig cc,musl,nelibc,memcpy,64,1048576,2.45
+Zig cc,musl,nelibc,mempcpy,64,1048576,3.92
+Zig cc,musl,nelibc,memmove-overlap-backward,64,1048576,4.26
+Zig cc,musl,nelibc,memmove-overlap-forward,64,1048576,4.42
+Zig cc,musl,nelibc,memmove-disjoint-dst-after,64,1048576,2.47
+Zig cc,musl,nelibc,memmove-disjoint-dst-before,64,1048576,2.28
+Zig cc,musl,nelibc,memccpy,64,1048576,5.97
+Zig cc,musl,nelibc,memset,64,1048576,1.96
+Zig cc,musl,nelibc,memcmp,64,1048576,3.04
+Zig cc,musl,nelibc,memcmp-first-diff,64,1048576,3.51
+Zig cc,musl,nelibc,memcmp-middle-diff,64,1048576,3.55
+Zig cc,musl,nelibc,memcmp-last-diff,64,1048576,3.55
+Zig cc,musl,nelibc,memchr,64,1048576,3.06
+Zig cc,musl,nelibc,memrchr,64,1048576,3.28
+Zig cc,musl,nelibc,memmem-rare4,64,1048576,17.62
+Zig cc,musl,nelibc,memcpy,132,508400,6.86
+Zig cc,musl,nelibc,mempcpy,132,508400,6.11
+Zig cc,musl,nelibc,memmove-overlap-backward,132,508400,6.90
+Zig cc,musl,nelibc,memmove-overlap-forward,132,508400,5.20
+Zig cc,musl,nelibc,memmove-disjoint-dst-after,132,508400,3.30
+Zig cc,musl,nelibc,memmove-disjoint-dst-before,132,508400,3.32
+Zig cc,musl,nelibc,memccpy,132,508400,11.17
+Zig cc,musl,nelibc,memset,132,508400,3.43
+Zig cc,musl,nelibc,memcmp,132,508400,6.67
+Zig cc,musl,nelibc,memcmp-first-diff,132,508400,3.00
+Zig cc,musl,nelibc,memcmp-middle-diff,132,508400,5.88
+Zig cc,musl,nelibc,memcmp-last-diff,132,508400,6.26
+Zig cc,musl,nelibc,memchr,132,508400,7.60
+Zig cc,musl,nelibc,memrchr,132,508400,6.12
+Zig cc,musl,nelibc,memmem-rare4,132,508400,13.10
+Zig cc,musl,nelibc,memcpy,4096,16384,52.91
+Zig cc,musl,nelibc,mempcpy,4096,16384,53.64
+Zig cc,musl,nelibc,memmove-overlap-backward,4096,16384,39.19
+Zig cc,musl,nelibc,memmove-overlap-forward,4096,16384,32.12
+Zig cc,musl,nelibc,memmove-disjoint-dst-after,4096,16384,61.93
+Zig cc,musl,nelibc,memmove-disjoint-dst-before,4096,16384,32.12
+Zig cc,musl,nelibc,memccpy,4096,16384,86.77
+Zig cc,musl,nelibc,memset,4096,16384,59.26
+Zig cc,musl,nelibc,memcmp,4096,16384,47.52
+Zig cc,musl,nelibc,memcmp-first-diff,4096,16384,2.94
+Zig cc,musl,nelibc,memcmp-middle-diff,4096,16384,24.45
+Zig cc,musl,nelibc,memcmp-last-diff,4096,16384,50.46
+Zig cc,musl,nelibc,memchr,4096,16384,33.20
+Zig cc,musl,nelibc,memrchr,4096,16384,34.28
+Zig cc,musl,nelibc,memmem-rare4,4096,16384,41.98
+Zig cc,musl,nelibc,memcpy,4100,16368,54.36
+Zig cc,musl,nelibc,mempcpy,4100,16368,55.11
+Zig cc,musl,nelibc,memmove-overlap-backward,4100,16368,40.68
+Zig cc,musl,nelibc,memmove-overlap-forward,4100,16368,33.48
+Zig cc,musl,nelibc,memmove-disjoint-dst-after,4100,16368,65.87
+Zig cc,musl,nelibc,memmove-disjoint-dst-before,4100,16368,32.97
+Zig cc,musl,nelibc,memccpy,4100,16368,91.49
+Zig cc,musl,nelibc,memset,4100,16368,59.26
+Zig cc,musl,nelibc,memcmp,4100,16368,48.61
+Zig cc,musl,nelibc,memcmp-first-diff,4100,16368,2.94
+Zig cc,musl,nelibc,memcmp-middle-diff,4100,16368,24.53
+Zig cc,musl,nelibc,memcmp-last-diff,4100,16368,48.50
+Zig cc,musl,nelibc,memchr,4100,16368,34.91
+Zig cc,musl,nelibc,memrchr,4100,16368,36.24
+Zig cc,musl,nelibc,memmem-rare4,4100,16368,43.90
+Zig cc,musl,nelibc,memcpy,65536,1024,1443.73
+Zig cc,musl,nelibc,mempcpy,65536,1024,1415.30
+Zig cc,musl,nelibc,memmove-overlap-backward,65536,1024,837.07
+Zig cc,musl,nelibc,memmove-overlap-forward,65536,1024,827.59
+Zig cc,musl,nelibc,memmove-disjoint-dst-after,65536,1024,1513.85
+Zig cc,musl,nelibc,memmove-disjoint-dst-before,65536,1024,1336.24
+Zig cc,musl,nelibc,memccpy,65536,1024,2085.30
+Zig cc,musl,nelibc,memset,65536,1024,1094.96
+Zig cc,musl,nelibc,memcmp,65536,1024,1762.63
+Zig cc,musl,nelibc,memcmp-first-diff,65536,1024,3.20
+Zig cc,musl,nelibc,memcmp-middle-diff,65536,1024,854.03
+Zig cc,musl,nelibc,memcmp-last-diff,65536,1024,1780.11
+Zig cc,musl,nelibc,memchr,65536,1024,684.90
+Zig cc,musl,nelibc,memrchr,65536,1024,670.97
+Zig cc,musl,nelibc,memmem-rare4,65536,1024,689.82
+Zig cc,musl,nelibc,memmem-needle-tail-4,65536,256,679.76
+Zig cc,musl,nelibc,memmem-periodic-absent-4,65536,256,672.74
+Zig cc,musl,nelibc,memmem-needle-tail-8,65536,256,1828.77
+Zig cc,musl,nelibc,memmem-periodic-absent-8,65536,256,1829.09
+Zig cc,musl,nelibc,memmem-needle-tail-12,65536,256,1827.69
+Zig cc,musl,nelibc,memmem-periodic-absent-12,65536,256,1822.76
+Zig cc,musl,nelibc,memmem-needle-tail-16,65536,256,1823.77
+Zig cc,musl,nelibc,memmem-periodic-absent-16,65536,256,1826.03
+Zig cc,musl,nelibc,memmem-needle-tail-24,65536,256,1819.75
+Zig cc,musl,nelibc,memmem-periodic-absent-24,65536,256,1818.01
+Zig cc,musl,nelibc,memmem-needle-tail-32,65536,256,1937.53
+Zig cc,musl,nelibc,memmem-periodic-absent-32,65536,256,1816.64
+Zig cc,musl,nelibc,memmem-needle-tail-64,65536,256,785.16
+Zig cc,musl,nelibc,memmem-periodic-absent-64,65536,256,659.03
+Zig cc,musl,nelibc,memmem-needle-tail-128,65536,256,1041.83
+Zig cc,musl,nelibc,memmem-periodic-absent-128,65536,256,658.47
+Zig cc,musl,nelibc,memmem-needle-tail-256,65536,256,842.88
+Zig cc,musl,nelibc,memmem-periodic-absent-256,65536,256,659.94
+TinyCC,glibc,libc,memcpy,36,1864135,4.22
+TinyCC,glibc,libc,mempcpy,36,1864135,3.01
+TinyCC,glibc,libc,memmove-overlap-backward,36,1864135,4.88
+TinyCC,glibc,libc,memmove-overlap-forward,36,1864135,4.79
+TinyCC,glibc,libc,memmove-disjoint-dst-after,36,1864135,2.36
+TinyCC,glibc,libc,memmove-disjoint-dst-before,36,1864135,2.33
+TinyCC,glibc,libc,memccpy,36,1864135,5.82
+TinyCC,glibc,libc,memset,36,1864135,2.08
+TinyCC,glibc,libc,memcmp,36,1864135,2.84
+TinyCC,glibc,libc,memcmp-first-diff,36,1864135,3.03
+TinyCC,glibc,libc,memcmp-middle-diff,36,1864135,3.18
+TinyCC,glibc,libc,memcmp-last-diff,36,1864135,2.95
+TinyCC,glibc,libc,memchr,36,1864135,3.29
+TinyCC,glibc,libc,memrchr,36,1864135,3.06
+TinyCC,glibc,libc,memmem-rare4,36,1864135,23.06
+TinyCC,glibc,libc,memcpy,64,1048576,2.18
+TinyCC,glibc,libc,mempcpy,64,1048576,2.97
+TinyCC,glibc,libc,memmove-overlap-backward,64,1048576,4.19
+TinyCC,glibc,libc,memmove-overlap-forward,64,1048576,4.51
+TinyCC,glibc,libc,memmove-disjoint-dst-after,64,1048576,2.33
+TinyCC,glibc,libc,memmove-disjoint-dst-before,64,1048576,2.33
+TinyCC,glibc,libc,memccpy,64,1048576,5.97
+TinyCC,glibc,libc,memset,64,1048576,2.15
+TinyCC,glibc,libc,memcmp,64,1048576,2.80
+TinyCC,glibc,libc,memcmp-first-diff,64,1048576,3.16
+TinyCC,glibc,libc,memcmp-middle-diff,64,1048576,3.14
+TinyCC,glibc,libc,memcmp-last-diff,64,1048576,3.06
+TinyCC,glibc,libc,memchr,64,1048576,3.44
+TinyCC,glibc,libc,memrchr,64,1048576,3.40
+TinyCC,glibc,libc,memmem-rare4,64,1048576,27.68
+TinyCC,glibc,libc,memcpy,132,508400,5.79
+TinyCC,glibc,libc,mempcpy,132,508400,5.76
+TinyCC,glibc,libc,memmove-overlap-backward,132,508400,6.79
+TinyCC,glibc,libc,memmove-overlap-forward,132,508400,6.49
+TinyCC,glibc,libc,memmove-disjoint-dst-after,132,508400,3.71
+TinyCC,glibc,libc,memmove-disjoint-dst-before,132,508400,3.47
+TinyCC,glibc,libc,memccpy,132,508400,8.91
+TinyCC,glibc,libc,memset,132,508400,3.27
+TinyCC,glibc,libc,memcmp,132,508400,4.03
+TinyCC,glibc,libc,memcmp-first-diff,132,508400,2.98
+TinyCC,glibc,libc,memcmp-middle-diff,132,508400,3.29
+TinyCC,glibc,libc,memcmp-last-diff,132,508400,4.65
+TinyCC,glibc,libc,memchr,132,508400,3.96
+TinyCC,glibc,libc,memrchr,132,508400,3.91
+TinyCC,glibc,libc,memmem-rare4,132,508400,32.50
+TinyCC,glibc,libc,memcpy,4096,16384,33.88
+TinyCC,glibc,libc,mempcpy,4096,16384,34.57
+TinyCC,glibc,libc,memmove-overlap-backward,4096,16384,36.38
+TinyCC,glibc,libc,memmove-overlap-forward,4096,16384,37.41
+TinyCC,glibc,libc,memmove-disjoint-dst-after,4096,16384,36.43
+TinyCC,glibc,libc,memmove-disjoint-dst-before,4096,16384,36.45
+TinyCC,glibc,libc,memccpy,4096,16384,62.02
+TinyCC,glibc,libc,memset,4096,16384,38.31
+TinyCC,glibc,libc,memcmp,4096,16384,34.12
+TinyCC,glibc,libc,memcmp-first-diff,4096,16384,3.43
+TinyCC,glibc,libc,memcmp-middle-diff,4096,16384,19.33
+TinyCC,glibc,libc,memcmp-last-diff,4096,16384,34.75
+TinyCC,glibc,libc,memchr,4096,16384,27.70
+TinyCC,glibc,libc,memrchr,4096,16384,28.94
+TinyCC,glibc,libc,memmem-rare4,4096,16384,409.11
+TinyCC,glibc,libc,memcpy,4100,16368,33.78
+TinyCC,glibc,libc,mempcpy,4100,16368,34.37
+TinyCC,glibc,libc,memmove-overlap-backward,4100,16368,36.98
+TinyCC,glibc,libc,memmove-overlap-forward,4100,16368,37.69
+TinyCC,glibc,libc,memmove-disjoint-dst-after,4100,16368,36.25
+TinyCC,glibc,libc,memmove-disjoint-dst-before,4100,16368,36.71
+TinyCC,glibc,libc,memccpy,4100,16368,62.35
+TinyCC,glibc,libc,memset,4100,16368,39.55
+TinyCC,glibc,libc,memcmp,4100,16368,39.11
+TinyCC,glibc,libc,memcmp-first-diff,4100,16368,2.94
+TinyCC,glibc,libc,memcmp-middle-diff,4100,16368,19.18
+TinyCC,glibc,libc,memcmp-last-diff,4100,16368,34.67
+TinyCC,glibc,libc,memchr,4100,16368,27.57
+TinyCC,glibc,libc,memrchr,4100,16368,28.34
+TinyCC,glibc,libc,memmem-rare4,4100,16368,408.76
+TinyCC,glibc,libc,memcpy,65536,1024,1225.70
+TinyCC,glibc,libc,mempcpy,65536,1024,1228.23
+TinyCC,glibc,libc,memmove-overlap-backward,65536,1024,854.10
+TinyCC,glibc,libc,memmove-overlap-forward,65536,1024,895.61
+TinyCC,glibc,libc,memmove-disjoint-dst-after,65536,1024,1477.57
+TinyCC,glibc,libc,memmove-disjoint-dst-before,65536,1024,1202.87
+TinyCC,glibc,libc,memccpy,65536,1024,3261.83
+TinyCC,glibc,libc,memset,65536,1024,1274.53
+TinyCC,glibc,libc,memcmp,65536,1024,1799.74
+TinyCC,glibc,libc,memcmp-first-diff,65536,1024,2.95
+TinyCC,glibc,libc,memcmp-middle-diff,65536,1024,622.89
+TinyCC,glibc,libc,memcmp-last-diff,65536,1024,1311.80
+TinyCC,glibc,libc,memchr,65536,1024,598.95
+TinyCC,glibc,libc,memrchr,65536,1024,596.14
+TinyCC,glibc,libc,memmem-rare4,65536,1024,6186.72
+TinyCC,glibc,libc,memmem-needle-tail-4,65536,256,12170.64
+TinyCC,glibc,libc,memmem-periodic-absent-4,65536,256,243318.75
+TinyCC,glibc,libc,memmem-needle-tail-8,65536,256,5271.60
+TinyCC,glibc,libc,memmem-periodic-absent-8,65536,256,245363.44
+TinyCC,glibc,libc,memmem-needle-tail-12,65536,256,81208.59
+TinyCC,glibc,libc,memmem-periodic-absent-12,65536,256,247062.55
+TinyCC,glibc,libc,memmem-needle-tail-16,65536,256,35485.81
+TinyCC,glibc,libc,memmem-periodic-absent-16,65536,256,244173.77
+TinyCC,glibc,libc,memmem-needle-tail-24,65536,256,16422.82
+TinyCC,glibc,libc,memmem-periodic-absent-24,65536,256,244703.18
+TinyCC,glibc,libc,memmem-needle-tail-32,65536,256,10731.16
+TinyCC,glibc,libc,memmem-periodic-absent-32,65536,256,244068.13
+TinyCC,glibc,libc,memmem-needle-tail-64,65536,256,4635.30
+TinyCC,glibc,libc,memmem-periodic-absent-64,65536,256,246782.53
+TinyCC,glibc,libc,memmem-needle-tail-128,65536,256,2667.25
+TinyCC,glibc,libc,memmem-periodic-absent-128,65536,256,241004.71
+TinyCC,glibc,libc,memmem-needle-tail-256,65536,256,2761.93
+TinyCC,glibc,libc,memmem-periodic-absent-256,65536,256,241515.36
+TinyCC,glibc,nelibc,memcpy,36,1864135,7.94
+TinyCC,glibc,nelibc,mempcpy,36,1864135,12.34
+TinyCC,glibc,nelibc,memmove-overlap-backward,36,1864135,8.45
+TinyCC,glibc,nelibc,memmove-overlap-forward,36,1864135,8.38
+TinyCC,glibc,nelibc,memmove-disjoint-dst-after,36,1864135,8.27
+TinyCC,glibc,nelibc,memmove-disjoint-dst-before,36,1864135,8.37
+TinyCC,glibc,nelibc,memccpy,36,1864135,8.28
+TinyCC,glibc,nelibc,memset,36,1864135,15.87
+TinyCC,glibc,nelibc,memcmp,36,1864135,5.29
+TinyCC,glibc,nelibc,memcmp-first-diff,36,1864135,4.44
+TinyCC,glibc,nelibc,memcmp-middle-diff,36,1864135,4.28
+TinyCC,glibc,nelibc,memcmp-last-diff,36,1864135,5.08
+TinyCC,glibc,nelibc,memchr,36,1864135,9.34
+TinyCC,glibc,nelibc,memrchr,36,1864135,9.73
+TinyCC,glibc,nelibc,memmem-rare4,36,1864135,19.26
+TinyCC,glibc,nelibc,memcpy,64,1048576,2.46
+TinyCC,glibc,nelibc,mempcpy,64,1048576,4.24
+TinyCC,glibc,nelibc,memmove-overlap-backward,64,1048576,5.48
+TinyCC,glibc,nelibc,memmove-overlap-forward,64,1048576,5.89
+TinyCC,glibc,nelibc,memmove-disjoint-dst-after,64,1048576,5.88
+TinyCC,glibc,nelibc,memmove-disjoint-dst-before,64,1048576,5.93
+TinyCC,glibc,nelibc,memccpy,64,1048576,16.06
+TinyCC,glibc,nelibc,memset,64,1048576,7.03
+TinyCC,glibc,nelibc,memcmp,64,1048576,4.67
+TinyCC,glibc,nelibc,memcmp-first-diff,64,1048576,5.16
+TinyCC,glibc,nelibc,memcmp-middle-diff,64,1048576,5.40
+TinyCC,glibc,nelibc,memcmp-last-diff,64,1048576,5.45
+TinyCC,glibc,nelibc,memchr,64,1048576,5.04
+TinyCC,glibc,nelibc,memrchr,64,1048576,5.41
+TinyCC,glibc,nelibc,memmem-rare4,64,1048576,21.04
+TinyCC,glibc,nelibc,memcpy,132,508400,10.53
+TinyCC,glibc,nelibc,mempcpy,132,508400,15.01
+TinyCC,glibc,nelibc,memmove-overlap-backward,132,508400,8.67
+TinyCC,glibc,nelibc,memmove-overlap-forward,132,508400,8.16
+TinyCC,glibc,nelibc,memmove-disjoint-dst-after,132,508400,8.27
+TinyCC,glibc,nelibc,memmove-disjoint-dst-before,132,508400,8.19
+TinyCC,glibc,nelibc,memccpy,132,508400,12.12
+TinyCC,glibc,nelibc,memset,132,508400,16.32
+TinyCC,glibc,nelibc,memcmp,132,508400,8.32
+TinyCC,glibc,nelibc,memcmp-first-diff,132,508400,4.41
+TinyCC,glibc,nelibc,memcmp-middle-diff,132,508400,7.81
+TinyCC,glibc,nelibc,memcmp-last-diff,132,508400,8.70
+TinyCC,glibc,nelibc,memchr,132,508400,9.79
+TinyCC,glibc,nelibc,memrchr,132,508400,8.49
+TinyCC,glibc,nelibc,memmem-rare4,132,508400,22.10
+TinyCC,glibc,nelibc,memcpy,4096,16384,42.39
+TinyCC,glibc,nelibc,mempcpy,4096,16384,46.54
+TinyCC,glibc,nelibc,memmove-overlap-backward,4096,16384,45.72
+TinyCC,glibc,nelibc,memmove-overlap-forward,4096,16384,36.47
+TinyCC,glibc,nelibc,memmove-disjoint-dst-after,4096,16384,83.96
+TinyCC,glibc,nelibc,memmove-disjoint-dst-before,4096,16384,36.46
+TinyCC,glibc,nelibc,memccpy,4096,16384,212.93
+TinyCC,glibc,nelibc,memset,4096,16384,43.40
+TinyCC,glibc,nelibc,memcmp,4096,16384,36.92
+TinyCC,glibc,nelibc,memcmp-first-diff,4096,16384,4.53
+TinyCC,glibc,nelibc,memcmp-middle-diff,4096,16384,21.45
+TinyCC,glibc,nelibc,memcmp-last-diff,4096,16384,38.76
+TinyCC,glibc,nelibc,memchr,4096,16384,37.52
+TinyCC,glibc,nelibc,memrchr,4096,16384,38.46
+TinyCC,glibc,nelibc,memmem-rare4,4096,16384,57.87
+TinyCC,glibc,nelibc,memcpy,4100,16368,44.06
+TinyCC,glibc,nelibc,mempcpy,4100,16368,48.70
+TinyCC,glibc,nelibc,memmove-overlap-backward,4100,16368,48.51
+TinyCC,glibc,nelibc,memmove-overlap-forward,4100,16368,41.69
+TinyCC,glibc,nelibc,memmove-disjoint-dst-after,4100,16368,87.35
+TinyCC,glibc,nelibc,memmove-disjoint-dst-before,4100,16368,39.22
+TinyCC,glibc,nelibc,memccpy,4100,16368,205.09
+TinyCC,glibc,nelibc,memset,4100,16368,45.91
+TinyCC,glibc,nelibc,memcmp,4100,16368,39.18
+TinyCC,glibc,nelibc,memcmp-first-diff,4100,16368,4.64
+TinyCC,glibc,nelibc,memcmp-middle-diff,4100,16368,22.10
+TinyCC,glibc,nelibc,memcmp-last-diff,4100,16368,38.99
+TinyCC,glibc,nelibc,memchr,4100,16368,37.49
+TinyCC,glibc,nelibc,memrchr,4100,16368,39.35
+TinyCC,glibc,nelibc,memmem-rare4,4100,16368,57.36
+TinyCC,glibc,nelibc,memcpy,65536,1024,1221.91
+TinyCC,glibc,nelibc,mempcpy,65536,1024,1218.53
+TinyCC,glibc,nelibc,memmove-overlap-backward,65536,1024,859.98
+TinyCC,glibc,nelibc,memmove-overlap-forward,65536,1024,861.10
+TinyCC,glibc,nelibc,memmove-disjoint-dst-after,65536,1024,1463.36
+TinyCC,glibc,nelibc,memmove-disjoint-dst-before,65536,1024,1242.75
+TinyCC,glibc,nelibc,memccpy,65536,1024,3141.20
+TinyCC,glibc,nelibc,memset,65536,1024,849.31
+TinyCC,glibc,nelibc,memcmp,65536,1024,1282.83
+TinyCC,glibc,nelibc,memcmp-first-diff,65536,1024,4.56
+TinyCC,glibc,nelibc,memcmp-middle-diff,65536,1024,658.68
+TinyCC,glibc,nelibc,memcmp-last-diff,65536,1024,1308.63
+TinyCC,glibc,nelibc,memchr,65536,1024,713.62
+TinyCC,glibc,nelibc,memrchr,65536,1024,739.17
+TinyCC,glibc,nelibc,memmem-rare4,65536,1024,758.72
+TinyCC,glibc,nelibc,memmem-needle-tail-4,65536,256,709.31
+TinyCC,glibc,nelibc,memmem-periodic-absent-4,65536,256,732.42
+TinyCC,glibc,nelibc,memmem-needle-tail-8,65536,256,1887.81
+TinyCC,glibc,nelibc,memmem-periodic-absent-8,65536,256,1888.62
+TinyCC,glibc,nelibc,memmem-needle-tail-12,65536,256,1891.24
+TinyCC,glibc,nelibc,memmem-periodic-absent-12,65536,256,1880.21
+TinyCC,glibc,nelibc,memmem-needle-tail-16,65536,256,1878.03
+TinyCC,glibc,nelibc,memmem-periodic-absent-16,65536,256,1879.37
+TinyCC,glibc,nelibc,memmem-needle-tail-24,65536,256,1883.60
+TinyCC,glibc,nelibc,memmem-periodic-absent-24,65536,256,1895.36
+TinyCC,glibc,nelibc,memmem-needle-tail-32,65536,256,1791.84
+TinyCC,glibc,nelibc,memmem-periodic-absent-32,65536,256,1719.16
+TinyCC,glibc,nelibc,memmem-needle-tail-64,65536,256,3671.53
+TinyCC,glibc,nelibc,memmem-periodic-absent-64,65536,256,710.13
+TinyCC,glibc,nelibc,memmem-needle-tail-128,65536,256,2717.04
+TinyCC,glibc,nelibc,memmem-periodic-absent-128,65536,256,714.37
+TinyCC,glibc,nelibc,memmem-needle-tail-256,65536,256,3848.09
+TinyCC,glibc,nelibc,memmem-periodic-absent-256,65536,256,708.73

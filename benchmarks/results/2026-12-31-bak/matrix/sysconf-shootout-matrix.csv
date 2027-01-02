@@ -1,0 +1,321 @@
+compiler,libc,implementation,query,value,iterations,median_ns_per_call
+Zig cc,glibc,host-libc,arg-max,2097152,10000,150.07
+Zig cc,glibc,host-libc,child-max,1048576,10000,150.34
+Zig cc,glibc,host-libc,clock-ticks,100,250000,4.52
+Zig cc,glibc,host-libc,open-max,1024,10000,150.52
+Zig cc,glibc,host-libc,page-size,4096,250000,4.27
+Zig cc,glibc,host-libc,groups-max,65536,250000,1556.58
+Zig cc,glibc,host-libc,processors-conf,12,10000,2428.98
+Zig cc,glibc,host-libc,processors-online,12,10000,2425.82
+Zig cc,glibc,host-libc,physical-pages,2997540,10000,266.97
+Zig cc,glibc,host-libc,available-pages,77374,10000,267.58
+Zig cc,glibc,host-libc,stream-max,16,250000,3.52
+Zig cc,glibc,host-libc,tzname-max,-1,250000,3.52
+Zig cc,glibc,host-libc,posix-version,200809,250000,3.52
+Zig cc,glibc,host-libc,realtime-signals,200809,250000,3.52
+Zig cc,glibc,host-libc,async-io,200809,250000,3.52
+Zig cc,glibc,host-libc,delaytimer-max,2147483647,250000,3.52
+Zig cc,glibc,host-libc,mq-priority-max,32768,250000,3.52
+Zig cc,glibc,host-libc,signal-queue-max,46739,250000,148.54
+Zig cc,glibc,host-libc,sem-nsems-max,-1,250000,4.86
+Zig cc,glibc,host-libc,sem-value-max,2147483647,250000,3.52
+Zig cc,glibc,host-libc,bc-base-max,99,250000,3.52
+Zig cc,glibc,host-libc,bc-dim-max,2048,250000,3.52
+Zig cc,glibc,host-libc,bc-scale-max,99,250000,3.53
+Zig cc,glibc,host-libc,bc-string-max,1000,250000,3.52
+Zig cc,glibc,host-libc,coll-weights-max,255,250000,3.52
+Zig cc,glibc,host-libc,regex-repeat-max,32767,250000,3.77
+Zig cc,glibc,host-libc,iov-max,1024,250000,3.52
+Zig cc,glibc,host-libc,login-name-max,256,250000,2.77
+Zig cc,glibc,host-libc,tty-name-max,32,250000,3.03
+Zig cc,glibc,host-libc,thread-destructors,4,250000,3.02
+Zig cc,glibc,host-libc,thread-keys-max,1024,250000,3.02
+Zig cc,glibc,host-libc,thread-stack-min,16384,250000,3.28
+Zig cc,glibc,host-libc,thread-count-max,-1,250000,3.14
+Zig cc,glibc,host-libc,xopen-version,700,250000,3.27
+Zig cc,glibc,host-libc,xopen-unix,1,250000,3.03
+Zig cc,glibc,host-libc,nzero,20,250000,3.02
+Zig cc,glibc,host-libc,symlink-max,-1,250000,2.90
+Zig cc,glibc,host-libc,hostname-max,64,250000,3.02
+Zig cc,glibc,host-libc,ipv6,200809,250000,3.02
+Zig cc,glibc,host-libc,raw-sockets,200809,250000,3.02
+Zig cc,glibc,nelibc,arg-max,2097152,10000,138.90
+Zig cc,glibc,nelibc,child-max,1048576,10000,133.54
+Zig cc,glibc,nelibc,clock-ticks,100,250000,2.04
+Zig cc,glibc,nelibc,open-max,1024,10000,133.09
+Zig cc,glibc,nelibc,page-size,4096,250000,2.80
+Zig cc,glibc,nelibc,groups-max,65536,250000,2.30
+Zig cc,glibc,nelibc,processors-conf,8,10000,241.28
+Zig cc,glibc,nelibc,processors-online,8,10000,241.28
+Zig cc,glibc,nelibc,physical-pages,2997540,10000,280.11
+Zig cc,glibc,nelibc,available-pages,84961,10000,280.81
+Zig cc,glibc,nelibc,stream-max,16,250000,2.01
+Zig cc,glibc,nelibc,tzname-max,-1,250000,1.97
+Zig cc,glibc,nelibc,posix-version,200809,250000,2.81
+Zig cc,glibc,nelibc,realtime-signals,200809,250000,2.76
+Zig cc,glibc,nelibc,async-io,200809,250000,2.77
+Zig cc,glibc,nelibc,delaytimer-max,2147483647,250000,2.70
+Zig cc,glibc,nelibc,mq-priority-max,32768,250000,2.74
+Zig cc,glibc,nelibc,signal-queue-max,46739,250000,132.08
+Zig cc,glibc,nelibc,sem-nsems-max,-1,250000,2.75
+Zig cc,glibc,nelibc,sem-value-max,2147483647,250000,2.74
+Zig cc,glibc,nelibc,bc-base-max,99,250000,2.49
+Zig cc,glibc,nelibc,bc-dim-max,2048,250000,2.51
+Zig cc,glibc,nelibc,bc-scale-max,99,250000,2.50
+Zig cc,glibc,nelibc,bc-string-max,1000,250000,2.48
+Zig cc,glibc,nelibc,coll-weights-max,255,250000,2.48
+Zig cc,glibc,nelibc,regex-repeat-max,32767,250000,2.74
+Zig cc,glibc,nelibc,iov-max,1024,250000,3.23
+Zig cc,glibc,nelibc,login-name-max,256,250000,3.72
+Zig cc,glibc,nelibc,tty-name-max,32,250000,3.72
+Zig cc,glibc,nelibc,thread-destructors,4,250000,3.72
+Zig cc,glibc,nelibc,thread-keys-max,128,250000,3.72
+Zig cc,glibc,nelibc,thread-stack-min,16384,250000,3.73
+Zig cc,glibc,nelibc,thread-count-max,-1,250000,3.72
+Zig cc,glibc,nelibc,xopen-version,700,250000,3.72
+Zig cc,glibc,nelibc,xopen-unix,1,250000,4.30
+Zig cc,glibc,nelibc,nzero,20,250000,4.61
+Zig cc,glibc,nelibc,symlink-max,-1,250000,5.07
+Zig cc,glibc,nelibc,hostname-max,64,250000,5.73
+Zig cc,glibc,nelibc,ipv6,200809,250000,5.12
+Zig cc,glibc,nelibc,raw-sockets,200809,250000,5.16
+GCC,glibc,host-libc,arg-max,2097152,10000,150.93
+GCC,glibc,host-libc,child-max,1048576,10000,150.29
+GCC,glibc,host-libc,clock-ticks,100,250000,4.57
+GCC,glibc,host-libc,open-max,1024,10000,153.36
+GCC,glibc,host-libc,page-size,4096,250000,4.32
+GCC,glibc,host-libc,groups-max,65536,250000,1555.78
+GCC,glibc,host-libc,processors-conf,12,10000,2508.75
+GCC,glibc,host-libc,processors-online,12,10000,2460.03
+GCC,glibc,host-libc,physical-pages,2997540,10000,276.12
+GCC,glibc,host-libc,available-pages,86878,10000,275.81
+GCC,glibc,host-libc,stream-max,16,250000,3.52
+GCC,glibc,host-libc,tzname-max,-1,250000,3.52
+GCC,glibc,host-libc,posix-version,200809,250000,3.52
+GCC,glibc,host-libc,realtime-signals,200809,250000,3.52
+GCC,glibc,host-libc,async-io,200809,250000,3.52
+GCC,glibc,host-libc,delaytimer-max,2147483647,250000,3.52
+GCC,glibc,host-libc,mq-priority-max,32768,250000,3.52
+GCC,glibc,host-libc,signal-queue-max,46739,250000,148.52
+GCC,glibc,host-libc,sem-nsems-max,-1,250000,3.52
+GCC,glibc,host-libc,sem-value-max,2147483647,250000,3.43
+GCC,glibc,host-libc,bc-base-max,99,250000,3.43
+GCC,glibc,host-libc,bc-dim-max,2048,250000,3.43
+GCC,glibc,host-libc,bc-scale-max,99,250000,3.45
+GCC,glibc,host-libc,bc-string-max,1000,250000,3.56
+GCC,glibc,host-libc,coll-weights-max,255,250000,3.45
+GCC,glibc,host-libc,regex-repeat-max,32767,250000,3.68
+GCC,glibc,host-libc,iov-max,1024,250000,3.44
+GCC,glibc,host-libc,login-name-max,256,250000,2.94
+GCC,glibc,host-libc,tty-name-max,32,250000,3.18
+GCC,glibc,host-libc,thread-destructors,4,250000,3.18
+GCC,glibc,host-libc,thread-keys-max,1024,250000,3.19
+GCC,glibc,host-libc,thread-stack-min,16384,250000,3.43
+GCC,glibc,host-libc,thread-count-max,-1,250000,3.19
+GCC,glibc,host-libc,xopen-version,700,250000,3.18
+GCC,glibc,host-libc,xopen-unix,1,250000,3.19
+GCC,glibc,host-libc,nzero,20,250000,3.19
+GCC,glibc,host-libc,symlink-max,-1,250000,2.94
+GCC,glibc,host-libc,hostname-max,64,250000,2.94
+GCC,glibc,host-libc,ipv6,200809,250000,3.06
+GCC,glibc,host-libc,raw-sockets,200809,250000,3.06
+GCC,glibc,nelibc,arg-max,2097152,10000,133.91
+GCC,glibc,nelibc,child-max,1048576,10000,135.01
+GCC,glibc,nelibc,clock-ticks,100,250000,2.54
+GCC,glibc,nelibc,open-max,1024,10000,133.23
+GCC,glibc,nelibc,page-size,4096,250000,3.32
+GCC,glibc,nelibc,groups-max,65536,250000,2.57
+GCC,glibc,nelibc,processors-conf,8,10000,219.69
+GCC,glibc,nelibc,processors-online,8,10000,219.58
+GCC,glibc,nelibc,physical-pages,2997540,10000,281.28
+GCC,glibc,nelibc,available-pages,88039,10000,281.73
+GCC,glibc,nelibc,stream-max,16,250000,2.51
+GCC,glibc,nelibc,tzname-max,-1,250000,2.26
+GCC,glibc,nelibc,posix-version,200809,250000,3.27
+GCC,glibc,nelibc,realtime-signals,200809,250000,3.27
+GCC,glibc,nelibc,async-io,200809,250000,3.27
+GCC,glibc,nelibc,delaytimer-max,2147483647,250000,3.52
+GCC,glibc,nelibc,mq-priority-max,32768,250000,3.27
+GCC,glibc,nelibc,signal-queue-max,46739,250000,132.74
+GCC,glibc,nelibc,sem-nsems-max,-1,250000,3.02
+GCC,glibc,nelibc,sem-value-max,2147483647,250000,3.52
+GCC,glibc,nelibc,bc-base-max,99,250000,2.76
+GCC,glibc,nelibc,bc-dim-max,2048,250000,2.76
+GCC,glibc,nelibc,bc-scale-max,99,250000,2.77
+GCC,glibc,nelibc,bc-string-max,1000,250000,2.77
+GCC,glibc,nelibc,coll-weights-max,255,250000,2.77
+GCC,glibc,nelibc,regex-repeat-max,32767,250000,3.02
+GCC,glibc,nelibc,iov-max,1024,250000,2.76
+GCC,glibc,nelibc,login-name-max,256,250000,2.77
+GCC,glibc,nelibc,tty-name-max,32,250000,2.76
+GCC,glibc,nelibc,thread-destructors,4,250000,2.76
+GCC,glibc,nelibc,thread-keys-max,128,250000,2.76
+GCC,glibc,nelibc,thread-stack-min,16384,250000,2.76
+GCC,glibc,nelibc,thread-count-max,-1,250000,2.51
+GCC,glibc,nelibc,xopen-version,700,250000,2.77
+GCC,glibc,nelibc,xopen-unix,1,250000,2.51
+GCC,glibc,nelibc,nzero,20,250000,2.76
+GCC,glibc,nelibc,symlink-max,-1,250000,3.02
+GCC,glibc,nelibc,hostname-max,64,250000,3.19
+GCC,glibc,nelibc,ipv6,200809,250000,3.19
+GCC,glibc,nelibc,raw-sockets,200809,250000,3.19
+Zig cc,musl,host-libc,arg-max,131072,10000,3.01
+Zig cc,musl,host-libc,child-max,1048576,10000,149.26
+Zig cc,musl,host-libc,clock-ticks,100,250000,2.02
+Zig cc,musl,host-libc,open-max,1024,10000,148.84
+Zig cc,musl,host-libc,page-size,4096,250000,3.27
+Zig cc,musl,host-libc,groups-max,32,250000,2.00
+Zig cc,musl,host-libc,processors-conf,8,10000,222.65
+Zig cc,musl,host-libc,processors-online,8,10000,220.78
+Zig cc,musl,host-libc,physical-pages,2997540,10000,258.48
+Zig cc,musl,host-libc,available-pages,135415,10000,258.86
+Zig cc,musl,host-libc,stream-max,-1,250000,2.00
+Zig cc,musl,host-libc,tzname-max,6,250000,2.01
+Zig cc,musl,host-libc,posix-version,200809,250000,2.94
+Zig cc,musl,host-libc,realtime-signals,200809,250000,2.94
+Zig cc,musl,host-libc,async-io,200809,250000,2.94
+Zig cc,musl,host-libc,delaytimer-max,2147483647,250000,2.94
+Zig cc,musl,host-libc,mq-priority-max,32768,250000,2.94
+Zig cc,musl,host-libc,signal-queue-max,-1,250000,1.97
+Zig cc,musl,host-libc,sem-nsems-max,256,250000,1.97
+Zig cc,musl,host-libc,sem-value-max,2147483647,250000,2.95
+Zig cc,musl,host-libc,bc-base-max,99,250000,1.96
+Zig cc,musl,host-libc,bc-dim-max,2048,250000,1.97
+Zig cc,musl,host-libc,bc-scale-max,99,250000,1.96
+Zig cc,musl,host-libc,bc-string-max,1000,250000,1.97
+Zig cc,musl,host-libc,coll-weights-max,2,250000,1.96
+Zig cc,musl,host-libc,regex-repeat-max,255,250000,1.96
+Zig cc,musl,host-libc,iov-max,1024,250000,2.09
+Zig cc,musl,host-libc,login-name-max,256,250000,1.97
+Zig cc,musl,host-libc,tty-name-max,32,250000,1.96
+Zig cc,musl,host-libc,thread-destructors,4,250000,1.97
+Zig cc,musl,host-libc,thread-keys-max,128,250000,1.96
+Zig cc,musl,host-libc,thread-stack-min,2048,250000,1.96
+Zig cc,musl,host-libc,thread-count-max,-1,250000,1.96
+Zig cc,musl,host-libc,xopen-version,700,250000,1.96
+Zig cc,musl,host-libc,xopen-unix,1,250000,1.96
+Zig cc,musl,host-libc,nzero,20,250000,1.96
+Zig cc,musl,host-libc,symlink-max,40,250000,1.96
+Zig cc,musl,host-libc,hostname-max,255,250000,1.96
+Zig cc,musl,host-libc,ipv6,200809,250000,3.00
+Zig cc,musl,host-libc,raw-sockets,200809,250000,2.94
+Zig cc,musl,nelibc,arg-max,2097152,10000,137.63
+Zig cc,musl,nelibc,child-max,1048576,10000,132.82
+Zig cc,musl,nelibc,clock-ticks,100,250000,2.21
+Zig cc,musl,nelibc,open-max,1024,10000,130.18
+Zig cc,musl,nelibc,page-size,4096,250000,2.45
+Zig cc,musl,nelibc,groups-max,65536,250000,1.96
+Zig cc,musl,nelibc,processors-conf,8,10000,245.51
+Zig cc,musl,nelibc,processors-online,8,10000,239.70
+Zig cc,musl,nelibc,physical-pages,2997540,10000,271.51
+Zig cc,musl,nelibc,available-pages,134505,10000,290.16
+Zig cc,musl,nelibc,stream-max,16,250000,2.02
+Zig cc,musl,nelibc,tzname-max,-1,250000,2.26
+Zig cc,musl,nelibc,posix-version,200809,250000,2.52
+Zig cc,musl,nelibc,realtime-signals,200809,250000,2.51
+Zig cc,musl,nelibc,async-io,200809,250000,2.51
+Zig cc,musl,nelibc,delaytimer-max,2147483647,250000,2.53
+Zig cc,musl,nelibc,mq-priority-max,32768,250000,2.58
+Zig cc,musl,nelibc,signal-queue-max,46739,250000,132.64
+Zig cc,musl,nelibc,sem-nsems-max,-1,250000,2.45
+Zig cc,musl,nelibc,sem-value-max,2147483647,250000,2.45
+Zig cc,musl,nelibc,bc-base-max,99,250000,2.21
+Zig cc,musl,nelibc,bc-dim-max,2048,250000,2.21
+Zig cc,musl,nelibc,bc-scale-max,99,250000,2.25
+Zig cc,musl,nelibc,bc-string-max,1000,250000,2.33
+Zig cc,musl,nelibc,coll-weights-max,255,250000,2.33
+Zig cc,musl,nelibc,regex-repeat-max,32767,250000,2.47
+Zig cc,musl,nelibc,iov-max,1024,250000,2.70
+Zig cc,musl,nelibc,login-name-max,256,250000,3.54
+Zig cc,musl,nelibc,tty-name-max,32,250000,3.59
+Zig cc,musl,nelibc,thread-destructors,4,250000,3.56
+Zig cc,musl,nelibc,thread-keys-max,128,250000,3.43
+Zig cc,musl,nelibc,thread-stack-min,16384,250000,3.53
+Zig cc,musl,nelibc,thread-count-max,-1,250000,3.55
+Zig cc,musl,nelibc,xopen-version,700,250000,3.43
+Zig cc,musl,nelibc,xopen-unix,1,250000,3.82
+Zig cc,musl,nelibc,nzero,20,250000,4.25
+Zig cc,musl,nelibc,symlink-max,-1,250000,5.15
+Zig cc,musl,nelibc,hostname-max,64,250000,4.90
+Zig cc,musl,nelibc,ipv6,200809,250000,4.96
+Zig cc,musl,nelibc,raw-sockets,200809,250000,5.06
+TinyCC,glibc,host-libc,arg-max,2097152,10000,152.52
+TinyCC,glibc,host-libc,child-max,1048576,10000,150.73
+TinyCC,glibc,host-libc,clock-ticks,100,250000,6.59
+TinyCC,glibc,host-libc,open-max,1024,10000,152.38
+TinyCC,glibc,host-libc,page-size,4096,250000,5.85
+TinyCC,glibc,host-libc,groups-max,65536,250000,1540.97
+TinyCC,glibc,host-libc,processors-conf,12,10000,2435.14
+TinyCC,glibc,host-libc,processors-online,12,10000,2416.27
+TinyCC,glibc,host-libc,physical-pages,2997540,10000,273.78
+TinyCC,glibc,host-libc,available-pages,122931,10000,277.01
+TinyCC,glibc,host-libc,stream-max,16,250000,5.06
+TinyCC,glibc,host-libc,tzname-max,-1,250000,6.59
+TinyCC,glibc,host-libc,posix-version,200809,250000,5.06
+TinyCC,glibc,host-libc,realtime-signals,200809,250000,5.06
+TinyCC,glibc,host-libc,async-io,200809,250000,5.05
+TinyCC,glibc,host-libc,delaytimer-max,2147483647,250000,5.06
+TinyCC,glibc,host-libc,mq-priority-max,32768,250000,5.10
+TinyCC,glibc,host-libc,signal-queue-max,46739,250000,148.70
+TinyCC,glibc,host-libc,sem-nsems-max,-1,250000,6.63
+TinyCC,glibc,host-libc,sem-value-max,2147483647,250000,5.27
+TinyCC,glibc,host-libc,bc-base-max,99,250000,5.14
+TinyCC,glibc,host-libc,bc-dim-max,2048,250000,5.01
+TinyCC,glibc,host-libc,bc-scale-max,99,250000,5.01
+TinyCC,glibc,host-libc,bc-string-max,1000,250000,5.01
+TinyCC,glibc,host-libc,coll-weights-max,255,250000,5.01
+TinyCC,glibc,host-libc,regex-repeat-max,32767,250000,5.42
+TinyCC,glibc,host-libc,iov-max,1024,250000,5.26
+TinyCC,glibc,host-libc,login-name-max,256,250000,4.62
+TinyCC,glibc,host-libc,tty-name-max,32,250000,4.90
+TinyCC,glibc,host-libc,thread-destructors,4,250000,4.86
+TinyCC,glibc,host-libc,thread-keys-max,1024,250000,4.86
+TinyCC,glibc,host-libc,thread-stack-min,16384,250000,4.64
+TinyCC,glibc,host-libc,thread-count-max,-1,250000,6.32
+TinyCC,glibc,host-libc,xopen-version,700,250000,4.96
+TinyCC,glibc,host-libc,xopen-unix,1,250000,5.00
+TinyCC,glibc,host-libc,nzero,20,250000,4.89
+TinyCC,glibc,host-libc,symlink-max,-1,250000,5.78
+TinyCC,glibc,host-libc,hostname-max,64,250000,4.74
+TinyCC,glibc,host-libc,ipv6,200809,250000,4.73
+TinyCC,glibc,host-libc,raw-sockets,200809,250000,4.74
+TinyCC,glibc,nelibc,arg-max,2097152,10000,149.68
+TinyCC,glibc,nelibc,child-max,1048576,10000,146.83
+TinyCC,glibc,nelibc,clock-ticks,100,250000,4.16
+TinyCC,glibc,nelibc,open-max,1024,10000,151.69
+TinyCC,glibc,nelibc,page-size,4096,250000,9.74
+TinyCC,glibc,nelibc,groups-max,65536,250000,4.55
+TinyCC,glibc,nelibc,processors-conf,8,10000,351.85
+TinyCC,glibc,nelibc,processors-online,8,10000,351.83
+TinyCC,glibc,nelibc,physical-pages,2997540,10000,317.96
+TinyCC,glibc,nelibc,available-pages,125446,10000,327.10
+TinyCC,glibc,nelibc,stream-max,16,250000,4.80
+TinyCC,glibc,nelibc,tzname-max,-1,250000,6.14
+TinyCC,glibc,nelibc,posix-version,200809,250000,9.05
+TinyCC,glibc,nelibc,realtime-signals,200809,250000,6.73
+TinyCC,glibc,nelibc,async-io,200809,250000,6.88
+TinyCC,glibc,nelibc,delaytimer-max,2147483647,250000,8.44
+TinyCC,glibc,nelibc,mq-priority-max,32768,250000,8.55
+TinyCC,glibc,nelibc,signal-queue-max,46739,250000,146.03
+TinyCC,glibc,nelibc,sem-nsems-max,-1,250000,9.04
+TinyCC,glibc,nelibc,sem-value-max,2147483647,250000,8.19
+TinyCC,glibc,nelibc,bc-base-max,99,250000,10.53
+TinyCC,glibc,nelibc,bc-dim-max,2048,250000,10.69
+TinyCC,glibc,nelibc,bc-scale-max,99,250000,11.08
+TinyCC,glibc,nelibc,bc-string-max,1000,250000,11.45
+TinyCC,glibc,nelibc,coll-weights-max,255,250000,11.61
+TinyCC,glibc,nelibc,regex-repeat-max,32767,250000,12.08
+TinyCC,glibc,nelibc,iov-max,1024,250000,13.41
+TinyCC,glibc,nelibc,login-name-max,256,250000,14.53
+TinyCC,glibc,nelibc,tty-name-max,32,250000,14.65
+TinyCC,glibc,nelibc,thread-destructors,4,250000,15.43
+TinyCC,glibc,nelibc,thread-keys-max,128,250000,15.53
+TinyCC,glibc,nelibc,thread-stack-min,16384,250000,15.87
+TinyCC,glibc,nelibc,thread-count-max,-1,250000,15.99
+TinyCC,glibc,nelibc,xopen-version,700,250000,19.87
+TinyCC,glibc,nelibc,xopen-unix,1,250000,22.09
+TinyCC,glibc,nelibc,nzero,20,250000,23.45
+TinyCC,glibc,nelibc,symlink-max,-1,250000,28.26
+TinyCC,glibc,nelibc,hostname-max,64,250000,25.16
+TinyCC,glibc,nelibc,ipv6,200809,250000,35.21
+TinyCC,glibc,nelibc,raw-sockets,200809,250000,25.33

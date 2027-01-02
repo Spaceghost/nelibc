@@ -1,0 +1,19 @@
+compiler,libc,implementation,function,observed,iterations,median_ns_per_call
+GCC,glibc,host-libc,sync_file_range_empty,0,20000,114.46
+GCC,glibc,host-libc,membarrier_query,1023,20000,105.39
+GCC,glibc,host-libc,dup_close,0,20000,259.75
+GCC,glibc,nelibc,sync_file_range_empty,0,20000,121.50
+GCC,glibc,nelibc,membarrier_query,1023,20000,111.67
+GCC,glibc,nelibc,dup_close,0,20000,280.42
+Zig cc,musl,host-libc,sync_file_range_empty,0,20000,115.56
+Zig cc,musl,host-libc,membarrier_query,1023,20000,111.37
+Zig cc,musl,host-libc,dup_close,0,20000,261.74
+Zig cc,musl,nelibc,sync_file_range_empty,0,20000,121.63
+Zig cc,musl,nelibc,membarrier_query,1023,20000,110.70
+Zig cc,musl,nelibc,dup_close,0,20000,279.53
+GCC,standalone,nelibc,sync_file_range_empty,0,20000,121.10
+GCC,standalone,nelibc,membarrier_query,1023,20000,108.32
+GCC,standalone,nelibc,dup_close,0,20000,290.08
+Zig cc,standalone,nelibc,sync_file_range_empty,0,20000,121.26
+Zig cc,standalone,nelibc,membarrier_query,1023,20000,111.12
+Zig cc,standalone,nelibc,dup_close,0,20000,286.03

@@ -25,13 +25,21 @@ with `_GNU_SOURCE`. These checks cover declarations only. The
 runtime tests. New failures stop the gate. Per-file diagnostics are under
 `build/libc-test-api-<cc>/src/api/`.
 
-GCC compiles 67 files and Zig compiles 63. Zig rejects the boolean switch
-expressions in the `iso646`, `stdlib`, `sys_stat` and `sys_wait` probes with
-`-Wswitch-bool`. Shared gaps include optional headers, signal
-APIs, the Linux socket length types, and `gets`, `tmpnam` and
-`tempnam`. The smoke target `smoke-standalone-api` checks runtime behavior for
-the IPv6 predicates, unsigned priority IDs, wide character transforms and
-`readdir_r` in all three x86-64 standalone archives.
+GCC compiles 71 files and Zig compiles 70. Both accept all 105 public
+headers in isolation. The [December 31 run](integration-gate-20261231.md)
+cleared `ftw`, `glob`, `signal` and `sys_socket` for both compilers. File type and wait
+status predicates now produce integer constant expressions, which also
+cleared `stdlib`, `sys_stat` and `sys_wait` with Zig. Zig still rejects
+the boolean switch in `iso646` with `-Wswitch-bool`.
+
+The shared gaps are `aio`, `monetary`, `nl_types`, `syslog`, `utmpx`,
+POSIX options in `unistd` and
+the legacy `gets`, `tmpnam` and `tempnam` declarations in `stdio`.
+`make smoke-standalone-api smoke-paths smoke-path-errors smoke-signal-api smoke-socket`
+checks behavior in all three x86-64 standalone archives. This includes
+all 65,536 low wait-status words, file type tests with side effects,
+fault injection during a tree walk, queued signal payloads and mask
+restoration after `sigpause`, descriptor passing and batched datagrams.
 
 ## Running it
 

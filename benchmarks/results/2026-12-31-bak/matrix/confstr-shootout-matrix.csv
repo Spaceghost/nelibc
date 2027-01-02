@@ -1,0 +1,9 @@
+compiler,libc,implementation,function,path,required_bytes,iterations,median_ns_per_call
+Zig cc,glibc,host-libc,confstr,"/bin:/usr/bin",14,1000000,3.03
+Zig cc,glibc,nelibc,confstr,"/bin:/usr/bin",14,1000000,2.01
+GCC,glibc,host-libc,confstr,"/bin:/usr/bin",14,1000000,3.02
+GCC,glibc,nelibc,confstr,"/bin:/usr/bin",14,1000000,1.51
+Zig cc,musl,host-libc,confstr,"/bin:/usr/bin",14,1000000,68.23
+Zig cc,musl,nelibc,confstr,"/bin:/usr/bin",14,1000000,2.04
+TinyCC,glibc,host-libc,confstr,"/bin:/usr/bin",14,1000000,4.32
+TinyCC,glibc,nelibc,confstr,"/bin:/usr/bin",14,1000000,3.06

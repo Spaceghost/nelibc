@@ -1,0 +1,25 @@
+compiler,libc,implementation,function,iterations,median_ns_per_call
+Zig cc,glibc,host-libc,strtof,4000,381.15
+Zig cc,glibc,nelibc,strtof,4000,373.52
+Zig cc,glibc,host-libc,strtod,4000,299.30
+Zig cc,glibc,nelibc,strtod,4000,292.90
+Zig cc,glibc,host-libc,strtold,4000,313.34
+Zig cc,glibc,nelibc,strtold,4000,306.41
+GCC,glibc,host-libc,strtof,4000,330.34
+GCC,glibc,nelibc,strtof,4000,324.01
+GCC,glibc,host-libc,strtod,4000,250.08
+GCC,glibc,nelibc,strtod,4000,243.59
+GCC,glibc,host-libc,strtold,4000,260.46
+GCC,glibc,nelibc,strtold,4000,250.57
+Zig cc,musl,host-libc,strtof,4000,455.73
+Zig cc,musl,host-libc,strtod,4000,982.63
+Zig cc,musl,host-libc,strtold,4000,889.16
+Zig cc,musl,nelibc,strtof,4000,362.09
+Zig cc,musl,nelibc,strtod,4000,282.63
+Zig cc,musl,nelibc,strtold,4000,296.51
+TinyCC,glibc,host-libc,strtof,4000,961.75
+TinyCC,glibc,nelibc,strtof,4000,836.87
+TinyCC,glibc,host-libc,strtod,4000,848.76
+TinyCC,glibc,nelibc,strtod,4000,832.72
+TinyCC,glibc,host-libc,strtold,4000,922.41
+TinyCC,glibc,nelibc,strtold,4000,910.56

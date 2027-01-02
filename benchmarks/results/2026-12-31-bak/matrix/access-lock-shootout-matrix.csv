@@ -1,0 +1,25 @@
+compiler,libc,implementation,function,observed,iterations,median_ns_per_call
+GCC,glibc,host-libc,eaccess,0,20000,1478.82
+GCC,glibc,host-libc,euidaccess,0,20000,1474.43
+GCC,glibc,host-libc,flock_lock_unlock,0,20000,383.18
+GCC,glibc,host-libc,wait3_no_child,-1,20000,176.90
+GCC,glibc,nelibc,eaccess,0,20000,487.42
+GCC,glibc,nelibc,euidaccess,0,20000,488.38
+GCC,glibc,nelibc,flock_lock_unlock,0,20000,441.65
+GCC,glibc,nelibc,wait3_no_child,-1,20000,191.70
+Zig cc,musl,host-libc,eaccess,0,20000,491.04
+Zig cc,musl,host-libc,euidaccess,0,20000,487.58
+Zig cc,musl,host-libc,flock_lock_unlock,0,20000,390.70
+Zig cc,musl,host-libc,wait3_no_child,-1,20000,181.46
+Zig cc,musl,nelibc,eaccess,0,20000,492.75
+Zig cc,musl,nelibc,euidaccess,0,20000,482.80
+Zig cc,musl,nelibc,flock_lock_unlock,0,20000,406.75
+Zig cc,musl,nelibc,wait3_no_child,-1,20000,185.44
+GCC,standalone,nelibc,eaccess,0,20000,494.74
+GCC,standalone,nelibc,euidaccess,0,20000,491.39
+GCC,standalone,nelibc,flock_lock_unlock,0,20000,437.11
+GCC,standalone,nelibc,wait3_no_child,-1,20000,197.47
+Zig cc,standalone,nelibc,eaccess,0,20000,493.64
+Zig cc,standalone,nelibc,euidaccess,0,20000,491.17
+Zig cc,standalone,nelibc,flock_lock_unlock,0,20000,433.24
+Zig cc,standalone,nelibc,wait3_no_child,-1,20000,203.69

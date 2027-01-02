@@ -1,0 +1,9 @@
+compiler,libc,implementation,function,iterations,median_ns_per_call
+Zig cc,glibc,host-libc,strverscmp,1000000,10.46
+Zig cc,glibc,nelibc,strverscmp,1000000,7.51
+GCC,glibc,host-libc,strverscmp,1000000,10.53
+GCC,glibc,nelibc,strverscmp,1000000,5.42
+Zig cc,musl,host-libc,strverscmp,1000000,6.39
+Zig cc,musl,nelibc,strverscmp,1000000,7.49
+TinyCC,glibc,host-libc,strverscmp,1000000,13.41
+TinyCC,glibc,nelibc,strverscmp,1000000,23.81

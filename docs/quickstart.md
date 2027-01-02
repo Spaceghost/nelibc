@@ -9,7 +9,7 @@ x86-64 and parts of AArch64, with a [smaller ARMv7 subset](linux-armv7.md).
 
 ## Requirements
 
-- Nelua. The [December gate](integration-gate-20261227.md) uses
+- Nelua. The [December 31 gate](integration-gate-20261231.md) uses
   [Spaceghost's fork](https://github.com/Spaceghost/nelua).
 - Cosmopolitan's `x86_64-unknown-cosmo-cc` wrapper for the default build
 - Zig for the Zig profiles and final linking of TinyCC objects
@@ -137,6 +137,98 @@ Use `-fno-builtin` so compiler-generated builtin calls do not bypass the
 library symbols being evaluated. `nelibc_malloc` and related prefixed calls
 are declared in `include/nelibc_alloc.h` and avoid changing the host allocator
 for unrelated host-owned objects.
+
+### Find source files without starting a shell
+
+Use `glob` when you know the pattern. Use `nftw` when you want to
+inspect every entry, including files in subdirectories. Save this as
+`sources.c` in the repository root. It counts matches directly under
+`src`, then counts regular Nelua files in the entire tree.
+`FTW_PHYS` leaves symbolic links alone. The walk uses at most two
+open directory descriptors.
+
+```c
+#define _XOPEN_SOURCE 700
+#include <ftw.h>
+#include <glob.h>
+#include <stdio.h>
+#include <string.h>
+
+static size_t modules;
+
+static int count(const char *path, const struct stat *st, int kind,
+                 struct FTW *position)
+{
+    if (kind == FTW_NS || kind == FTW_DNR) return 1;
+    if (kind == FTW_F && S_ISREG(st->st_mode)) {
+        const char *suffix = strrchr(path + position->base, '.');
+        if (suffix && !strcmp(suffix, ".nelua")) ++modules;
+    }
+    return 0;
+}
+
+int main(void)
+{
+    glob_t names = {0};
+    int status = glob("src/*.nelua", GLOB_ERR, NULL, &names);
+    size_t direct = names.gl_pathc;
+    globfree(&names);
+    if (status && status != GLOB_NOMATCH) return 1;
+    if (nftw("src", count, 2, FTW_PHYS)) return 1;
+    printf("%zu direct matches, %zu regular files in the tree\n", direct, modules);
+    return 0;
+}
+```
+
+Build this example on Linux x86-64 with the standalone GCC archive.
+
+```sh
+make lib-standalone-gcc
+gcc -O2 -DNELIBC_STANDALONE -Iinclude -ffreestanding -fno-builtin \
+  -fno-stack-protector -fno-pie -nostdlib -static -no-pie -Wl,-e,_start \
+  sources.c build/libnelibc-standalone-gcc.a -o build/sources
+./build/sources
+```
+
+Call `globfree` even if a read error interrupted the search. The result
+can contain partial matches. See [tree walks and glob flags](implementation-catalog.md#pathname-expansion-and-tree-walks)
+for the descriptor and working-directory rules.
+
+### Send a queued signal with a value
+
+A single-threaded program can block a realtime signal, send a value to
+itself, then receive the value synchronously. Save this as `queued.c` and
+use the same link command with `queued.c` and `build/queued`. A zero
+timeout makes the example fail promptly if no signal is pending.
+
+```c
+#define _POSIX_C_SOURCE 200809L
+#include <signal.h>
+#include <stdio.h>
+#include <time.h>
+#include <unistd.h>
+
+int main(void)
+{
+    int signo = SIGRTMIN;
+    sigset_t chosen, previous;
+    siginfo_t info;
+    struct timespec poll = {0, 0};
+    union sigval value = {.sival_int = 42};
+    if (sigemptyset(&chosen) || sigaddset(&chosen, signo) ||
+        sigprocmask(SIG_BLOCK, &chosen, &previous)) return 1;
+    int ok = !sigqueue(getpid(), signo, value) &&
+             sigtimedwait(&chosen, &info, &poll) == signo &&
+             info.si_code == SI_QUEUE && info.si_value.sival_int == 42;
+    if (sigprocmask(SIG_SETMASK, &previous, NULL) || !ok) return 1;
+    printf("Received %d\n", info.si_value.sival_int);
+    return 0;
+}
+```
+
+In a multithreaded program, arrange for every thread to block the signal
+before using a dedicated waiter. See [signal delivery](implementation-catalog.md#signal-delivery)
+for the Linux profiles and the callback-based host limitation.
 
 ### Start a child with `posix_spawnp`
 

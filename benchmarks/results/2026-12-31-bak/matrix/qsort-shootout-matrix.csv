@@ -1,0 +1,49 @@
+compiler,libc,implementation,function,iterations,median_ns_per_call
+Zig cc,glibc,host-libc,qsort-16,40000,185.53
+Zig cc,glibc,host-libc,qsort-256,4000,5754.89
+Zig cc,glibc,host-libc,qsort-1024,1000,50115.50
+Zig cc,glibc,host-libc,qsort-2048,500,118204.53
+Zig cc,glibc,host-libc,qsort-4096,250,260100.71
+Zig cc,glibc,host-libc,bsearch-4096,1000000,37.67
+Zig cc,glibc,nelibc,qsort-16,40000,140.63
+Zig cc,glibc,nelibc,qsort-256,4000,4397.57
+Zig cc,glibc,nelibc,qsort-1024,1000,40265.69
+Zig cc,glibc,nelibc,qsort-2048,500,102266.98
+Zig cc,glibc,nelibc,qsort-4096,250,231419.35
+Zig cc,glibc,nelibc,bsearch-4096,1000000,42.62
+GCC,glibc,host-libc,qsort-16,40000,175.71
+GCC,glibc,host-libc,qsort-256,4000,5339.15
+GCC,glibc,host-libc,qsort-1024,1000,46988.92
+GCC,glibc,host-libc,qsort-2048,500,111177.90
+GCC,glibc,host-libc,qsort-4096,250,245255.29
+GCC,glibc,host-libc,bsearch-4096,1000000,36.07
+GCC,glibc,nelibc,qsort-16,40000,110.05
+GCC,glibc,nelibc,qsort-256,4000,5302.19
+GCC,glibc,nelibc,qsort-1024,1000,45095.16
+GCC,glibc,nelibc,qsort-2048,500,105154.21
+GCC,glibc,nelibc,qsort-4096,250,240394.26
+GCC,glibc,nelibc,bsearch-4096,1000000,40.12
+Zig cc,musl,host-libc,qsort-16,40000,473.26
+Zig cc,musl,host-libc,qsort-256,4000,12122.79
+Zig cc,musl,host-libc,qsort-1024,1000,56993.42
+Zig cc,musl,host-libc,qsort-2048,500,124657.15
+Zig cc,musl,host-libc,qsort-4096,250,277412.23
+Zig cc,musl,host-libc,bsearch-4096,1000000,45.05
+Zig cc,musl,nelibc,qsort-16,40000,149.52
+Zig cc,musl,nelibc,qsort-256,4000,4172.45
+Zig cc,musl,nelibc,qsort-1024,1000,39733.76
+Zig cc,musl,nelibc,qsort-2048,500,99856.41
+Zig cc,musl,nelibc,qsort-4096,250,227357.85
+Zig cc,musl,nelibc,bsearch-4096,1000000,42.68
+TinyCC,glibc,host-libc,qsort-16,40000,251.13
+TinyCC,glibc,host-libc,qsort-256,4000,8210.83
+TinyCC,glibc,host-libc,qsort-1024,1000,72662.13
+TinyCC,glibc,host-libc,qsort-2048,500,172920.56
+TinyCC,glibc,host-libc,qsort-4096,250,383236.42
+TinyCC,glibc,host-libc,bsearch-4096,1000000,51.58
+TinyCC,glibc,nelibc,qsort-16,40000,230.02
+TinyCC,glibc,nelibc,qsort-256,4000,6794.58
+TinyCC,glibc,nelibc,qsort-1024,1000,61249.29
+TinyCC,glibc,nelibc,qsort-2048,500,153413.69
+TinyCC,glibc,nelibc,qsort-4096,250,352600.45
+TinyCC,glibc,nelibc,bsearch-4096,1000000,56.28

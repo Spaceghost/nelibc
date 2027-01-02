@@ -20,6 +20,61 @@ in `src/auxv_linux.c` before user code. It indexes common keys through
 apart should clear `errno` first. The startup values of `AT_SECURE` and
 the real and effective IDs determine `issetugid` and `secure_getenv`.
 
+## Pathname expansion and tree walks
+
+Use `glob` to select names matching a pattern such as `src/*/*.nelua`.
+Use `nftw` to inspect a tree one entry at a time, with a `struct stat`
+and the entry's depth. The Linux x86-64 and AArch64 standalone profiles
+supply both APIs. The hybrids use their host libc.
+
+- [Globbing](../src/glob.nelua) looks up literal names directly and opens
+  one directory at a time for wildcards. `fnmatch` handles each pattern
+  component. Wildcards skip leading dots unless `GLOB_PERIOD` is set.
+  The seven POSIX flags include append, offsets, directory marking and
+  sort control. Each append sorts only the new entries. Call `globfree`
+  even after an error to release any partial list. Brace, tilde and shell
+  expansion are outside this API.
+- [Tree walks](../src/ftw.nelua) keep a stack of directories on the heap.
+  Before opening a directory that would exceed the descriptor limit, the
+  walker saves unread sibling names and closes an open stream. `ftw`
+  follows links. `nftw` adds physical walks, mount limits, depth-first
+  postorder and `FTW_CHDIR`. Logical walks check ancestor devices and
+  inode numbers to break cycles. `FTW_CHDIR` changes the process working
+  directory during callbacks. Avoid concurrent relative-path operations
+  while using it. At a limit of one, restoring the original directory
+  relies on its pathname remaining valid.
+- `make smoke-paths smoke-path-errors` exercises the public calls,
+  callbacks, allocation failures and directory read errors. The AArch64
+  consumer is `make smoke-paths-aarch64-gcc`.
+
+## Signal delivery
+
+[The standalone signal header](../include/signal.h) describes Linux
+`siginfo_t`, `sigevent` and the interrupted context passed to an
+`SA_SIGINFO` handler on x86-64 and AArch64. The context types describe
+the signal frame. They do not implement context switching.
+
+[The signal routines](../src/unistd.nelua) translate the 128-byte public
+mask to one Linux kernel word. Signals 32 and 33 are reserved. Public
+realtime signals run from 34 through 64. `sigqueue` supplies the sender's
+PID, real UID and an integer or pointer payload through `rt_sigqueueinfo`.
+The callback-based host profile has no queued-signal backend and returns
+`ENOSYS` for this operation.
+
+`bsd_signal` uses persistent restarting handlers. `siginterrupt` toggles
+`SA_RESTART` while preserving the action and mask. `sigset`, `sighold`,
+`sigrelse`, `sigignore` and `sigpause` support the XSI interfaces.
+`psignal` and `psiginfo` use the signal description and preserve the
+orientation of `stderr`. The hybrid profiles keep their host implementations
+of these extensions and their own realtime range.
+
+`make smoke-signal-api` and `make smoke-signal-api-aarch64-gcc` check
+delivery via a handler, synchronous waits and `signalfd`. They also check
+real saved registers and masks, pending delivery after a disposition
+change, and errors writing to a closed descriptor. See the
+[shootouts](../benchmarks/results/2026-12-31-bak/README.md) for the cost of
+mask operations and a queue/wait round trip.
+
 ## DNS names and records
 
 [The DNS examples](quickstart.md#read-an-existing-dns-reply) use the
@@ -957,9 +1012,24 @@ The header smoke checks the `fcntl` and `openat` signatures.
 `POLLIN`/`POLLOUT` values.
 `include/sys/socket.h` defines Linux socket address, message, and control
 header layouts plus the core domain, type, and message flags in standalone
-mode; socket-option values come from Linux UAPI headers. Hybrid builds retain
-the target socket ABI. Header and syscall smokes check layouts, signatures,
-socket pairs, local stream sockets, and message send/receive.
+mode. Socket options come from Linux UAPI headers. Hybrids retain the
+host socket ABI.
+
+In standalone mode the [POSIX field types](https://man7.org/linux/man-pages/man0/sys_socket.h.0p.html)
+are `int` for `msg_iovlen` and `socklen_t` for `msg_controllen` and
+`cmsg_len`. On little-endian x86-64 and AArch64, the extra bytes after
+each field preserve the [Linux layout](https://man7.org/linux/man-pages/man2/sendmsg.2.html).
+The Nelua wrappers clear the unused high words of the two `msghdr`
+lengths before entering the kernel. `sendmsg` works on a copy so its input
+can be read-only. The batched calls use the writable result headers and
+make one cancellable syscall. ARMv7 already uses 32-bit kernel lengths.
+
+Zero-initialize ancillary buffers before filling them, as recommended
+by [cmsg(3)](https://man7.org/linux/man-pages/man3/cmsg.3.html).
+The wrappers pass those buffers through unchanged. `make smoke-socket`
+checks the public layouts, transfers a descriptor through `SCM_RIGHTS`
+and exercises nonzero padding in single and batched message headers.
+The two ARM targets run the same standalone consumer.
 `include/sys/time.h` preserves the target's `timeval` ABI and adds Nelibc's
 `gettimeofday` declaration. Standalone mode supplies `timeval`, `timezone`, and
 the timer arithmetic macros without forwarding to a host `sys/time.h`; the
@@ -1054,9 +1124,9 @@ signal-zero validation, and bad-descriptor `errno` handling.
 file descriptor with the x86_64 syscall, including `MFD_CLOEXEC` and
 `MFD_ALLOW_SEALING` support. The syscall smoke verifies close-on-exec and a
 write/read round trip in glibc, musl, and standalone builds.
-`src/signal_adapter.c` exports `sigaction`, translating glibc and musl action
-structures to the Linux x86_64 kernel layout; the assembly syscall shim
-provides the signal-return trampoline required by the kernel.
+`src/unistd.nelua` translates the public `sigaction` structure to the
+Linux kernel layout. The assembly syscall shim provides the signal-return
+trampoline. See [signal delivery](#signal-delivery).
 `getentropy` uses the raw `getrandom` syscall without entering a cancellation
 point, retries `EINTR` and short reads, and rejects requests over 256 bytes
 with `EIO`. The syscall smoke checks full 256-byte reads, the size limit, and

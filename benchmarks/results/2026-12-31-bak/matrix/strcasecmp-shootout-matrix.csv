@@ -1,0 +1,97 @@
+compiler,libc,implementation,function,case,iterations,median_ns_per_call
+Zig cc,glibc,host-libc,strcasecmp,equal-short,20000,20.74
+Zig cc,glibc,host-libc,strcasecmp,mismatch-first,20000,20.07
+Zig cc,glibc,host-libc,strcasecmp,mismatch-late,20000,25.08
+Zig cc,glibc,host-libc,strncasecmp,equal-bounded,20000,18.80
+Zig cc,glibc,host-libc,strncasecmp,mismatch-at-bound,20000,13.37
+Zig cc,glibc,host-libc,strncasecmp,mismatch-first-bounded,20000,13.37
+Zig cc,glibc,host-libc,strncasecmp,equal-long-bounded,20000,12.61
+Zig cc,glibc,host-libc,strncasecmp,mismatch-late-bounded,20000,10.03
+Zig cc,glibc,host-libc,strcasecmp,equal-very-long,20000,14.41
+Zig cc,glibc,host-libc,strcasecmp,mismatch-very-late,20000,11.53
+Zig cc,glibc,host-libc,strcasecmp,equal-256,20000,32.14
+Zig cc,glibc,host-libc,strcasecmp,mismatch-late-256,20000,20.02
+Zig cc,glibc,nelibc,strcasecmp,equal-short,20000,8.59
+Zig cc,glibc,nelibc,strcasecmp,mismatch-first,20000,4.66
+Zig cc,glibc,nelibc,strcasecmp,mismatch-late,20000,8.59
+Zig cc,glibc,nelibc,strncasecmp,equal-bounded,20000,18.62
+Zig cc,glibc,nelibc,strncasecmp,mismatch-at-bound,20000,17.91
+Zig cc,glibc,nelibc,strncasecmp,mismatch-first-bounded,20000,8.46
+Zig cc,glibc,nelibc,strncasecmp,equal-long-bounded,20000,8.46
+Zig cc,glibc,nelibc,strncasecmp,mismatch-late-bounded,20000,7.52
+Zig cc,glibc,nelibc,strcasecmp,equal-very-long,20000,9.52
+Zig cc,glibc,nelibc,strcasecmp,mismatch-very-late,20000,10.10
+Zig cc,glibc,nelibc,strcasecmp,equal-256,20000,14.65
+Zig cc,glibc,nelibc,strcasecmp,mismatch-late-256,20000,14.64
+GCC,glibc,host-libc,strcasecmp,equal-short,20000,3.91
+GCC,glibc,host-libc,strcasecmp,mismatch-first,20000,4.01
+GCC,glibc,host-libc,strcasecmp,mismatch-late,20000,4.76
+GCC,glibc,host-libc,strncasecmp,equal-bounded,20000,3.76
+GCC,glibc,host-libc,strncasecmp,mismatch-at-bound,20000,3.76
+GCC,glibc,host-libc,strncasecmp,mismatch-first-bounded,20000,3.76
+GCC,glibc,host-libc,strncasecmp,equal-long-bounded,20000,3.76
+GCC,glibc,host-libc,strncasecmp,mismatch-late-bounded,20000,3.67
+GCC,glibc,host-libc,strcasecmp,equal-very-long,20000,5.38
+GCC,glibc,host-libc,strcasecmp,mismatch-very-late,20000,5.38
+GCC,glibc,host-libc,strcasecmp,equal-256,20000,15.10
+GCC,glibc,host-libc,strcasecmp,mismatch-late-256,20000,11.40
+GCC,glibc,nelibc,strcasecmp,equal-short,20000,5.62
+GCC,glibc,nelibc,strcasecmp,mismatch-first,20000,3.18
+GCC,glibc,nelibc,strcasecmp,mismatch-late,20000,5.62
+GCC,glibc,nelibc,strncasecmp,equal-bounded,20000,12.96
+GCC,glibc,nelibc,strncasecmp,mismatch-at-bound,20000,13.20
+GCC,glibc,nelibc,strncasecmp,mismatch-first-bounded,20000,6.37
+GCC,glibc,nelibc,strncasecmp,equal-long-bounded,20000,6.36
+GCC,glibc,nelibc,strncasecmp,mismatch-late-bounded,20000,6.37
+GCC,glibc,nelibc,strcasecmp,equal-very-long,20000,7.83
+GCC,glibc,nelibc,strcasecmp,mismatch-very-late,20000,9.19
+GCC,glibc,nelibc,strcasecmp,equal-256,20000,13.68
+GCC,glibc,nelibc,strcasecmp,mismatch-late-256,20000,13.79
+Zig cc,musl,host-libc,strcasecmp,equal-short,20000,14.95
+Zig cc,musl,host-libc,strcasecmp,mismatch-first,20000,3.34
+Zig cc,musl,host-libc,strcasecmp,mismatch-late,20000,43.54
+Zig cc,musl,host-libc,strncasecmp,equal-bounded,20000,15.41
+Zig cc,musl,host-libc,strncasecmp,mismatch-at-bound,20000,17.99
+Zig cc,musl,host-libc,strncasecmp,mismatch-first-bounded,20000,3.13
+Zig cc,musl,host-libc,strncasecmp,equal-long-bounded,20000,36.46
+Zig cc,musl,host-libc,strncasecmp,mismatch-late-bounded,20000,32.20
+Zig cc,musl,host-libc,strcasecmp,equal-very-long,20000,111.50
+Zig cc,musl,host-libc,strcasecmp,mismatch-very-late,20000,110.98
+Zig cc,musl,host-libc,strcasecmp,equal-256,20000,283.27
+Zig cc,musl,host-libc,strcasecmp,mismatch-late-256,20000,297.02
+Zig cc,musl,nelibc,strcasecmp,equal-short,20000,5.87
+Zig cc,musl,nelibc,strcasecmp,mismatch-first,20000,3.18
+Zig cc,musl,nelibc,strcasecmp,mismatch-late,20000,6.60
+Zig cc,musl,nelibc,strncasecmp,equal-bounded,20000,11.01
+Zig cc,musl,nelibc,strncasecmp,mismatch-at-bound,20000,12.91
+Zig cc,musl,nelibc,strncasecmp,mismatch-first-bounded,20000,6.61
+Zig cc,musl,nelibc,strncasecmp,equal-long-bounded,20000,6.78
+Zig cc,musl,nelibc,strncasecmp,mismatch-late-bounded,20000,6.77
+Zig cc,musl,nelibc,strcasecmp,equal-very-long,20000,8.60
+Zig cc,musl,nelibc,strcasecmp,mismatch-very-late,20000,9.12
+Zig cc,musl,nelibc,strcasecmp,equal-256,20000,14.16
+Zig cc,musl,nelibc,strcasecmp,mismatch-late-256,20000,14.29
+TinyCC,glibc,host-libc,strcasecmp,equal-short,20000,5.60
+TinyCC,glibc,host-libc,strcasecmp,mismatch-first,20000,5.60
+TinyCC,glibc,host-libc,strcasecmp,mismatch-late,20000,6.79
+TinyCC,glibc,host-libc,strncasecmp,equal-bounded,20000,5.88
+TinyCC,glibc,host-libc,strncasecmp,mismatch-at-bound,20000,6.13
+TinyCC,glibc,host-libc,strncasecmp,mismatch-first-bounded,20000,6.13
+TinyCC,glibc,host-libc,strncasecmp,equal-long-bounded,20000,6.13
+TinyCC,glibc,host-libc,strncasecmp,mismatch-late-bounded,20000,6.13
+TinyCC,glibc,host-libc,strcasecmp,equal-very-long,20000,8.90
+TinyCC,glibc,host-libc,strcasecmp,mismatch-very-late,20000,8.93
+TinyCC,glibc,host-libc,strcasecmp,equal-256,20000,19.43
+TinyCC,glibc,host-libc,strcasecmp,mismatch-late-256,20000,19.46
+TinyCC,glibc,nelibc,strcasecmp,equal-short,20000,10.94
+TinyCC,glibc,nelibc,strcasecmp,mismatch-first,20000,7.09
+TinyCC,glibc,nelibc,strcasecmp,mismatch-late,20000,10.84
+TinyCC,glibc,nelibc,strncasecmp,equal-bounded,20000,45.29
+TinyCC,glibc,nelibc,strncasecmp,mismatch-at-bound,20000,49.99
+TinyCC,glibc,nelibc,strncasecmp,mismatch-first-bounded,20000,12.62
+TinyCC,glibc,nelibc,strncasecmp,equal-long-bounded,20000,12.28
+TinyCC,glibc,nelibc,strncasecmp,mismatch-late-bounded,20000,12.66
+TinyCC,glibc,nelibc,strcasecmp,equal-very-long,20000,15.39
+TinyCC,glibc,nelibc,strcasecmp,mismatch-very-late,20000,15.62
+TinyCC,glibc,nelibc,strcasecmp,equal-256,20000,20.93
+TinyCC,glibc,nelibc,strcasecmp,mismatch-late-256,20000,42.13

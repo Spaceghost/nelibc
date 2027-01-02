@@ -1,0 +1,177 @@
+compiler,libc,implementation,function,iterations,median_ns_per_call
+Zig cc,glibc,host-libc,read-1-byte-dev-zero,200000,153.77
+Zig cc,glibc,host-libc,write-1-byte-dev-null,200000,137.67
+Zig cc,glibc,host-libc,readv-1-byte-dev-zero,200000,202.71
+Zig cc,glibc,host-libc,writev-1-byte-dev-null,200000,190.63
+Zig cc,glibc,host-libc,readv-2-byte-dev-zero,200000,221.00
+Zig cc,glibc,host-libc,writev-2-byte-dev-null,200000,195.63
+Zig cc,glibc,host-libc,readv-4-byte-dev-zero,200000,248.00
+Zig cc,glibc,host-libc,writev-4-byte-dev-null,200000,201.04
+Zig cc,glibc,host-libc,pread-1-byte-tempfile,200000,950.64
+Zig cc,glibc,host-libc,pwrite-1-byte-tempfile,200000,1838.13
+Zig cc,glibc,host-libc,preadv-1-byte-tempfile,200000,1019.27
+Zig cc,glibc,host-libc,pwritev-1-byte-tempfile,200000,1905.26
+Zig cc,glibc,host-libc,preadv2-flags0-1-byte-tempfile,200000,1013.38
+Zig cc,glibc,host-libc,pwritev2-flags0-1-byte-tempfile,200000,1917.07
+Zig cc,glibc,host-libc,preadv-2-byte-tempfile,200000,1032.09
+Zig cc,glibc,host-libc,pwritev-2-byte-tempfile,200000,1968.58
+Zig cc,glibc,host-libc,preadv2-flags0-2-byte-tempfile,200000,2926.34
+Zig cc,glibc,host-libc,pwritev2-flags0-2-byte-tempfile,200000,1937.88
+Zig cc,glibc,host-libc,preadv-4-byte-tempfile,200000,1063.40
+Zig cc,glibc,host-libc,pwritev-4-byte-tempfile,200000,1999.62
+Zig cc,glibc,host-libc,preadv2-flags0-4-byte-tempfile,200000,2994.99
+Zig cc,glibc,host-libc,pwritev2-flags0-4-byte-tempfile,200000,1992.28
+Zig cc,glibc,nelibc,read-1-byte-dev-zero,200000,164.77
+Zig cc,glibc,nelibc,write-1-byte-dev-null,200000,157.65
+Zig cc,glibc,nelibc,readv-1-byte-dev-zero,200000,216.12
+Zig cc,glibc,nelibc,writev-1-byte-dev-null,200000,204.04
+Zig cc,glibc,nelibc,readv-2-byte-dev-zero,200000,234.70
+Zig cc,glibc,nelibc,writev-2-byte-dev-null,200000,210.97
+Zig cc,glibc,nelibc,readv-4-byte-dev-zero,200000,260.96
+Zig cc,glibc,nelibc,writev-4-byte-dev-null,200000,215.51
+Zig cc,glibc,nelibc,pread-1-byte-tempfile,200000,1009.76
+Zig cc,glibc,nelibc,pwrite-1-byte-tempfile,200000,1850.22
+Zig cc,glibc,nelibc,preadv-1-byte-tempfile,200000,1066.52
+Zig cc,glibc,nelibc,pwritev-1-byte-tempfile,200000,1934.70
+Zig cc,glibc,nelibc,preadv2-flags0-1-byte-tempfile,200000,1046.23
+Zig cc,glibc,nelibc,pwritev2-flags0-1-byte-tempfile,200000,1970.06
+Zig cc,glibc,nelibc,preadv-2-byte-tempfile,200000,1059.89
+Zig cc,glibc,nelibc,pwritev-2-byte-tempfile,200000,1950.01
+Zig cc,glibc,nelibc,preadv2-flags0-2-byte-tempfile,200000,3009.37
+Zig cc,glibc,nelibc,pwritev2-flags0-2-byte-tempfile,200000,1965.16
+Zig cc,glibc,nelibc,preadv-4-byte-tempfile,200000,1098.57
+Zig cc,glibc,nelibc,pwritev-4-byte-tempfile,200000,2017.15
+Zig cc,glibc,nelibc,preadv2-flags0-4-byte-tempfile,200000,3028.80
+Zig cc,glibc,nelibc,pwritev2-flags0-4-byte-tempfile,200000,2045.54
+GCC,glibc,host-libc,read-1-byte-dev-zero,200000,151.13
+GCC,glibc,host-libc,write-1-byte-dev-null,200000,136.48
+GCC,glibc,host-libc,readv-1-byte-dev-zero,200000,203.22
+GCC,glibc,host-libc,writev-1-byte-dev-null,200000,193.37
+GCC,glibc,host-libc,readv-2-byte-dev-zero,200000,219.64
+GCC,glibc,host-libc,writev-2-byte-dev-null,200000,194.83
+GCC,glibc,host-libc,readv-4-byte-dev-zero,200000,246.92
+GCC,glibc,host-libc,writev-4-byte-dev-null,200000,197.83
+GCC,glibc,host-libc,pread-1-byte-tempfile,200000,956.08
+GCC,glibc,host-libc,pwrite-1-byte-tempfile,200000,1820.90
+GCC,glibc,host-libc,preadv-1-byte-tempfile,200000,1009.05
+GCC,glibc,host-libc,pwritev-1-byte-tempfile,200000,1920.98
+GCC,glibc,host-libc,preadv2-flags0-1-byte-tempfile,200000,1012.06
+GCC,glibc,host-libc,pwritev2-flags0-1-byte-tempfile,200000,1918.97
+GCC,glibc,host-libc,preadv-2-byte-tempfile,200000,1035.03
+GCC,glibc,host-libc,pwritev-2-byte-tempfile,200000,1940.39
+GCC,glibc,host-libc,preadv2-flags0-2-byte-tempfile,200000,2944.53
+GCC,glibc,host-libc,pwritev2-flags0-2-byte-tempfile,200000,1925.39
+GCC,glibc,host-libc,preadv-4-byte-tempfile,200000,1068.06
+GCC,glibc,host-libc,pwritev-4-byte-tempfile,200000,2049.45
+GCC,glibc,host-libc,preadv2-flags0-4-byte-tempfile,200000,2904.47
+GCC,glibc,host-libc,pwritev2-flags0-4-byte-tempfile,200000,1990.30
+GCC,glibc,nelibc,read-1-byte-dev-zero,200000,165.66
+GCC,glibc,nelibc,write-1-byte-dev-null,200000,148.18
+GCC,glibc,nelibc,readv-1-byte-dev-zero,200000,214.47
+GCC,glibc,nelibc,writev-1-byte-dev-null,200000,204.23
+GCC,glibc,nelibc,readv-2-byte-dev-zero,200000,234.10
+GCC,glibc,nelibc,writev-2-byte-dev-null,200000,208.62
+GCC,glibc,nelibc,readv-4-byte-dev-zero,200000,259.15
+GCC,glibc,nelibc,writev-4-byte-dev-null,200000,220.94
+GCC,glibc,nelibc,pread-1-byte-tempfile,200000,979.61
+GCC,glibc,nelibc,pwrite-1-byte-tempfile,200000,1855.77
+GCC,glibc,nelibc,preadv-1-byte-tempfile,200000,1077.64
+GCC,glibc,nelibc,pwritev-1-byte-tempfile,200000,1935.82
+GCC,glibc,nelibc,preadv2-flags0-1-byte-tempfile,200000,1042.55
+GCC,glibc,nelibc,pwritev2-flags0-1-byte-tempfile,200000,1966.29
+GCC,glibc,nelibc,preadv-2-byte-tempfile,200000,3043.58
+GCC,glibc,nelibc,pwritev-2-byte-tempfile,200000,1964.52
+GCC,glibc,nelibc,preadv2-flags0-2-byte-tempfile,200000,1075.74
+GCC,glibc,nelibc,pwritev2-flags0-2-byte-tempfile,200000,2013.21
+GCC,glibc,nelibc,preadv-4-byte-tempfile,200000,1090.28
+GCC,glibc,nelibc,pwritev-4-byte-tempfile,200000,2017.95
+GCC,glibc,nelibc,preadv2-flags0-4-byte-tempfile,200000,1098.65
+GCC,glibc,nelibc,pwritev2-flags0-4-byte-tempfile,200000,2022.94
+Zig cc,musl,host-libc,read-1-byte-dev-zero,200000,161.51
+Zig cc,musl,host-libc,write-1-byte-dev-null,200000,144.99
+Zig cc,musl,host-libc,readv-1-byte-dev-zero,200000,208.32
+Zig cc,musl,host-libc,writev-1-byte-dev-null,200000,194.22
+Zig cc,musl,host-libc,readv-2-byte-dev-zero,200000,231.72
+Zig cc,musl,host-libc,writev-2-byte-dev-null,200000,200.95
+Zig cc,musl,host-libc,readv-4-byte-dev-zero,200000,252.48
+Zig cc,musl,host-libc,writev-4-byte-dev-null,200000,202.94
+Zig cc,musl,host-libc,pread-1-byte-tempfile,200000,949.50
+Zig cc,musl,host-libc,pwrite-1-byte-tempfile,200000,1831.78
+Zig cc,musl,host-libc,preadv-1-byte-tempfile,200000,1045.29
+Zig cc,musl,host-libc,pwritev-1-byte-tempfile,200000,1918.65
+Zig cc,musl,host-libc,preadv2-flags0-1-byte-tempfile,200000,1013.90
+Zig cc,musl,host-libc,pwritev2-flags0-1-byte-tempfile,200000,1926.99
+Zig cc,musl,host-libc,preadv-2-byte-tempfile,200000,1081.53
+Zig cc,musl,host-libc,pwritev-2-byte-tempfile,200000,1939.50
+Zig cc,musl,host-libc,preadv2-flags0-2-byte-tempfile,200000,2970.79
+Zig cc,musl,host-libc,pwritev2-flags0-2-byte-tempfile,200000,1937.70
+Zig cc,musl,host-libc,preadv-4-byte-tempfile,200000,1075.79
+Zig cc,musl,host-libc,pwritev-4-byte-tempfile,200000,1992.54
+Zig cc,musl,host-libc,preadv2-flags0-4-byte-tempfile,200000,3047.27
+Zig cc,musl,host-libc,pwritev2-flags0-4-byte-tempfile,200000,2013.21
+Zig cc,musl,nelibc,read-1-byte-dev-zero,200000,159.36
+Zig cc,musl,nelibc,write-1-byte-dev-null,200000,146.87
+Zig cc,musl,nelibc,readv-1-byte-dev-zero,200000,207.31
+Zig cc,musl,nelibc,writev-1-byte-dev-null,200000,199.28
+Zig cc,musl,nelibc,readv-2-byte-dev-zero,200000,229.25
+Zig cc,musl,nelibc,writev-2-byte-dev-null,200000,215.64
+Zig cc,musl,nelibc,readv-4-byte-dev-zero,200000,260.98
+Zig cc,musl,nelibc,writev-4-byte-dev-null,200000,214.32
+Zig cc,musl,nelibc,pread-1-byte-tempfile,200000,958.73
+Zig cc,musl,nelibc,pwrite-1-byte-tempfile,200000,1854.87
+Zig cc,musl,nelibc,preadv-1-byte-tempfile,200000,1041.75
+Zig cc,musl,nelibc,pwritev-1-byte-tempfile,200000,1930.36
+Zig cc,musl,nelibc,preadv2-flags0-1-byte-tempfile,200000,1030.66
+Zig cc,musl,nelibc,pwritev2-flags0-1-byte-tempfile,200000,1927.63
+Zig cc,musl,nelibc,preadv-2-byte-tempfile,200000,1049.27
+Zig cc,musl,nelibc,pwritev-2-byte-tempfile,200000,1937.29
+Zig cc,musl,nelibc,preadv2-flags0-2-byte-tempfile,200000,2398.40
+Zig cc,musl,nelibc,pwritev2-flags0-2-byte-tempfile,200000,1958.99
+Zig cc,musl,nelibc,preadv-4-byte-tempfile,200000,3028.88
+Zig cc,musl,nelibc,pwritev-4-byte-tempfile,200000,1988.34
+Zig cc,musl,nelibc,preadv2-flags0-4-byte-tempfile,200000,1077.95
+Zig cc,musl,nelibc,pwritev2-flags0-4-byte-tempfile,200000,1997.74
+TinyCC,glibc,host-libc,read-1-byte-dev-zero,200000,156.25
+TinyCC,glibc,host-libc,write-1-byte-dev-null,200000,138.63
+TinyCC,glibc,host-libc,readv-1-byte-dev-zero,200000,206.80
+TinyCC,glibc,host-libc,writev-1-byte-dev-null,200000,193.17
+TinyCC,glibc,host-libc,readv-2-byte-dev-zero,200000,227.26
+TinyCC,glibc,host-libc,writev-2-byte-dev-null,200000,199.48
+TinyCC,glibc,host-libc,readv-4-byte-dev-zero,200000,261.88
+TinyCC,glibc,host-libc,writev-4-byte-dev-null,200000,204.86
+TinyCC,glibc,host-libc,pread-1-byte-tempfile,200000,1044.22
+TinyCC,glibc,host-libc,pwrite-1-byte-tempfile,200000,1854.42
+TinyCC,glibc,host-libc,preadv-1-byte-tempfile,200000,1016.17
+TinyCC,glibc,host-libc,pwritev-1-byte-tempfile,200000,1925.44
+TinyCC,glibc,host-libc,preadv2-flags0-1-byte-tempfile,200000,1017.94
+TinyCC,glibc,host-libc,pwritev2-flags0-1-byte-tempfile,200000,1901.76
+TinyCC,glibc,host-libc,preadv-2-byte-tempfile,200000,1038.43
+TinyCC,glibc,host-libc,pwritev-2-byte-tempfile,200000,1938.44
+TinyCC,glibc,host-libc,preadv2-flags0-2-byte-tempfile,200000,1042.43
+TinyCC,glibc,host-libc,pwritev2-flags0-2-byte-tempfile,200000,1932.01
+TinyCC,glibc,host-libc,preadv-4-byte-tempfile,200000,2254.05
+TinyCC,glibc,host-libc,pwritev-4-byte-tempfile,200000,1985.89
+TinyCC,glibc,host-libc,preadv2-flags0-4-byte-tempfile,200000,3039.13
+TinyCC,glibc,host-libc,pwritev2-flags0-4-byte-tempfile,200000,2009.78
+TinyCC,glibc,nelibc,read-1-byte-dev-zero,200000,169.84
+TinyCC,glibc,nelibc,write-1-byte-dev-null,200000,156.32
+TinyCC,glibc,nelibc,readv-1-byte-dev-zero,200000,228.59
+TinyCC,glibc,nelibc,writev-1-byte-dev-null,200000,213.58
+TinyCC,glibc,nelibc,readv-2-byte-dev-zero,200000,241.31
+TinyCC,glibc,nelibc,writev-2-byte-dev-null,200000,216.99
+TinyCC,glibc,nelibc,readv-4-byte-dev-zero,200000,270.43
+TinyCC,glibc,nelibc,writev-4-byte-dev-null,200000,218.54
+TinyCC,glibc,nelibc,pread-1-byte-tempfile,200000,1015.74
+TinyCC,glibc,nelibc,pwrite-1-byte-tempfile,200000,1883.03
+TinyCC,glibc,nelibc,preadv-1-byte-tempfile,200000,1070.45
+TinyCC,glibc,nelibc,pwritev-1-byte-tempfile,200000,1957.10
+TinyCC,glibc,nelibc,preadv2-flags0-1-byte-tempfile,200000,1042.27
+TinyCC,glibc,nelibc,pwritev2-flags0-1-byte-tempfile,200000,1980.68
+TinyCC,glibc,nelibc,preadv-2-byte-tempfile,200000,1080.05
+TinyCC,glibc,nelibc,pwritev-2-byte-tempfile,200000,1982.86
+TinyCC,glibc,nelibc,preadv2-flags0-2-byte-tempfile,200000,1073.00
+TinyCC,glibc,nelibc,pwritev2-flags0-2-byte-tempfile,200000,1962.15
+TinyCC,glibc,nelibc,preadv-4-byte-tempfile,200000,3080.43
+TinyCC,glibc,nelibc,pwritev-4-byte-tempfile,200000,2038.97
+TinyCC,glibc,nelibc,preadv2-flags0-4-byte-tempfile,200000,1093.94
+TinyCC,glibc,nelibc,pwritev2-flags0-4-byte-tempfile,200000,2037.75
