@@ -1,0 +1,131 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+require 'C.stdarg'
+
+-- Kept in its own object. A callback host has no Linux syscall numbers
+-- or process auxiliary vector, so it leaves this object out of its archive.
+-- nelibc_sys operations this module uses; tools/sys_ops.py keeps the block current. (begin)
+local SYS_PRCTL: culong <comptime> = 114
+local SYS_GETCPU: culong <comptime> = 247
+-- (end nelibc_sys operations)
+
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function nelibc_sys3(op: culong, a: culong, b: culong, c: culong): clong <cimport> end
+local function nelibc_sys6(op: culong, a: culong, b: culong, c: culong, d: culong, e: culong,
+    f: culong): clong <cimport> end
+local function nelibc_raw_syscall6(nr: culong, a: culong, b: culong, c: culong, d: culong,
+    e: culong, f: culong): clong <cimport> end
+
+local function result(rc: clong): clong <inline>
+  if rc < 0 and rc >= -4095 then
+    nelibc_errno_location()[0] = (@cint)(-rc)
+    return -1
+  end
+  return rc
+end
+
+local function syscall(nr: clong, ...: cvarargs): clong <cexport, codename 'syscall'>
+  local args: cvalist <noinit>
+  C.va_start(args, nr)
+  local a = C.va_arg(&args, culong)
+  local b = C.va_arg(&args, culong)
+  local c = C.va_arg(&args, culong)
+  local d = C.va_arg(&args, culong)
+  local e = C.va_arg(&args, culong)
+  local f = C.va_arg(&args, culong)
+  C.va_end(args)
+  return result(nelibc_raw_syscall6((@culong)(nr), a, b, c, d, e, f))
+end
+
+-- These Linux ABIs pass all four optional prctl words in registers.
+local function prctl(option: cint, a: culong, b: culong, c: culong, d: culong): cint
+    <cexport, codename 'prctl'>
+  return (@cint)(result(nelibc_sys6(SYS_PRCTL, (@culong)(option), a, b, c, d, 0)))
+end
+
+## if ccinfo.is_x86_64 then
+-- AT_SYSINFO_EHDR points to the kernel's read-only ELF64 vDSO. Only
+-- consume its program headers, dynamic tags and SysV symbol count.
+local Header: type = @record{
+  magic: cuint, class: byte, ident: [11]byte, kind: cushort, machine: cushort,
+  version: cuint, entry: usize, phoff: usize, shoff: usize, flags: cuint,
+  size: cushort, phentsize: cushort, phnum: cushort
+}
+local Program: type = @record{
+  kind: cuint, flags: cuint, offset: usize, vaddr: usize, paddr: usize,
+  filesz: usize, memsz: usize, alignment: usize
+}
+local Dynamic: type = @record{tag: usize, val: usize}
+local Symbol: type = @record{
+  name: cuint, info: byte, other: byte, section: cushort, value: usize, size: usize
+}
+local GetCpu: type = @function(*cuint, pointer, pointer): cint
+local AuxEntry: type = @record{kind: culong, value: culong}
+local function nelibc_find_auxv(key: culong): *const AuxEntry <cimport> end
+local function nelibc_atomic_load_pointer(slot: *pointer): pointer <cimport> end
+local function nelibc_atomic_store_pointer(slot: *pointer, value: pointer): void <cimport> end
+local function memcmp(a: *const void, b: *const void, size: csize): cint <cimport> end
+local address: pointer
+local unavailable: byte
+
+local function find_getcpu(): pointer
+  local entry = nelibc_find_auxv(33) -- AT_SYSINFO_EHDR
+  if entry == nilptr or entry.value == 0 then return &unavailable end
+  local base = (@usize)(entry.value)
+  local header = (@*const Header)(base)
+  if header.magic ~= 0x464c457f or header.class ~= 2 or header.phentsize ~= #Program then
+    return &unavailable
+  end
+  local ph = (@*const [0]Program)(base + header.phoff)
+  local symbols: *const [0]Symbol
+  local strings: usize = 0
+  local size: usize = 0
+  local count: cuint = 0
+  for i: usize = 0, < header.phnum do
+    if ph[i].kind ~= 2 then continue end -- PT_DYNAMIC
+    local tags = (@*const [0]Dynamic)(base + ph[i].vaddr)
+    for j: usize = 0, < ph[i].memsz // #Dynamic do
+      local tag = tags[j].tag
+      if tag == 0 then break end
+      local value = tags[j].val
+      if value < base then value = value + base end
+      if tag == 4 then count = (@*const [0]cuint)(value)[1] -- DT_HASH
+      elseif tag == 5 then strings = value -- DT_STRTAB
+      elseif tag == 6 then symbols = (@*const [0]Symbol)(value) -- DT_SYMTAB
+      elseif tag == 10 then size = tags[j].val end -- DT_STRSZ
+    end
+    break
+  end
+  if symbols == nilptr or strings == 0 then return &unavailable end
+  local name: cstring = '__vdso_getcpu'
+  for i: cuint = 0, < count do
+    local offset = (@usize)(symbols[i].name)
+    if symbols[i].section ~= 0 and offset < size and size - offset >= 14 and
+        memcmp((@pointer)(strings + offset), name, 14) == 0 then
+      return (@pointer)(base + symbols[i].value)
+    end
+  end
+  return &unavailable
+end
+## end
+
+local function sched_getcpu(): cint <cexport, codename 'sched_getcpu'>
+  local cpu: cuint
+  ## if ccinfo.is_x86_64 then
+  local fn = nelibc_atomic_load_pointer(&address)
+  if fn == nilptr then
+    -- All racing readers of the initial vector find the same address.
+    fn = find_getcpu()
+    nelibc_atomic_store_pointer(&address, fn)
+  end
+  if fn ~= &unavailable then
+    local getcpu = (@GetCpu)(fn)
+    local rc = getcpu(&cpu, nilptr, nilptr)
+    if rc == 0 then return (@cint)(cpu) end
+    if rc ~= -38 then return (@cint)(result(rc)) end -- ENOSYS
+  end
+  ## end
+  local rc = result(nelibc_sys3(SYS_GETCPU, (@culong)((@usize)(&cpu)), 0, 0))
+  if rc < 0 then return -1 end
+  return (@cint)(cpu)
+end

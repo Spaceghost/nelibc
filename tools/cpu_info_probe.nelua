@@ -1,0 +1,57 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<unistd.h>'
+
+-- Use the same caller against the system and Nelibc archives. The
+-- affinity chosen by the driver may exclude CPU zero entirely.
+local _SC_NPROCESSORS_ONLN: cint <const,cimport,nodecl>
+local _SC_NPROCESSORS_CONF: cint <const,cimport,nodecl>
+local _SC_PHYS_PAGES: cint <const,cimport,nodecl>
+local _SC_AVPHYS_PAGES: cint <const,cimport,nodecl>
+local function sysconf(key: cint): clong <cimport,nodecl> end
+local function setenv(key: cstring, value: cstring, overwrite: cint): cint <cimport> end
+local function printf(format: cstring, ...: cvarargs): cint <cimport> end
+local function get_nprocs(): cint <cimport> end
+local function get_nprocs_conf(): cint <cimport> end
+local function get_phys_pages(): clong <cimport> end
+local function get_avphys_pages(): clong <cimport> end
+local function sched_getcpu(): cint <cimport> end
+local function getloadavg(data: *cdouble, count: cint): cint <cimport> end
+local function strtol(value: cstring, tail: **cchar, base: cint): clong <cimport> end
+local failures: cint
+
+local function check(name: cstring, ok: boolean): void
+  local flag: cint = 1
+  if not ok then failures = failures + 1; flag = 0 end
+  printf('%s,%d\n', name, flag)
+end
+
+local function main(argc: cint, argv: *[0]cstring): cint <cexport, codename 'main'>
+  if argc ~= 2 then return 2 end
+  local tail: *cchar
+  local expected = strtol(argv[1], &tail, 10)
+  if expected < 0 or (@pointer)(tail) == (@pointer)(argv[1]) or $tail ~= 0 then return 2 end
+
+  local n = get_nprocs()
+  local configured = get_nprocs_conf()
+  local pages = get_phys_pages()
+  local available = get_avphys_pages()
+  local free_pages = sysconf(_SC_AVPHYS_PAGES)
+  -- The initial auxiliary vector must remain valid after replacing environ.
+  if setenv('NELIBC_CPU_INFO_VDSO', '1', 1) ~= 0 then return 2 end
+  check('online-cpus', n > 0 and n == sysconf(_SC_NPROCESSORS_ONLN))
+  check('configured-cpus', configured > 0 and configured == sysconf(_SC_NPROCESSORS_CONF))
+  check('physical-pages', pages > 0 and pages == sysconf(_SC_PHYS_PAGES))
+  check('available-pages', available > 0 and free_pages > 0 and free_pages <= pages)
+  check('free-below-total', available <= pages)
+  check('pinned-cpu', sched_getcpu() == expected)
+
+  local loads: [4]cdouble = {-7, -7, -7, -7}
+  local negative = getloadavg(&loads[0], -1)
+  check('load-negative', (negative == -1 or negative == 0) and loads[0] == -7)
+  check('load-zero', getloadavg(nilptr, 0) == 0 and loads[0] == -7)
+  local count = getloadavg(&loads[0], 4)
+  check('load-three', count == 3 and loads[0] >= 0 and loads[1] >= 0 and loads[2] >= 0 and loads[3] == -7)
+  if failures ~= 0 then return 1 end
+  return 0
+end

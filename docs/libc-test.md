@@ -772,7 +772,7 @@ and leaving the handler's mask with savemask 0, and `_setjmp`/`_longjmp`.
 Hybrid builds keep the host's `<setjmp.h>`.
 
 Small POSIX families for the standalone profile (`src/extras_standalone.nelua`,
-`src/exec.nelua`, `src/syscall_adapter.c`, after musl 1.2.5):
+`src/exec.nelua`, `src/syscall.nelua`, after musl 1.2.5):
 `<libgen.h>` `basename`/`dirname`; the 48-bit generators (`drand48` ...
 `lcong48`, default state 0 as in musl, so `lrand48()` gives 0, 2116118,
 89401895); `random`/`srandom`/`initstate`/`setstate` (musl's state words,
