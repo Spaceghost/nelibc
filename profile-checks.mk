@@ -38,20 +38,41 @@ smoke-matrix: smoke-$(1)
 endef
 $(foreach test,variadic streams,$(eval $(call nelua-standalone-check,$(test))))
 
-$(CHECK_DIR)/%-gcc: tools/%.c $(OUT)/libnelibc-gcc.a | $(CHECK_DIR)
-	gcc $(CHECK_FLAGS) -Iinclude $(filter %.c %.a,$^) -o $@
-$(CHECK_DIR)/%-zig: tools/%.c $(OUT)/libnelibc-zig.a | $(CHECK_DIR)
-	$(CHECK_ZIG) $(CHECK_FLAGS) -Iinclude $(filter %.c %.a,$^) -o $@
-$(CHECK_DIR)/%-zig-musl: tools/%.c $(OUT)/libnelibc-zig-musl.a | $(CHECK_DIR)
-	$(CHECK_MUSL) $(CHECK_FLAGS) -Iinclude $(MUSL_STDIO_WRAP_FLAGS) $(filter %.c %.a,$^) -o $@
-$(CHECK_DIR)/%-tcc: tools/%.c $(OUT)/libnelibc-tcc.a | $(CHECK_DIR)
-	$(CHECK_ZIG) $(CHECK_FLAGS) -Iinclude $(filter %.c %.a,$^) $(TCC_LIBTCC1) -o $@
-$(CHECK_DIR)/%-standalone-gcc: tools/%.c $(OUT)/libnelibc-standalone-gcc.a | $(CHECK_DIR)
-	gcc $(CHECK_FLAGS) $(CHECK_STANDALONE) -Iinclude $< -Wl,--whole-archive $(filter %.a,$^) -Wl,--no-whole-archive -o $@
-$(CHECK_DIR)/%-standalone-zig: tools/%.c $(OUT)/libnelibc-standalone-zig.a | $(CHECK_DIR)
-	$(CHECK_ZIG) $(CHECK_FLAGS) $(CHECK_STANDALONE) -Iinclude $< -Wl,--whole-archive $(filter %.a,$^) -Wl,--no-whole-archive -o $@
-$(CHECK_DIR)/%-standalone-tcc: tools/%.c $(OUT)/libnelibc-standalone-tcc.a | $(CHECK_DIR)
-	$(CHECK_ZIG) $(CHECK_FLAGS) $(CHECK_STANDALONE) -Iinclude $< -Wl,--whole-archive $(filter %.a,$^) -Wl,--no-whole-archive -o $@
+# Generate each Nelua caller once for a given set of feature switches.
+# The public headers, compiler and linker still come from the target profile.
+CALLER_DIR := $(OUT)/callers
+.SECONDEXPANSION:
+caller-deps = $(if $(filter %_bench,$(1)),tools/profile_bench.nelua) \
+              $(if $(filter dns_packet_%,$(1)),tools/dns_packet_fixture.nelua)
+define generate-caller
+$(CALLER_DIR)/%-$(1).c: tools/%.nelua profile-checks.mk $$$$(call caller-deps,$$$$*)
+	mkdir -p $$(@D)
+	$$(NELUA) -c -r --cc gcc $(2) -o $$@ $$<
+endef
+$(eval $(call generate-caller,common))
+$(eval $(call generate-caller,standalone,-D NELIBC_STANDALONE))
+$(eval $(call generate-caller,reference,-D NELIBC_REFERENCE))
+$(eval $(call generate-caller,musl,-D NELIBC_REFERENCE -D NELIBC_MUSL_REFERENCE))
+
+# Only callers with different code paths need separate translations.
+PROFILE_CALLERS := extension_bench paths_bench
+caller-mode = $(if $(filter $(PROFILE_CALLERS),$(1)),$(2),common)
+check-source = $(if $(wildcard tools/$(1).nelua),$(CALLER_DIR)/$(1)-$(call caller-mode,$(1),$(2)).c,tools/$(1).c)
+CHECK_FEATURES = $(if $(filter $(CALLER_DIR)/%,$<),-D_GNU_SOURCE)
+$(CHECK_DIR)/%-gcc: $$(call check-source,$$*,common) $(OUT)/libnelibc-gcc.a | $(CHECK_DIR)
+	gcc $(CHECK_FLAGS) $(CHECK_FEATURES) -Iinclude $(filter %.c %.a,$^) -o $@
+$(CHECK_DIR)/%-zig: $$(call check-source,$$*,common) $(OUT)/libnelibc-zig.a | $(CHECK_DIR)
+	$(CHECK_ZIG) $(CHECK_FLAGS) $(CHECK_FEATURES) -Iinclude $(filter %.c %.a,$^) -o $@
+$(CHECK_DIR)/%-zig-musl: $$(call check-source,$$*,common) $(OUT)/libnelibc-zig-musl.a | $(CHECK_DIR)
+	$(CHECK_MUSL) $(CHECK_FLAGS) $(CHECK_FEATURES) -Iinclude $(MUSL_STDIO_WRAP_FLAGS) $(filter %.c %.a,$^) -o $@
+$(CHECK_DIR)/%-tcc: $$(call check-source,$$*,common) $(OUT)/libnelibc-tcc.a | $(CHECK_DIR)
+	$(CHECK_ZIG) $(CHECK_FLAGS) $(CHECK_FEATURES) -Iinclude $(filter %.c %.a,$^) $(TCC_LIBTCC1) -o $@
+$(CHECK_DIR)/%-standalone-gcc: $$(call check-source,$$*,standalone) $(OUT)/libnelibc-standalone-gcc.a | $(CHECK_DIR)
+	gcc $(CHECK_FLAGS) $(CHECK_FEATURES) $(CHECK_STANDALONE) -Iinclude $< -Wl,--whole-archive $(filter %.a,$^) -Wl,--no-whole-archive -o $@
+$(CHECK_DIR)/%-standalone-zig: $$(call check-source,$$*,standalone) $(OUT)/libnelibc-standalone-zig.a | $(CHECK_DIR)
+	$(CHECK_ZIG) $(CHECK_FLAGS) $(CHECK_FEATURES) $(CHECK_STANDALONE) -Iinclude $< -Wl,--whole-archive $(filter %.a,$^) -Wl,--no-whole-archive -o $@
+$(CHECK_DIR)/%-standalone-tcc: $$(call check-source,$$*,standalone) $(OUT)/libnelibc-standalone-tcc.a | $(CHECK_DIR)
+	$(CHECK_ZIG) $(CHECK_FLAGS) $(CHECK_FEATURES) $(CHECK_STANDALONE) -Iinclude $< -Wl,--whole-archive $(filter %.a,$^) -Wl,--no-whole-archive -o $@
 
 .PHONY: smoke-dns-name
 smoke-dns-name: $(addprefix $(CHECK_DIR)/dns_name_smoke-,$(CHECK_PROFILES))
@@ -123,7 +144,7 @@ smoke-catalog-gnu: $(CATALOG_SMOKES) $(CHECK_DIR)/catalog_smoke-host-gcc $(CHECK
 
 CATALOG_PROFILES := host-gcc $(CHECK_STATIC)
 CATALOG_BENCH := $(addprefix $(CHECK_DIR)/catalog_bench-,$(CATALOG_PROFILES))
-$(CATALOG_BENCH): tools/profile_bench.h include/nl_types.h
+$(CATALOG_BENCH): tools/profile_bench.nelua include/nl_types.h
 .PHONY: catalog-shootout
 catalog-shootout: $(CATALOG_BENCH) $(CHECK_DIR)/messages.cat tools/profile_shootout.py
 	NELIBC_CATALOG=$(CHECK_DIR)/messages.cat python3 tools/profile_shootout.py --out $(OUT)/catalog-shootout.csv \
@@ -161,7 +182,7 @@ diff-monetary: $(CHECK_DIR)/monetary_diff-host-gcc $(MONETARY_DIFFS)
 
 MONETARY_PROFILES := host-gcc $(CHECK_STATIC)
 MONETARY_BENCH := $(addprefix $(CHECK_DIR)/monetary_bench-,$(MONETARY_PROFILES))
-$(MONETARY_BENCH): tools/profile_bench.h include/monetary.h include/locale.h
+$(MONETARY_BENCH): tools/profile_bench.nelua include/monetary.h include/locale.h
 .PHONY: monetary-shootout
 monetary-shootout: $(MONETARY_BENCH) tools/profile_shootout.py
 	python3 tools/profile_shootout.py --out $(OUT)/monetary-shootout.csv \
@@ -171,7 +192,7 @@ smoke-matrix: smoke-standalone-api smoke-signal-api smoke-catalog smoke-diagnost
 
 DIAGNOSTIC_PROFILES := host-gcc host-musl $(CHECK_STATIC)
 DIAGNOSTIC_BENCH := $(addprefix $(CHECK_DIR)/diagnostics_bench-,$(DIAGNOSTIC_PROFILES))
-$(DIAGNOSTIC_BENCH): tools/profile_bench.h $(DIAGNOSTIC_HEADERS)
+$(DIAGNOSTIC_BENCH): tools/profile_bench.nelua $(DIAGNOSTIC_HEADERS)
 .PHONY: diagnostics-shootout
 diagnostics-shootout: $(DIAGNOSTIC_BENCH) tools/profile_shootout.py
 	python3 tools/profile_shootout.py --out $(OUT)/diagnostics-shootout.csv \
@@ -179,7 +200,7 @@ diagnostics-shootout: $(DIAGNOSTIC_BENCH) tools/profile_shootout.py
 
 SIGNAL_PROFILES := host-gcc host-musl $(CHECK_STATIC)
 SIGNAL_BENCH := $(addprefix $(CHECK_DIR)/signal_bench-,$(SIGNAL_PROFILES))
-$(SIGNAL_BENCH): tools/profile_bench.h
+$(SIGNAL_BENCH): tools/profile_bench.nelua
 .PHONY: signal-shootout
 signal-shootout: $(SIGNAL_BENCH) tools/profile_shootout.py
 	python3 tools/profile_shootout.py --out $(OUT)/signal-shootout.csv \
@@ -205,7 +226,7 @@ smoke-path-errors: $(PATH_FAULTS)
 smoke-matrix: smoke-paths smoke-path-errors
 
 PATH_BENCH := $(addprefix $(CHECK_DIR)/paths_bench-,$(PATH_PROFILES))
-$(PATH_BENCH): tools/profile_bench.h include/ftw.h include/glob.h
+$(PATH_BENCH): tools/profile_bench.nelua include/ftw.h include/glob.h
 .PHONY: paths-shootout
 paths-shootout: $(PATH_BENCH) tools/profile_shootout.py
 	python3 tools/profile_shootout.py --out $(OUT)/paths-shootout.csv \
@@ -240,22 +261,22 @@ smoke-matrix: smoke-stdio-unlocked
 
 # Zig's glibc stubs omit libresolv's record readers. Compile the same
 # consumer with Zig and link it against the installed glibc and libresolv.
-$(CHECK_DIR)/dns_packet_%-host-zig: tools/dns_packet_%.c | $(CHECK_DIR)
-	$(CHECK_ZIG) $(CHECK_FLAGS) -DNELIBC_REFERENCE -c $< -o $@.o
+$(CHECK_DIR)/dns_packet_%-host-zig: $$(call check-source,dns_packet_$$*,reference) | $(CHECK_DIR)
+	$(CHECK_ZIG) $(CHECK_FLAGS) $(CHECK_FEATURES) -DNELIBC_REFERENCE -c $< -o $@.o
 	gcc $@.o -lresolv -o $@
 
-$(CHECK_DIR)/%-host-gcc: tools/%.c | $(CHECK_DIR)
-	gcc $(CHECK_FLAGS) -DNELIBC_REFERENCE $< -lresolv -o $@
-$(CHECK_DIR)/%-host-zig: tools/%.c | $(CHECK_DIR)
-	$(CHECK_ZIG) $(CHECK_FLAGS) -DNELIBC_REFERENCE $< -lresolv -o $@
-$(CHECK_DIR)/%-host-musl: tools/%.c | $(CHECK_DIR)
-	$(CHECK_MUSL) $(CHECK_FLAGS) -DNELIBC_REFERENCE $< -o $@
+$(CHECK_DIR)/%-host-gcc: $$(call check-source,$$*,reference) | $(CHECK_DIR)
+	gcc $(CHECK_FLAGS) $(CHECK_FEATURES) -DNELIBC_REFERENCE $< -lresolv -o $@
+$(CHECK_DIR)/%-host-zig: $$(call check-source,$$*,reference) | $(CHECK_DIR)
+	$(CHECK_ZIG) $(CHECK_FLAGS) $(CHECK_FEATURES) -DNELIBC_REFERENCE $< -lresolv -o $@
+$(CHECK_DIR)/%-host-musl: $$(call check-source,$$*,musl) | $(CHECK_DIR)
+	$(CHECK_MUSL) $(CHECK_FLAGS) $(CHECK_FEATURES) -DNELIBC_REFERENCE $< -o $@
 
 EXTENSION_PROFILES := host-gcc gcc standalone-gcc host-zig zig standalone-zig tcc standalone-tcc host-musl zig-musl
 EXTENSION_BINS := $(addprefix $(CHECK_DIR)/extension_bench-,$(EXTENSION_PROFILES))
 DNS_PACKET_BENCH := $(addprefix $(CHECK_DIR)/dns_packet_bench-,$(EXTENSION_PROFILES))
-$(DNS_PACKET_BENCH): tools/dns_packet_fixture.h include/arpa/nameser.h include/resolv.h
-$(DNS_PACKET_BENCH) $(EXTENSION_BINS): tools/profile_bench.h
+$(DNS_PACKET_BENCH): tools/dns_packet_fixture.nelua include/arpa/nameser.h include/resolv.h
+$(DNS_PACKET_BENCH) $(EXTENSION_BINS): tools/profile_bench.nelua
 .PHONY: dns-packet-shootout
 dns-packet-shootout: $(DNS_PACKET_BENCH) tools/profile_shootout.py
 	python3 tools/profile_shootout.py --out $(OUT)/dns-packet-shootout.csv \
@@ -311,7 +332,7 @@ smoke-threads: $(THREAD_SMOKES)
 smoke-matrix: smoke-threads
 
 THREAD_PROFILES := host-gcc host-musl $(CHECK_STATIC)
-$(addprefix $(CHECK_DIR)/threads_bench-,$(THREAD_PROFILES)): tools/profile_bench.h
+$(addprefix $(CHECK_DIR)/threads_bench-,$(THREAD_PROFILES)): tools/profile_bench.nelua
 .PHONY: threads-shootout
 threads-shootout: $(addprefix $(CHECK_DIR)/threads_bench-,$(THREAD_PROFILES)) tools/profile_shootout.py
 	python3 tools/profile_shootout.py --out $(OUT)/threads-shootout.csv \

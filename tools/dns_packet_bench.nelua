@@ -1,0 +1,89 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<arpa/nameser.h>'
+## cinclude '<resolv.h>'
+## cinclude '<string.h>'
+
+local profile = require './profile_bench.nelua'
+require './dns_packet_fixture.nelua'
+local ns_msg: type <cimport,nodecl> = @record{opaque: byte}
+local ns_rr: type <cimport,nodecl> = @record{opaque: byte}
+local ns_s_an: cint <const,cimport,nodecl>
+local function dn_comp(text: cstring, dst: *byte, cap: cint, dns: **byte, limit: **byte): cint <cimport,nodecl> end
+local function ns_name_uncompress(msg: *byte, last: *byte, at: *byte, buf: cstring, size: csize): cint <cimport,nodecl> end
+local function ns_skiprr(at: *byte, last: *byte, section: cint, count: cint): cint <cimport,nodecl> end
+local function ns_initparse(msg: *byte, size: cint, data: *ns_msg): cint <cimport,nodecl> end
+local function ns_parserr(data: *ns_msg, section: cint, index: cint, rr: *ns_rr): cint <cimport,nodecl> end
+local function ns_msg_id(data: ns_msg): cint <cimport,nodecl> end
+local function ns_msg_count(data: ns_msg, section: cint): cint <cimport,nodecl> end
+local function ns_rr_ttl(rr: ns_rr): cuint <cimport,nodecl> end
+local function ns_rr_rdata(rr: ns_rr): *const byte <cimport,nodecl> end
+local function memcmp(a: *const void, b: *const void, n: csize): cint <cimport,nodecl> end
+local function strcmp(a: cstring, b: cstring): cint <cimport,nodecl> end
+
+local function main(): cint <cexport, codename 'main'>
+  local data = &dns_answer[0]
+  local bytes = (@*[0]byte)(data)
+  local last = &bytes[#dns_answer]
+  local msg: [512]byte
+  local text: [1025]cchar <noinit>
+  local view: ns_msg <noinit>
+  local rr: ns_rr <noinit>
+  do
+    local s = profile.begin(250000)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(dn_comp('www.example.org', &msg[0], #msg, nilptr, nilptr))
+    end
+    if not s:finish('dn_comp', 17) then return 1 end
+  end
+  if memcmp(&msg[0], &dns_answer[12], 17) ~= 0 then return 1 end
+  local dict: [3]*byte = {&msg[0], &msg[0], nilptr}
+  local slots = (@*[0]*byte)(&dict[0])
+  do
+    local s = profile.begin(250000)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(dn_comp('mail.example.org', &msg[17], 7, &dict[0], &slots[#dict]))
+    end
+    if not s:finish('dn_comp_suffix', 7) then return 1 end
+  end
+  if memcmp(&msg[17], (@cstring)('\x04mail\xc0\x04'), 7) ~= 0 then return 2 end
+  do
+    local s = profile.begin(250000)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(ns_name_uncompress(data, last, &dns_answer[53], &text[0], #text))
+    end
+    if not s:finish('ns_name_uncompress', 2) then return 1 end
+  end
+  if strcmp(&text[0], 'alias.example.org') ~= 0 then return 3 end
+  do
+    local s = profile.begin(250000)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(ns_skiprr(&dns_answer[33], last, ns_s_an, 2))
+    end
+    if not s:finish('ns_skiprr_pair', 36) then return 1 end
+  end
+  do
+    local s = profile.begin(250000)
+    for _: cint = 0, <s.count do
+      s:check(ns_initparse(data, #dns_answer, &view) == 0)
+    end
+    if not s:finish('ns_initparse', 1) then return 1 end
+  end
+  if ns_msg_id(view) ~= 0x4321 or ns_msg_count(view, ns_s_an) ~= 2 then return 4 end
+  do
+    local s = profile.begin(250000)
+    for _: cint = 0, <s.count do
+      s:check(ns_parserr(&view, ns_s_an, 1, &rr) == 0)
+    end
+    if not s:finish('ns_parserr_index', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(250000)
+    for _: cint = 0, <s.count do
+      s:check(ns_parserr(&view, ns_s_an, 0, &rr) == 0 and ns_parserr(&view, ns_s_an, -1, &rr) == 0)
+    end
+    if not s:finish('ns_parserr_pair', 1) then return 1 end
+  end
+  if ns_rr_ttl(rr) ~= 60 or ns_rr_rdata(rr) ~= &dns_answer[65] then return 5 end
+  return 0
+end

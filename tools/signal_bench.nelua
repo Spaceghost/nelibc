@@ -1,0 +1,77 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<signal.h>'
+## cinclude '<unistd.h>'
+
+local profile = require './profile_bench.nelua'
+local timespec: type <cimport,nodecl,ctypedef> = @record{tv_sec: clong, tv_nsec: clong}
+local sigval: type <cimport,nodecl,ctypedef> = @union{sival_int: cint, sival_ptr: pointer}
+local siginfo_t: type <cimport,nodecl> = @record{si_code: cint, si_pid: cint, si_value: sigval}
+local sigset_t: type <cimport,nodecl> = @record{opaque: byte}
+local SIGRTMAX: cint <const,cimport,nodecl>
+local SIGUSR1: cint <const,cimport,nodecl>
+local SIG_BLOCK: cint <const,cimport,nodecl>
+local SIG_SETMASK: cint <const,cimport,nodecl>
+local SI_QUEUE: cint <const,cimport,nodecl>
+local function getpid(): cint <cimport,nodecl> end
+local function sigqueue(pid: cint, signo: cint, payload: sigval): cint <cimport,nodecl> end
+local function sigtimedwait(mask: *sigset_t, info: *siginfo_t, wait: *timespec): cint <cimport,nodecl> end
+local function sigemptyset(set: *sigset_t): cint <cimport,nodecl> end
+local function sigaddset(set: *sigset_t, signo: cint): cint <cimport,nodecl> end
+local function sigisemptyset(set: *sigset_t): cint <cimport,nodecl> end
+local function sigismember(set: *sigset_t, signo: cint): cint <cimport,nodecl> end
+local function sigorset(output: *sigset_t, left: *sigset_t, right: *sigset_t): cint <cimport,nodecl> end
+local function sigprocmask(how: cint, mask: *sigset_t, previous: *sigset_t): cint <cimport,nodecl> end
+
+-- Keep the signal blocked. Consume the value from this iteration before
+-- queuing the next one.
+local function round_trip(pid: cint, signo: cint, mask: *sigset_t, value: cint): boolean
+  local poll: timespec = {0, 0}
+  local info: siginfo_t <noinit>
+  local payload: sigval = {sival_int = value}
+  return sigqueue(pid, signo, payload) == 0 and
+         sigtimedwait(mask, &info, &poll) == signo and info.si_code == SI_QUEUE and
+         info.si_pid == pid and info.si_value.sival_int == value
+end
+
+local function main(): cint <cexport, codename 'main'>
+  local signo = SIGRTMAX
+  local pid = getpid()
+  local one: sigset_t <noinit>
+  local other: sigset_t <noinit>
+  local tmp: sigset_t <noinit>
+  local previous: sigset_t <noinit>
+  if sigemptyset(&one) ~= 0 or sigaddset(&one, signo) ~= 0 or
+     sigemptyset(&other) ~= 0 or sigaddset(&other, SIGUSR1) ~= 0 or
+     sigprocmask(SIG_BLOCK, &one, &previous) ~= 0 then return 1 end
+  do
+    local s = profile.begin(600000)
+    for _: cint = 0, <s.count do
+      s:check(sigemptyset(&tmp) == 0 and sigisemptyset(&tmp) ~= 0)
+    end
+    if not s:finish('clear-check', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(600000)
+    for _: cint = 0, <s.count do
+      s:check(sigorset(&tmp, &one, &other) == 0 and sigismember(&tmp, signo) == 1)
+    end
+    if not s:finish('union-member', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(40000)
+    for _: cint = 0, <s.count do
+      s:check(sigprocmask(SIG_SETMASK, nilptr, &tmp) == 0 and sigismember(&tmp, signo) == 1)
+    end
+    if not s:finish('mask-query', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(6000)
+    for i: cint = 0, <s.count do
+      s:check(round_trip(pid, signo, &one, i))
+    end
+    if not s:finish('queue-wait', 1) then return 1 end
+  end
+  if sigprocmask(SIG_SETMASK, &previous, nilptr) ~= 0 then return 1 end
+  return 0
+end

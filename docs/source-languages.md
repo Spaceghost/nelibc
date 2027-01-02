@@ -62,7 +62,10 @@ the checks. For every file and its classification, run
   [examples](../examples) are written in Nelua. Each compiler consumes
   the generated files under `build/examples/` with its own headers and
   link settings. The [comparison program](../benchmarks/comparison/consumer.nelua)
-  uses the same scheme under `build/comparison/`. The
+  uses the same scheme under `build/comparison/`. The checked timing
+  programs share [a Nelua clock and checksum helper](../tools/profile_bench.nelua).
+  Look in `build/callers/` for the generated inputs. A musl reference and
+  a standalone build can select different cases. The
   [auxiliary vector](../tools/auxv_linux.h) and [AArch64 TLS](../tools/thread_linux_aarch64.h)
   declarations are private to those callers. Build
   tools, benchmark reports and compiler output are outside the runtime

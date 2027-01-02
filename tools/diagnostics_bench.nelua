@@ -1,0 +1,77 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<string.h>'
+## cinclude '<errno.h>'
+## cinclude '<syslog.h>'
+
+local profile = require './profile_bench.nelua'
+local function memcmp(a: *const void, b: *const void, n: csize): cint <cimport,nodecl> end
+local function strcmp(a: cstring, b: cstring): cint <cimport,nodecl> end
+local function snprintf(dst: cstring, size: csize, fmt: cstring, ...: cvarargs): cint <cimport,nodecl> end
+local errno: cint <cimport,nodecl>
+local EINVAL: cint <const,cimport,nodecl>
+local LOG_NOTICE: cint <const,cimport,nodecl>
+local LOG_DEBUG: cint <const,cimport,nodecl>
+local function LOG_UPTO(level: cint): cint <cimport,nodecl> end
+local function setlogmask(mask: cint): cint <cimport,nodecl> end
+local function syslog(priority: cint, fmt: cstring, ...: cvarargs): void <cimport,nodecl> end
+
+-- A masked call must skip formatting, including the %n write.
+local function filtered(sequence: cint): boolean
+  local touched: cint = -1
+  syslog(LOG_DEBUG, 'request %d%n', sequence, &touched)
+  return touched == -1
+end
+
+local function main(): cint <cexport, codename 'main'>
+  local text: [80]cchar <noinit>
+  local line = &text[0]
+  ## if not NELIBC_FORMAT_ONLY then
+  local mask = LOG_UPTO(LOG_NOTICE)
+  local previous = setlogmask(mask)
+  if setlogmask(0) ~= mask then return 1 end
+  do
+    local s = profile.begin(500000)
+    for _: cint = 0, <s.count do
+      s:check(setlogmask(0) == mask)
+    end
+    if not s:finish('mask-query', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(500000)
+    for i: cint = 0, <s.count do
+      s:check(filtered(i))
+    end
+    if not s:finish('filtered-debug', 1) then return 1 end
+  end
+  setlogmask(previous)
+  ## end
+  do
+    local s = profile.begin(80000)
+    for _: cint = 0, <s.count do
+      s:check(snprintf(line, #text, 'request %03d', 7) == 11 and strcmp(line, 'request 007') == 0)
+    end
+    if not s:finish('format-number', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(4000)
+    for _: cint = 0, <s.count do
+      s:check(snprintf(line, 8, '%1024s', (@cstring)('ok')) == 1024 and
+              memcmp(line, (@cstring)('       '), 8) == 0)
+    end
+    if not s:finish('padded-field', 1) then return 1 end
+  end
+  ## if not NELIBC_FORMAT_ONLY then
+  local expected <comptime> = 'open file: Invalid argument (22)'
+  errno = EINVAL
+  do
+    local s = profile.begin(80000)
+    for _: cint = 0, <s.count do
+      s:check(snprintf(line, #text, 'open %s: %m (%d)', (@cstring)('file'), EINVAL) == #expected and
+              memcmp(line, (@cstring)(expected), #expected + 1) == 0)
+    end
+    if not s:finish('format-errno', 1) then return 1 end
+  end
+  ## end
+  return 0
+end

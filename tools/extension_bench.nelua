@@ -1,0 +1,423 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<arpa/inet.h>'
+## cinclude '<locale.h>'
+## cinclude '<netdb.h>'
+## cinclude '<pty.h>'
+## cinclude '<resolv.h>'
+## cinclude '<stdio.h>'
+## cinclude '<stdio_ext.h>'
+## cinclude '<stdlib.h>'
+## cinclude '<string.h>'
+## cinclude '<sys/auxv.h>'
+## cinclude '<sys/wait.h>'
+## cinclude '<time.h>'
+## cinclude '<unistd.h>'
+## cinclude '<sys/socket.h>'
+## cinclude '<termios.h>'
+
+local profile = require './profile_bench.nelua'
+local AF_INET: cint <const,cimport,nodecl>
+local SOCK_STREAM: cint <const,cimport,nodecl>
+local function socket(domain: cint, kind: cint, protocol: cint): cint <cimport,nodecl> end
+local function sockatmark(sock: cint): cint <cimport,nodecl> end
+local function close(fd: cint): cint <cimport,nodecl> end
+local function ttyname(fd: cint): cstring <cimport,nodecl> end
+local function isatty(fd: cint): cint <cimport,nodecl> end
+local function getpid(): cint <cimport,nodecl> end
+local function tcgetsid(fd: cint): cint <cimport,nodecl> end
+local function openpty(master: *cint, slave: *cint, name: cstring, attr: pointer, win: pointer): cint <cimport,nodecl> end
+local function forkpty(master: *cint, name: cstring, attr: pointer, win: pointer): cint <cimport,nodecl> end
+local function _exit(status: cint): void <cimport,nodecl> end
+local function waitpid(child: cint, status: *cint, flags: cint): cint <cimport,nodecl> end
+local environ: *cstring <cimport,nodecl>
+local AT_PAGESZ: culong <const,cimport,nodecl>
+local AT_EXECFN: culong <const,cimport,nodecl>
+local LC_CTYPE: cint <const,cimport,nodecl>
+local function getenv(name: cstring): cstring <cimport,nodecl> end
+local function getauxval(key: culong): culong <cimport,nodecl> end
+local function tmpfile(): pointer <cimport,nodecl> end
+local function fclose(file: pointer): cint <cimport,nodecl> end
+local function ferror(file: pointer): cint <cimport,nodecl> end
+local function fputc(c: cint, file: pointer): cint <cimport,nodecl> end
+local function fgetc(file: pointer): cint <cimport,nodecl> end
+local function flockfile(file: pointer): void <cimport,nodecl> end
+local function funlockfile(file: pointer): void <cimport,nodecl> end
+local function rewind(file: pointer): void <cimport,nodecl> end
+local function fgets(dst: cstring, n: cint, file: pointer): cstring <cimport,nodecl> end
+local function setlocale(category: cint, name: cstring): cstring <cimport,nodecl> end
+local function strcmp(a: cstring, b: cstring): cint <cimport,nodecl> end
+local function memcmp(a: *const void, b: *const void, n: csize): cint <cimport,nodecl> end
+local function memset(dst: pointer, val: cint, n: csize): pointer <cimport,nodecl> end
+local function strlen(s: cstring): csize <cimport,nodecl> end
+local function dn_expand(msg: *byte, last: *byte, pos: *byte, text: cstring, size: cint): cint <cimport,nodecl> end
+local function dn_skipname(pos: *byte, last: *byte): cint <cimport,nodecl> end
+
+local function temporary(): boolean
+  local file = tmpfile()
+  return file ~= nilptr and fclose(file) == 0
+end
+
+local function terminal_session(): boolean
+  local master: cint <noinit>
+  local status: cint <noinit>
+  local child = forkpty(&master, nilptr, nilptr, nilptr)
+  if child < 0 then return false end
+  if child == 0 then
+    if tcgetsid(0) ~= getpid() or isatty(1) == 0 or isatty(2) == 0 then _exit(1) end
+    _exit(0)
+  end
+  local ok = waitpid(child, &status, 0) == child and status == 0
+  return close(master) == 0 and ok
+end
+
+## if NELIBC_STANDALONE or NELIBC_REFERENCE then
+## cinclude '<uchar.h>'
+local protoent: type <cimport,nodecl,ctypedef> = @record{p_proto: cint}
+local hostent: type <cimport,nodecl,ctypedef> = @record{h_addrtype: cint, h_length: cint, h_addr: cstring}
+local servent: type <cimport,nodecl,ctypedef> = @record{s_port: cint}
+local IPPROTO_TCP: cint <const,cimport,nodecl>
+local FSETLOCKING_INTERNAL: cint <const,cimport,nodecl>
+local FSETLOCKING_BYCALLER: cint <const,cimport,nodecl>
+local mbstate_t: type <cimport,nodecl> = @record{opaque: byte}
+local function getprotobyname(name: cstring): *protoent <cimport,nodecl> end
+local function gethostbyname_r(name: cstring, entry: *hostent, scratch: cstring, n: csize, result: **hostent, err: *cint): cint <cimport,nodecl> end
+local function getservbyport_r(port: cint, protocol: cstring, entry: *servent, scratch: cstring, n: csize, result: **servent): cint <cimport,nodecl> end
+local function getservbyname_r(name: cstring, protocol: cstring, entry: *servent, scratch: cstring, n: csize, result: **servent): cint <cimport,nodecl> end
+local function htons(port: uint16): uint16 <cimport,nodecl> end
+local function ntohs(port: uint16): uint16 <cimport,nodecl> end
+local function secure_getenv(name: cstring): cstring <cimport,nodecl> end
+local function fputc_unlocked(c: cint, file: pointer): cint <cimport,nodecl> end
+local function fgetc_unlocked(file: pointer): cint <cimport,nodecl> end
+local function fread_unlocked(dst: pointer, size: csize, count: csize, file: pointer): csize <cimport,nodecl> end
+local function fwrite_unlocked(src: pointer, size: csize, count: csize, file: pointer): csize <cimport,nodecl> end
+local function __fsetlocking(file: pointer, mode: cint): cint <cimport,nodecl> end
+local function mbrtoc32(scalar: *uint32, src: cstring, n: csize, state: *mbstate_t): csize <cimport,nodecl> end
+local function c32rtomb(dst: cstring, scalar: uint32, state: *mbstate_t): csize <cimport,nodecl> end
+local function mbrtoc16(unit: *uint16, src: cstring, n: csize, state: *mbstate_t): csize <cimport,nodecl> end
+local function c16rtomb(dst: cstring, unit: uint16, state: *mbstate_t): csize <cimport,nodecl> end
+
+local function lookup_protocol(): cint
+  local proto = getprotobyname('tcp')
+  if proto then return proto.p_proto end
+  return -1
+end
+
+local function numeric_host(): boolean
+  local entry: hostent <noinit>
+  local result: *hostent <noinit>
+  local err: cint <noinit>
+  local buf: [1024]cchar <noinit>
+  local rc = gethostbyname_r('192.0.2.1', &entry, &buf[0], #buf, &result, &err)
+  return rc == 0 and result ~= nilptr and result.h_addrtype == AF_INET and
+         result.h_length == 4 and memcmp(result.h_addr, (@cstring)('\xc0\x00\x02\x01'), 4) == 0
+end
+
+local function lookup_service(reverse: boolean): cint
+  local entry: servent <noinit>
+  local result: *servent <noinit>
+  local buf: [1024]cchar <noinit>
+  local rc: cint
+  if reverse then
+    rc = getservbyport_r(htons(53), 'udp', &entry, &buf[0], #buf, &result)
+  else
+    rc = getservbyname_r('http', 'tcp', &entry, &buf[0], #buf, &result)
+  end
+  if rc ~= 0 or not result then return 0 end
+  return ntohs((@uint16)(result.s_port))
+end
+
+local data: [262144]cchar
+
+local function streams(): cint
+  local file = tmpfile()
+  if not file then return 3 end
+  do
+    local s = profile.begin(262144)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(fputc(97, file))
+    end
+    if not s:finish('fputc', 97) then return 1 end
+  end
+  rewind(file)
+  do
+    local s = profile.begin(262144)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(fgetc(file))
+    end
+    if not s:finish('fgetc', 97) then return 1 end
+  end
+  rewind(file)
+  flockfile(file)
+  do
+    local s = profile.begin(262144)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(fputc_unlocked(98, file))
+    end
+    if not s:finish('fputc_unlocked', 98) then return 1 end
+  end
+  rewind(file)
+  do
+    local s = profile.begin(262144)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(fgetc_unlocked(file))
+    end
+    if not s:finish('fgetc_unlocked', 98) then return 1 end
+  end
+  rewind(file)
+  memset(&data[0], 120, #data)
+  do
+    local s = profile.begin(8192)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(fwrite_unlocked(&data[0], 1, 32, file))
+    end
+    if not s:finish('fwrite_unlocked_32', 32) then return 1 end
+  end
+  rewind(file)
+  memset(&data[0], 0, #data)
+  do
+    local s = profile.begin(8192)
+    for i: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(fread_unlocked(&data[32*i], 1, 32, file))
+    end
+    if not s:finish('fread_unlocked_32', 32) then return 1 end
+  end
+  rewind(file)
+  local line: [65]cchar <noinit>
+  do
+    local s = profile.begin(4096)
+    for _: cint = 0, <s.count do
+      s:check((@pointer)(fgets(&line[0], #line, file)) == (@pointer)(&line[0]) and line[63] == 120)
+    end
+    if not s:finish('fgets_64', 1) then return 1 end
+  end
+  funlockfile(file)
+  ## if not NELIBC_MUSL_REFERENCE then
+  if __fsetlocking(file, FSETLOCKING_BYCALLER) ~= FSETLOCKING_INTERNAL then return 10 end
+  rewind(file)
+  do
+    local s = profile.begin(262144)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(fputc(100, file))
+    end
+    if not s:finish('fputc_bycaller', 100) then return 1 end
+  end
+  rewind(file)
+  do
+    local s = profile.begin(262144)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(fgetc(file))
+    end
+    if not s:finish('fgetc_bycaller', 100) then return 1 end
+  end
+  if __fsetlocking(file, FSETLOCKING_INTERNAL) ~= FSETLOCKING_BYCALLER then return 11 end
+  ## end
+  if ferror(file) ~= 0 or fclose(file) ~= 0 then return 4 end
+  for i = 0, <#data do
+    if data[i] ~= 120 then return 5 end
+  end
+  return 0
+end
+
+local function conversions(): cint
+  if not setlocale(LC_CTYPE, 'C.UTF-8') then return 12 end
+  local state: mbstate_t
+  local buf: [8]cchar <noinit>
+  local scalar: uint32 <noinit>
+  local unit: uint16 <noinit>
+  local earth: cstring = '🌍'
+  do
+    local s = profile.begin(500000)
+    for _: cint = 0, <s.count do
+      s:check(mbrtoc32(&scalar, 'a', 1, &state) == 1 and scalar == 97)
+    end
+    if not s:finish('mbrtoc32_ascii', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(500000)
+    for _: cint = 0, <s.count do
+      s:check(mbrtoc32(&scalar, earth, 4, &state) == 4 and scalar == 0x1f30d)
+    end
+    if not s:finish('mbrtoc32_utf8', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(500000)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(c32rtomb(&buf[0], 0x1f30d, &state))
+    end
+    if not s:finish('c32rtomb_utf8', 4) then return 1 end
+  end
+  if memcmp(&buf[0], earth, 4) ~= 0 then return 13 end
+  do
+    local s = profile.begin(500000)
+    for _: cint = 0, <s.count do
+      s:check(mbrtoc16(&unit, earth, 4, &state) == 4 and unit == 0xd83c and
+              mbrtoc16(&unit, '', 1, &state) == (@csize)(-3) and unit == 0xdf0d)
+    end
+    if not s:finish('mbrtoc16_pair', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(500000)
+    for _: cint = 0, <s.count do
+      s:check(c16rtomb(&buf[0], 0xd83c, &state) == 0 and c16rtomb(&buf[0], 0xdf0d, &state) == 4)
+    end
+    if not s:finish('c16rtomb_pair', 1) then return 1 end
+  end
+  if memcmp(&buf[0], earth, 4) ~= 0 then return 14 end
+  return 0
+end
+## end
+
+local function main(): cint <cexport, codename 'main'>
+  -- example.com followed by a compressed www.example.com.
+  local msg: [19]byte = {7,101,120,97,109,112,108,101,3,99,111,109,0,3,119,119,119,0xc0,0}
+  local bytes = (@*[0]byte)(&msg[0])
+  local last = &bytes[#msg]
+  local name: [256]cchar <noinit>
+  do
+    local s = profile.begin(500000)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(dn_expand(&msg[0], last, &msg[13], &name[0], #name))
+    end
+    if not s:finish('dn_expand', 6) then return 1 end
+  end
+  if strcmp(&name[0], 'www.example.com') ~= 0 then return 1 end
+  do
+    local s = profile.begin(2000000)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(dn_skipname(&msg[13], last))
+    end
+    if not s:finish('dn_skipname', 6) then return 1 end
+  end
+
+  local longest: [255]byte <noinit>
+  memset(&longest[0], 120, #longest)
+  longest[0], longest[64], longest[128] = 63, 63, 63
+  longest[192], longest[254] = 61, 0
+  local labels = (@*[0]byte)(&longest[0])
+  local limit = &labels[#longest]
+  do
+    local s = profile.begin(250000)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(dn_expand(&longest[0], limit, &longest[0], &name[0], #name))
+    end
+    if not s:finish('dn_expand_long', 255) then return 1 end
+  end
+  if strlen(&name[0]) ~= 253 or name[191] ~= 46 then return 1 end
+
+  local sock = socket(AF_INET, SOCK_STREAM, 0)
+  if sock < 0 then return 8 end
+  do
+    local s = profile.begin(512)
+    for _: cint = 0, <s.count do
+      s:check(temporary())
+    end
+    if not s:finish('tmpfile_close', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(100000)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(sockatmark(sock))
+    end
+    if not s:finish('sockatmark', 0) then return 1 end
+  end
+  if close(sock) ~= 0 then return 9 end
+
+  local master: cint <noinit>
+  local slave: cint <noinit>
+  if openpty(&master, &slave, &name[0], nilptr, nilptr) ~= 0 then return 6 end
+  do
+    local s = profile.begin(5000)
+    for _: cint = 0, <s.count do
+      s:check(ttyname(slave) ~= nilptr)
+    end
+    if not s:finish('ttyname', 1) then return 1 end
+  end
+  if strcmp(&name[0], ttyname(slave)) ~= 0 or close(slave) ~= 0 or close(master) ~= 0 then return 7 end
+  do
+    local s = profile.begin(64)
+    for _: cint = 0, <s.count do
+      s:check(terminal_session())
+    end
+    if not s:finish('forkpty_wait', 1) then return 1 end
+  end
+  ## if NELIBC_STANDALONE or NELIBC_REFERENCE then
+  do
+    local s = profile.begin(50000)
+    for _: cint = 0, <s.count do
+      s:check(numeric_host())
+    end
+    if not s:finish('gethostbyname_r_numeric', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(2000)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(lookup_protocol())
+    end
+    if not s:finish('getprotobyname', (@culonglong)(IPPROTO_TCP)) then return 1 end
+  end
+  do
+    local s = profile.begin(2000)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(lookup_service(false))
+    end
+    if not s:finish('getservbyname_r', 80) then return 1 end
+  end
+  do
+    local s = profile.begin(2000)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(lookup_service(true))
+    end
+    if not s:finish('getservbyport_r', 53) then return 1 end
+  end
+  local page = getauxval(AT_PAGESZ)
+  if page == 0 then return 2 end
+  do
+    local s = profile.begin(1000000)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(getauxval(AT_PAGESZ))
+    end
+    if not s:finish('getauxval', page) then return 1 end
+  end
+  do
+    local s = profile.begin(1000000)
+    for _: cint = 0, <s.count do
+      s:check(getauxval(AT_EXECFN) ~= 0)
+    end
+    if not s:finish('getauxval_execfn', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(1000000)
+    for _: cint = 0, <s.count do
+      s:check(getauxval(~0_culong) == 0)
+    end
+    if not s:finish('getauxval_missing', 1) then return 1 end
+  end
+  local rc = streams()
+  if rc ~= 0 then return rc end
+  rc = conversions()
+  if rc ~= 0 then return rc end
+  -- A fixed vector keeps the cost independent of the launch environment.
+  local env: [6]cstring = {'LANG=C', 'USER=build', 'SHELL=/bin/sh', 'TIME_STYLE=iso', 'TZ=UTC', nilptr}
+  local pair = (@*[0]cchar)(env[4])
+  local zone = &pair[3]
+  local saved = environ
+  environ = &env[0]
+  do
+    local s = profile.begin(1000000)
+    for _: cint = 0, <s.count do
+      s:check((@pointer)(getenv('TZ')) == (@pointer)(zone))
+    end
+    if not s:finish('getenv', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(1000000)
+    for _: cint = 0, <s.count do
+      s:check((@pointer)(secure_getenv('TZ')) == (@pointer)(zone))
+    end
+    if not s:finish('secure_getenv', 1) then return 1 end
+  end
+  environ = saved
+  ## end
+  return 0
+end

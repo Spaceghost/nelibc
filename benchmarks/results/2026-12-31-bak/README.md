@@ -15,7 +15,7 @@ standalone Zig, standalone TinyCC and static musl consumers. All used
 ## Directory operations
 
 [Raw path samples](paths-11.csv) include result disposal. The
-[fixture](../../../tools/paths_bench.c) creates eight directories with
+[fixture](https://github.com/Spaceghost/nelibc/blob/99e8fd299d1ddf8f70f96c20b1fabdceffb9c526/tools/paths_bench.c) creates eight directories with
 eight C files and two headers each. Nested globbing returns 64 names.
 The tree walk checks all 80 files and nine directories, including the root.
 
@@ -35,7 +35,7 @@ eight-descriptor case checked the full count in all five profiles.
 ## Signals
 
 [Raw signal samples](signals-11.csv) come from
-[one consumer](../../../tools/signal_bench.c). The round trip blocks
+[one consumer](https://github.com/Spaceghost/nelibc/blob/99e8fd299d1ddf8f70f96c20b1fabdceffb9c526/tools/signal_bench.c). The round trip blocks
 `SIGRTMAX`, queues an integer to the same process and checks the
 payload, sender, signal and `SI_QUEUE` in a zero-timeout `sigtimedwait`.
 It measures synchronous receipt without handler dispatch.
@@ -69,7 +69,7 @@ round trip in each profile.
 
 ## UDP batches
 
-The [loopback consumer](../../../tools/socket_batch_bench.c) sends and
+The [loopback consumer](https://github.com/Spaceghost/nelibc/blob/99e8fd299d1ddf8f70f96c20b1fabdceffb9c526/tools/socket_batch_bench.c) sends and
 receives 64-byte datagrams. GCC compiled every consumer at `-O2 -fno-builtin`.
 The [runner](../../../tools/socket_batch_shootout.py) warmed each case
 and shuffled all 21 cases in each of 31 rounds on CPU 0. The table gives

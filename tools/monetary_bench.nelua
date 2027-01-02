@@ -1,0 +1,50 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<locale.h>'
+## cinclude '<monetary.h>'
+## cinclude '<string.h>'
+
+local profile = require './profile_bench.nelua'
+local LC_MONETARY_MASK: cint <const,cimport,nodecl>
+local function newlocale(mask: cint, name: cstring, base: pointer): pointer <cimport,nodecl> end
+local function freelocale(locale: pointer): void <cimport,nodecl> end
+local function strfmon(buf: cstring, size: csize, fmt: cstring, ...: cvarargs): isize <cimport,nodecl> end
+local function strfmon_l(buf: cstring, size: csize, locale: pointer, fmt: cstring, ...: cvarargs): isize <cimport,nodecl> end
+local function memcmp(a: *const void, b: *const void, n: csize): cint <cimport,nodecl> end
+
+-- Vary the input and check the byte count and trailing NUL every time.
+local function main(): cint <cexport, codename 'main'>
+  local line: [64]cchar <noinit>
+  local buf = &line[0]
+  local loc = newlocale(LC_MONETARY_MASK, 'C', nilptr)
+  if not loc then return 1 end
+  do
+    local s = profile.begin(60000)
+    for i: cint = 0, <s.count do
+      local odd = (i & 1) ~= 0
+      s:check(strfmon(buf, #line, '%n', odd and 1234.5 or -123.25) == 7 and
+              memcmp(buf, odd and (@cstring)('1234.50') or (@cstring)('-123.25'), 8) == 0)
+    end
+    if not s:finish('money-amount', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(40000)
+    for i: cint = 0, <s.count do
+      local odd = (i & 1) ~= 0
+      s:check(strfmon_l(buf, #line, loc, 'USD %(i / %!.0n', -23.5, odd and 11.75 or 15.0) == 16 and
+              memcmp(buf, odd and (@cstring)('USD (23.50) / 12') or (@cstring)('USD (23.50) / 15'), 17) == 0)
+    end
+    if not s:finish('money-receipt', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(60000)
+    for i: cint = 0, <s.count do
+      local odd = (i & 1) ~= 0
+      s:check(strfmon(buf, #line, '%=0#8.2n', odd and 42.0 or -42.0) == 12 and
+              memcmp(buf, odd and (@cstring)(' 00000042.00') or (@cstring)('-00000042.00'), 13) == 0)
+    end
+    if not s:finish('money-padding', 1) then return 1 end
+  end
+  freelocale(loc)
+  return 0
+end

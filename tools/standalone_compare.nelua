@@ -1,0 +1,249 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<locale.h>'
+## cinclude '<pthread.h>'
+## cinclude '<resolv.h>'
+## cinclude '<stdio.h>'
+## cinclude '<stdlib.h>'
+## cinclude '<string.h>'
+## cinclude '<sys/auxv.h>'
+## cinclude '<time.h>'
+## cinclude '<unistd.h>'
+## cinclude '<wchar.h>'
+
+local profile = require './profile_bench.nelua'
+local pthread_t: type <cimport,nodecl> = @record{opaque: byte}
+local pthread_mutex_t: type <cimport,nodecl> = @record{opaque: byte}
+local pthread_key_t: type <cimport,nodecl> = @record{opaque: byte}
+local mbstate_t: type <cimport,nodecl> = @record{opaque: byte}
+local function strtol(s: cstring, tail: *cstring, base: cint): clong <cimport,nodecl> end
+local function strtoul(s: cstring, tail: *cstring, base: cint): culong <cimport,nodecl> end
+local function wcrtomb(buf: cstring, value: cint, state: *mbstate_t): csize <cimport,nodecl> end
+local function pthread_self(): pthread_t <cimport,nodecl> end
+local function pthread_equal(a: pthread_t, b: pthread_t): cint <cimport,nodecl> end
+local function pthread_mutex_init(lock: *pthread_mutex_t, attr: pointer): cint <cimport,nodecl> end
+local function pthread_mutex_lock(lock: *pthread_mutex_t): cint <cimport,nodecl> end
+local function pthread_mutex_unlock(lock: *pthread_mutex_t): cint <cimport,nodecl> end
+local function pthread_mutex_destroy(lock: *pthread_mutex_t): cint <cimport,nodecl> end
+local function pthread_key_create(key: *pthread_key_t, destructor: pointer): cint <cimport,nodecl> end
+local function pthread_setspecific(key: pthread_key_t, data: pointer): cint <cimport,nodecl> end
+local function pthread_getspecific(key: pthread_key_t): pointer <cimport,nodecl> end
+local function pthread_key_delete(key: pthread_key_t): cint <cimport,nodecl> end
+local function putc_unlocked(c: cint, file: pointer): cint <cimport,nodecl> end
+local function getc_unlocked(file: pointer): cint <cimport,nodecl> end
+local environ: *cstring <cimport,nodecl>
+local AT_PAGESZ: culong <const,cimport,nodecl>
+local AT_EXECFN: culong <const,cimport,nodecl>
+local LC_CTYPE: cint <const,cimport,nodecl>
+local function getenv(name: cstring): cstring <cimport,nodecl> end
+local function getauxval(key: culong): culong <cimport,nodecl> end
+local function tmpfile(): pointer <cimport,nodecl> end
+local function fclose(file: pointer): cint <cimport,nodecl> end
+local function ferror(file: pointer): cint <cimport,nodecl> end
+local function fputc(c: cint, file: pointer): cint <cimport,nodecl> end
+local function fgetc(file: pointer): cint <cimport,nodecl> end
+local function flockfile(file: pointer): void <cimport,nodecl> end
+local function funlockfile(file: pointer): void <cimport,nodecl> end
+local function rewind(file: pointer): void <cimport,nodecl> end
+local function fgets(dst: cstring, n: cint, file: pointer): cstring <cimport,nodecl> end
+local function setlocale(category: cint, name: cstring): cstring <cimport,nodecl> end
+local function strcmp(a: cstring, b: cstring): cint <cimport,nodecl> end
+local function memcmp(a: *const void, b: *const void, n: csize): cint <cimport,nodecl> end
+local function memset(dst: pointer, val: cint, n: csize): pointer <cimport,nodecl> end
+local function strlen(s: cstring): csize <cimport,nodecl> end
+local function dn_expand(msg: *byte, last: *byte, pos: *byte, text: cstring, size: cint): cint <cimport,nodecl> end
+local function dn_skipname(pos: *byte, last: *byte): cint <cimport,nodecl> end
+
+local function temporary(): boolean
+  local file = tmpfile()
+  return file ~= nilptr and fclose(file) == 0
+end
+
+-- Compare the same inputs with each revision's public headers.
+local function main(): cint <cexport, codename 'main'>
+  -- example.com followed by a compressed www.example.com.
+  local msg: [19]byte = {7,101,120,97,109,112,108,101,3,99,111,109,0,3,119,119,119,0xc0,0}
+  local bytes = (@*[0]byte)(&msg[0])
+  local last = &bytes[#msg]
+  local name: [256]cchar <noinit>
+  do
+    local s = profile.begin(500000)
+    for _: cint = 0, <s.count do
+      s:check(dn_expand(&msg[0], last, &msg[13], &name[0], #name) == 6)
+    end
+    if not s:finish('dn_expand', 1) then return 1 end
+  end
+  if strcmp(&name[0], 'www.example.com') ~= 0 then return 1 end
+  do
+    local s = profile.begin(2000000)
+    for _: cint = 0, <s.count do
+      s:check(dn_skipname(&msg[13], last) == 6)
+    end
+    if not s:finish('dn_skipname', 1) then return 1 end
+  end
+
+  local longest: [255]byte <noinit>
+  memset(&longest[0], 120, #longest)
+  longest[0], longest[64], longest[128] = 63, 63, 63
+  longest[192], longest[254] = 61, 0
+  local labels = (@*[0]byte)(&longest[0])
+  local limit = &labels[#longest]
+  do
+    local s = profile.begin(250000)
+    for _: cint = 0, <s.count do
+      s:check(dn_expand(&longest[0], limit, &longest[0], &name[0], #name) == 255)
+    end
+    if not s:finish('dn_expand_long', 1) then return 1 end
+  end
+  if strlen(&name[0]) ~= 253 or name[191] ~= 46 then return 1 end
+
+  local aux: function(culong): culong <volatile> = getauxval
+  local page = aux(AT_PAGESZ)
+  if page == 0 then return 2 end
+  do
+    local s = profile.begin(1000000)
+    for _: cint = 0, <s.count do
+      s:check(aux(AT_PAGESZ) == page)
+    end
+    if not s:finish('getauxval_pagesz', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(1000000)
+    for _: cint = 0, <s.count do
+      s:check(aux(AT_EXECFN) ~= 0)
+    end
+    if not s:finish('getauxval_execfn', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(1000000)
+    for _: cint = 0, <s.count do
+      s:check(aux(~0_culong) == 0)
+    end
+    if not s:finish('getauxval_missing', 1) then return 1 end
+  end
+  -- A fixed vector keeps the cost independent of the launch environment.
+  local env: [6]cstring = {'LANG=C', 'USER=build', 'SHELL=/bin/sh', 'TIME_STYLE=iso', 'TZ=UTC', nilptr}
+  local pair = (@*[0]cchar)(env[4])
+  local zone = &pair[3]
+  local saved = environ
+  environ = &env[0]
+  do
+    local s = profile.begin(1000000)
+    for _: cint = 0, <s.count do
+      s:check((@pointer)(getenv('TZ')) == (@pointer)(zone))
+    end
+    if not s:finish('getenv', 1) then return 1 end
+  end
+  environ = saved
+
+  local tail: cstring
+  do
+    local s = profile.begin(1000000)
+    for _: cint = 0, <s.count do
+      s:check(strtol('-98765432101234!', &tail, 10) == -98765432101234 and $(@*cchar)(tail) == 33)
+    end
+    if not s:finish('strtol_decimal', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(1000000)
+    for _: cint = 0, <s.count do
+      s:check(strtoul('0x123456789abcdef.', &tail, 0) == 0x123456789abcdef and $(@*cchar)(tail) == 46)
+    end
+    if not s:finish('strtoul_hex', 1) then return 1 end
+  end
+  if not setlocale(LC_CTYPE, 'C.UTF-8') then return 3 end
+  local state: mbstate_t
+  local encoded: [8]cchar <noinit>
+  do
+    local s = profile.begin(500000)
+    for _: cint = 0, <s.count do
+      s:check(wcrtomb(&encoded[0], 0x1f30d, &state) == 4)
+    end
+    if not s:finish('wcrtomb_utf8', 1) then return 1 end
+  end
+  if memcmp(&encoded[0], (@cstring)('🌍'), 4) ~= 0 then return 4 end
+
+  local self: function(): pthread_t <volatile> = pthread_self
+  local id = self()
+  do
+    local s = profile.begin(250000)
+    for _: cint = 0, <s.count do
+      s:check(pthread_equal(id, self()) ~= 0)
+    end
+    if not s:finish('pthread_self_equal', 1) then return 1 end
+  end
+  local mutex: pthread_mutex_t <noinit>
+  if pthread_mutex_init(&mutex, nilptr) ~= 0 then return 5 end
+  do
+    local s = profile.begin(250000)
+    for _: cint = 0, <s.count do
+      s:check(pthread_mutex_lock(&mutex) == 0 and pthread_mutex_unlock(&mutex) == 0)
+    end
+    if not s:finish('pthread_mutex_lock_unlock', 1) then return 1 end
+  end
+  if pthread_mutex_destroy(&mutex) ~= 0 then return 6 end
+  local key: pthread_key_t <noinit>
+  if pthread_key_create(&key, nilptr) ~= 0 or pthread_setspecific(key, &id) ~= 0 then return 7 end
+  do
+    local s = profile.begin(250000)
+    for _: cint = 0, <s.count do
+      s:check(pthread_getspecific(key) == (@pointer)(&id))
+    end
+    if not s:finish('pthread_getspecific', 1) then return 1 end
+  end
+  if pthread_key_delete(key) ~= 0 then return 8 end
+
+  do
+    local s = profile.begin(512)
+    for _: cint = 0, <s.count do
+      s:check(temporary())
+    end
+    if not s:finish('tmpfile_close', 1) then return 1 end
+  end
+  local file = tmpfile()
+  if not file then return 9 end
+  do
+    local s = profile.begin(262144)
+    for _: cint = 0, <s.count do
+      s:check(fputc(97, file) == 97)
+    end
+    if not s:finish('fputc', 1) then return 1 end
+  end
+  rewind(file)
+  do
+    local s = profile.begin(262144)
+    for _: cint = 0, <s.count do
+      s:check(fgetc(file) == 97)
+    end
+    if not s:finish('fgetc', 1) then return 1 end
+  end
+  rewind(file)
+  flockfile(file)
+  do
+    local s = profile.begin(262144)
+    for _: cint = 0, <s.count do
+      s:check(putc_unlocked(98, file) == 98)
+    end
+    if not s:finish('putc_unlocked', 1) then return 1 end
+  end
+  rewind(file)
+  do
+    local s = profile.begin(262144)
+    for _: cint = 0, <s.count do
+      s:check(getc_unlocked(file) == 98)
+    end
+    if not s:finish('getc_unlocked', 1) then return 1 end
+  end
+  funlockfile(file)
+  rewind(file)
+  local line: [65]cchar <noinit>
+  do
+    local s = profile.begin(4096)
+    for _: cint = 0, <s.count do
+      s:check((@pointer)(fgets(&line[0], #line, file)) == (@pointer)(&line[0]) and line[63] == 98)
+    end
+    if not s:finish('fgets_64', 1) then return 1 end
+  end
+  if ferror(file) ~= 0 or fclose(file) ~= 0 then return 10 end
+  return 0
+end

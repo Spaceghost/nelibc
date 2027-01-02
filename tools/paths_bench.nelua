@@ -1,0 +1,151 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<fcntl.h>'
+## cinclude '<ftw.h>'
+## cinclude '<glob.h>'
+## cinclude '<stdlib.h>'
+## cinclude '<string.h>'
+## cinclude '<unistd.h>'
+## cinclude '<sys/stat.h>'
+
+local profile = require './profile_bench.nelua'
+local glob_t: type <cimport,nodecl> = @record{gl_pathc: csize, gl_pathv: *[0]cstring}
+local FileInfo: type <cimport,nodecl,ctypedef 'stat'> = @record{st_mode: cuint}
+local FTW: type <cimport,nodecl,ctypedef> = @record{base: cint, level: cint}
+local Visit: type = @function(*const cchar, *const FileInfo, cint, *FTW): cint
+local FTW_F: cint <const,cimport,nodecl>
+local FTW_D: cint <const,cimport,nodecl>
+local FTW_DP: cint <const,cimport,nodecl>
+local FTW_PHYS: cint <const,cimport,nodecl>
+local GLOB_NOSORT: cint <const,cimport,nodecl>
+local O_CREAT: cint <const,cimport,nodecl>
+local O_EXCL: cint <const,cimport,nodecl>
+local O_WRONLY: cint <const,cimport,nodecl>
+local function glob(pattern: cstring, flags: cint, handle: pointer, list: *glob_t): cint <cimport,nodecl> end
+local function globfree(list: *glob_t): void <cimport,nodecl> end
+local function S_ISREG(mode: cuint): cint <cimport,nodecl> end
+local function S_ISDIR(mode: cuint): cint <cimport,nodecl> end
+local function nftw(path: cstring, visit: Visit, budget: cint, flags: cint): cint <cimport,nodecl> end
+local function open(path: cstring, flags: cint, mode: cuint): cint <cimport,nodecl> end
+local function close(fd: cint): cint <cimport,nodecl> end
+local function mkdir(path: cstring, mode: cuint): cint <cimport,nodecl> end
+local function rmdir(path: cstring): cint <cimport,nodecl> end
+local function chdir(path: cstring): cint <cimport,nodecl> end
+local function mkdtemp(path: cstring): cstring <cimport,nodecl> end
+local function unlink(path: cstring): cint <cimport,nodecl> end
+local function memcpy(dst: pointer, src: cstring, n: csize): pointer <cimport,nodecl> end
+
+-- Include disposal in every measurement. Check the count and the terminator
+-- without depending on directory order.
+local function matches(pattern: cstring, flags: cint): cint
+  local list: glob_t
+  local n: cint = 0
+  if glob(pattern, flags, nilptr, &list) == 0 and not list.gl_pathv[list.gl_pathc] then
+    n = (@cint)(list.gl_pathc)
+  end
+  globfree(&list)
+  return n
+end
+
+local leaves: cint
+local branches: cint
+
+local function visit(path: *const cchar, st: *const FileInfo, kind: cint, pos: *FTW): cint
+  if (@*[0]cchar)(path)[pos.base] == 0 then return 1 end
+  if kind == FTW_F and S_ISREG(st.st_mode) ~= 0 and pos.level == 2 then
+    leaves = leaves + 1
+  elseif (kind == FTW_D or kind == FTW_DP) and S_ISDIR(st.st_mode) ~= 0 then
+    branches = branches + 1
+  else
+    return 1
+  end
+  return 0
+end
+
+local function walk(budget: cint): cint
+  leaves, branches = 0, 0
+  if nftw('.', visit, budget, FTW_PHYS) ~= 0 or branches ~= 9 then return 0 end
+  return leaves
+end
+
+-- Eight directories with eight .c files and two .h files apiece.
+local function fixture(remove: boolean): boolean
+  local dir: [3]cchar <noinit>
+  local file: [8]cchar <noinit>
+  memcpy(&dir[0], 'd0', #dir)
+  memcpy(&file[0], 'd0/f0.c', #file)
+  for d = 0, <8 do
+    dir[1], file[1] = 48 + d, 48 + d
+    if not remove and mkdir(&dir[0], 0x1c0) ~= 0 then return false end
+    for i = 0, <10 do
+      file[4] = 48 + i
+      file[6] = i < 8 and 99 or 104
+      if remove then
+        if unlink(&file[0]) ~= 0 then return false end
+      else
+        local fd = open(&file[0], O_CREAT | O_EXCL | O_WRONLY, 0x180)
+        if fd < 0 or close(fd) ~= 0 then return false end
+      end
+    end
+    if remove and rmdir(&dir[0]) ~= 0 then return false end
+  end
+  return true
+end
+
+local function measure(): cint
+  do
+    local s = profile.begin(8000)
+    for _: cint = 0, <s.count do
+      s:check(matches('d1/f0.c', 0) == 1)
+    end
+    if not s:finish('literal', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(2000)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(matches('d2/*.c', 0))
+    end
+    if not s:finish('glob-single', 8) then return 1 end
+  end
+  do
+    local s = profile.begin(300)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(matches('d?/*.c', 0))
+    end
+    if not s:finish('glob-nested', 64) then return 1 end
+  end
+  do
+    local s = profile.begin(300)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(matches('d?/*.c', GLOB_NOSORT))
+    end
+    if not s:finish('glob-unsorted', 64) then return 1 end
+  end
+  ## if not NELIBC_MUSL_REFERENCE then
+  do
+    local s = profile.begin(200)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(walk(1))
+    end
+    if not s:finish('nftw-one-fd', 80) then return 1 end
+  end
+  ## end
+  do
+    local s = profile.begin(200)
+    for _: cint = 0, <s.count do
+      s.sum = s.sum + (@culonglong)(walk(8))
+    end
+    if not s:finish('nftw-eight-fds', 80) then return 1 end
+  end
+  return 0
+end
+
+local function main(): cint <cexport, codename 'main'>
+  local base <comptime> = '/tmp/nelibc-tree-XXXXXX'
+  local dir: [#base + 1]cchar <noinit>
+  memcpy(&dir[0], base, #dir)
+  if not mkdtemp(&dir[0]) or chdir(&dir[0]) ~= 0 or not fixture(false) then return 1 end
+  local status = measure()
+  if not fixture(true) or chdir('/') ~= 0 or rmdir(&dir[0]) ~= 0 then return 1 end
+  return status
+end

@@ -1,0 +1,112 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<threads.h>'
+
+local profile = require './profile_bench.nelua'
+local thrd_t: type <cimport,nodecl> = @record{opaque: byte}
+local mtx_t: type <cimport,nodecl> = @record{opaque: byte}
+local once_flag: type <cimport,nodecl> = @record{opaque: byte}
+local tss_t: type <cimport,nodecl> = @record{opaque: byte}
+local thrd_success: cint <const,cimport,nodecl>
+local mtx_plain: cint <const,cimport,nodecl>
+local mtx_recursive: cint <const,cimport,nodecl>
+local ONCE_FLAG_INIT: once_flag <const,cimport,nodecl>
+local function thrd_create(thread: *thrd_t, fn: function(pointer): cint, arg: pointer): cint <cimport,nodecl> end
+local function thrd_join(thread: thrd_t, result: *cint): cint <cimport,nodecl> end
+local function thrd_current(): thrd_t <cimport,nodecl> end
+local function thrd_equal(a: thrd_t, b: thrd_t): cint <cimport,nodecl> end
+local function mtx_init(mutex: *mtx_t, kind: cint): cint <cimport,nodecl> end
+local function mtx_lock(mutex: *mtx_t): cint <cimport,nodecl> end
+local function mtx_trylock(mutex: *mtx_t): cint <cimport,nodecl> end
+local function mtx_unlock(mutex: *mtx_t): cint <cimport,nodecl> end
+local function mtx_destroy(mutex: *mtx_t): void <cimport,nodecl> end
+local function call_once(flag: *once_flag, fn: function(): void): void <cimport,nodecl> end
+local function tss_create(key: *tss_t, destructor: pointer): cint <cimport,nodecl> end
+local function tss_set(key: tss_t, value: pointer): cint <cimport,nodecl> end
+local function tss_get(key: tss_t): pointer <cimport,nodecl> end
+local function tss_delete(key: tss_t): void <cimport,nodecl> end
+
+local initialized: cint
+local function init(): void
+  initialized = initialized + 1
+end
+
+local function worker(arg: pointer): cint
+  return -$(@*cint)(arg)
+end
+
+local function run(): boolean
+  local thread: thrd_t <noinit>
+  local value: cint = 91
+  local result: cint <noinit>
+  return thrd_create(&thread, worker, &value) == thrd_success and
+         thrd_join(thread, &result) == thrd_success and result == -91
+end
+
+local function main(): cint <cexport, codename 'main'>
+  local flag: once_flag = ONCE_FLAG_INIT
+  local self = thrd_current()
+  local current: function(): thrd_t <volatile> = thrd_current
+  do
+    local s = profile.begin(200000)
+    for _: cint = 0, <s.count do
+      s:check(thrd_equal(self, current()) ~= 0)
+    end
+    if not s:finish('thrd_current_equal', 1) then return 1 end
+  end
+  local mutex: mtx_t <noinit>
+  if mtx_init(&mutex, mtx_plain) ~= thrd_success then return 1 end
+  do
+    local s = profile.begin(200000)
+    for _: cint = 0, <s.count do
+      s:check(mtx_lock(&mutex) == thrd_success and mtx_unlock(&mutex) == thrd_success)
+    end
+    if not s:finish('mtx_lock_unlock', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(200000)
+    for _: cint = 0, <s.count do
+      s:check(mtx_trylock(&mutex) == thrd_success and mtx_unlock(&mutex) == thrd_success)
+    end
+    if not s:finish('mtx_trylock_unlock', 1) then return 1 end
+  end
+  mtx_destroy(&mutex)
+  if mtx_init(&mutex, mtx_recursive) ~= thrd_success or mtx_lock(&mutex) ~= thrd_success then return 2 end
+  do
+    local s = profile.begin(200000)
+    for _: cint = 0, <s.count do
+      s:check(mtx_lock(&mutex) == thrd_success and mtx_unlock(&mutex) == thrd_success)
+    end
+    if not s:finish('mtx_recursive', 1) then return 1 end
+  end
+  if mtx_unlock(&mutex) ~= thrd_success then return 3 end
+  mtx_destroy(&mutex)
+
+  call_once(&flag, init)
+  do
+    local s = profile.begin(1000000)
+    for _: cint = 0, <s.count do
+      call_once(&flag, init)
+      s:check(initialized == 1)
+    end
+    if not s:finish('call_once', 1) then return 1 end
+  end
+  local key: tss_t <noinit>
+  if tss_create(&key, nilptr) ~= thrd_success or tss_set(key, &flag) ~= thrd_success then return 4 end
+  do
+    local s = profile.begin(1000000)
+    for _: cint = 0, <s.count do
+      s:check(tss_get(key) == (@pointer)(&flag))
+    end
+    if not s:finish('tss_get', 1) then return 1 end
+  end
+  tss_delete(key)
+  do
+    local s = profile.begin(128)
+    for _: cint = 0, <s.count do
+      s:check(run())
+    end
+    if not s:finish('thrd_create_join', 1) then return 1 end
+  end
+  return 0
+end

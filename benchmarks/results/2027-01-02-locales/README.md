@@ -19,7 +19,7 @@ host libraries and background loads.
 - [bak samples](monetary-bak.csv) · Debian 12 guest on an i5-10400,
   CPU 0, GCC 12.2.0, glibc 2.36.
 
-GCC compiled the [consumer](../../../tools/monetary_bench.c) for all four
+GCC compiled the [consumer](https://github.com/Spaceghost/nelibc/blob/a6051adbff5d3f98466cab26d5cd50c846516596/tools/monetary_bench.c) for all four
 builds. The archive labels identify the compiler used to build Nelibc.
 The other compilers were Zig 0.17.0 and patched TinyCC 0.9.28rc. Both
 machines used [Spaceghost's Nelua](https://github.com/Spaceghost/nelua/commit/3c6ac0956149655597f67ecad17348a1ae6a1618).

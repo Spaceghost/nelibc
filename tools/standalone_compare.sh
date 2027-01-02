@@ -11,11 +11,13 @@ after=$2
 out=$3
 shift 3
 tools=$(dirname "$0")
-src="$tools/standalone_compare.c"
 bin=$(mktemp -d)
 trap 'rm -rf -- "$bin"' EXIT
 zig=("${ZIG:-zig}" cc -mcpu=x86_64)
-flags=(-O2 -fno-builtin -fno-sanitize=all)
+src="$bin/standalone_compare.c"
+read -r -a nelua <<<"${NELUA:-nelua}"
+"${nelua[@]}" -c -r --cc gcc -o "$src" "$tools/standalone_compare.nelua"
+flags=(-D_GNU_SOURCE -O2 -fno-builtin -fno-sanitize=all)
 static=(-DNELIBC_STANDALONE -ffreestanding -fno-stack-protector
         -nostdlib -static -no-pie -fno-pie -Wl,-e,_start)
 

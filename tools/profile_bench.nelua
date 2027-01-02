@@ -1,0 +1,33 @@
+## cinclude '<time.h>'
+## cinclude '<stdio.h>'
+
+-- profile_shootout.py accepts a sample only when every iteration was
+-- accounted for. Keep the clock and the raw CSV format in one place.
+local sample = @record{count: cint, start: culonglong, sum: culonglong}
+local timespec: type <cimport,nodecl,ctypedef> = @record{tv_sec: clong, tv_nsec: clong}
+local CLOCK_MONOTONIC: cint <const,cimport,nodecl>
+local function clock_gettime(clock: cint, reading: *timespec): cint <cimport,nodecl> end
+local function printf(format: cstring, ...: cvarargs): cint <cimport,nodecl> end
+
+local function now(): culonglong
+  local t: timespec <noinit>
+  if clock_gettime(CLOCK_MONOTONIC, &t) ~= 0 then return 0 end
+  return (@culonglong)(t.tv_sec) * 1000000000 + (@culonglong)(t.tv_nsec)
+end
+
+function sample.begin(count: cint): sample
+  return {count, now(), 0}
+end
+
+function sample:check(ok: boolean): void <inline>
+  if ok then self.sum = self.sum + 1 end
+end
+
+function sample:finish(name: cstring, expected: culonglong): boolean
+  local stop = now()
+  if self.start == 0 or stop <= self.start or
+      self.sum ~= (@culonglong)(self.count) * expected then return false end
+  return printf('%s,%d,%llu,%llu\n', name, self.count, stop - self.start, self.sum) > 0
+end
+
+return sample

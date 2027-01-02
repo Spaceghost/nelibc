@@ -10,7 +10,7 @@ for the toolchains, other tests and limitations.
 ## Formatting before and after
 
 [Raw samples](format-15.csv) · [Interactive chart](https://nelua.tech/nelibc/#formatting)
-· [C consumer](../../../tools/diagnostics_bench.c)
+· [C consumer](https://github.com/Spaceghost/nelibc/blob/6138a501110859166af571f349f3aa043da7944b/tools/diagnostics_bench.c)
 
 GCC 12.2 compiled the same caller for both archive revisions. The
 column headings identify the standalone archive compiler. The values
@@ -41,7 +41,7 @@ truncation. Other formats and buffer sizes can have different costs.
 
 ## Diagnostics
 
-[Raw samples](diagnostics-13.csv) · [C consumer](../../../tools/diagnostics_bench.c)
+[Raw samples](diagnostics-13.csv) · [C consumer](https://github.com/Spaceghost/nelibc/blob/6138a501110859166af571f349f3aa043da7944b/tools/diagnostics_bench.c)
 
 | Operation | GCC standalone | Zig standalone | TinyCC standalone | GCC/glibc | Zig/musl |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -62,7 +62,7 @@ The standalone executables link the whole archive.
 
 ## Message catalogs
 
-[Raw samples](catalog-13.csv) · [C consumer](../../../tools/catalog_bench.c)
+[Raw samples](catalog-13.csv) · [C consumer](https://github.com/Spaceghost/nelibc/blob/6138a501110859166af571f349f3aa043da7944b/tools/catalog_bench.c)
 · [Catalog source](../../../tools/catalog_messages.msg)
 
 | Operation | GCC standalone | Zig standalone | TinyCC standalone | GCC/glibc |
@@ -79,7 +79,7 @@ reference for this format.
 
 ## Directory operations
 
-[Raw samples](paths-11.csv) · [C consumer](../../../tools/paths_bench.c)
+[Raw samples](paths-11.csv) · [C consumer](https://github.com/Spaceghost/nelibc/blob/6138a501110859166af571f349f3aa043da7944b/tools/paths_bench.c)
 
 | Operation | GCC standalone | Zig standalone | TinyCC standalone | GCC/glibc | Zig/musl |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -98,7 +98,7 @@ reference after the [earlier incomplete traversal](../2026-12-31-bak/README.md#d
 
 ## Signals
 
-[Raw samples](signals-11.csv) · [C consumer](../../../tools/signal_bench.c)
+[Raw samples](signals-11.csv) · [C consumer](https://github.com/Spaceghost/nelibc/blob/6138a501110859166af571f349f3aa043da7944b/tools/signal_bench.c)
 
 | Operation | GCC standalone | Zig standalone | TinyCC standalone | GCC/glibc | Zig/musl |
 | --- | ---: | ---: | ---: | ---: | ---: |

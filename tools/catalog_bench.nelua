@@ -1,0 +1,47 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<nl_types.h>'
+## cinclude '<stdlib.h>'
+## cinclude '<string.h>'
+
+local profile = require './profile_bench.nelua'
+local NL_CAT_LOCALE: cint <const,cimport,nodecl>
+local function catopen(name: cstring, flag: cint): pointer <cimport,nodecl> end
+local function catgets(catalog: pointer, set: cint, message: cint, fallback: cstring): cstring <cimport,nodecl> end
+local function catclose(catalog: pointer): cint <cimport,nodecl> end
+
+local function getenv(name: cstring): cstring <cimport,nodecl> end
+local function strcmp(a: cstring, b: cstring): cint <cimport,nodecl> end
+
+local function main(): cint <cexport, codename 'main'>
+  local path = getenv('NELIBC_CATALOG')
+  if not path then return 1 end
+  local cat = catopen(path, NL_CAT_LOCALE)
+  if cat == (@pointer)(-1_isize) then return 2 end
+
+  -- A hit must have the right contents, a miss must return the exact fallback.
+  local fallback: cstring = 'no message'
+  do
+    local s = profile.begin(500000)
+    for _: cint = 0, <s.count do
+      s:check(strcmp(catgets(cat, 1, 9, fallback), 'nine') == 0)
+    end
+    if not s:finish('catalog-hit', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(500000)
+    for _: cint = 0, <s.count do
+      s:check(strcmp(catgets(cat, 1, 2, fallback), 'two') == 0)
+    end
+    if not s:finish('catalog-collision', 1) then return 1 end
+  end
+  do
+    local s = profile.begin(500000)
+    for _: cint = 0, <s.count do
+      s:check((@pointer)(catgets(cat, 15, 1, fallback)) == (@pointer)(fallback))
+    end
+    if not s:finish('catalog-miss', 1) then return 1 end
+  end
+  if catclose(cat) ~= 0 then return 1 end
+  return 0
+end

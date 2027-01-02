@@ -8,7 +8,7 @@ was shared, so CPU and filesystem latency could still vary.
 
 ## Before and after
 
-[One C consumer](../../../tools/standalone_compare.c) measured 19 operations
+[One C consumer](https://github.com/Spaceghost/nelibc/blob/1e2230b1644e0702543a215a76bbafe5a33e4217/tools/standalone_compare.c) measured 19 operations
 available in both `6d7ed5b` and `1e2230b`. The driver compiled it at `-O2`
 with `-fno-builtin` against each tree's own headers and corresponding
 standalone archive. GCC built the GCC consumers. Zig cc built the Zig and
@@ -151,7 +151,7 @@ thread creation. Service lookup depends on local database contents.
 
 ### Cosmopolitan integers
 
-The [integer consumer](../../../tools/int_bench.c) alternates positive
+The [integer consumer](https://github.com/Spaceghost/nelibc/blob/1e2230b1644e0702543a215a76bbafe5a33e4217/tools/int_bench.c) alternates positive
 and negative decimal, base-detected hexadecimal, octal and base-36 inputs.
 Each sample parses one million values. The checksum includes the parsed
 values and end offsets. The link map selected Nelibc’s `stdlib_int.o` for

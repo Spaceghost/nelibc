@@ -245,7 +245,7 @@ of the Intel Core i5-10400 in `nelibc-writ` on bak, January 2, 2027.
 <details>
 <summary>Directory traversal and sorting on December 31</summary>
 
-How much does sorting cost when matching files? The [directory fixture](tools/paths_bench.c)
+How much does sorting cost when matching files? The [directory fixture](https://github.com/Spaceghost/nelibc/blob/99e8fd299d1ddf8f70f96c20b1fabdceffb9c526/tools/paths_bench.c)
 returns 64 C filenames across eight directories. Skipping the sort saves work
 if your program can process the results in any order.
 
