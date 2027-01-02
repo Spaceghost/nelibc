@@ -6,14 +6,14 @@ int isalnum(int character) NELIBC_PURE;
 int isalpha(int character) NELIBC_PURE;
 int isblank(int character) NELIBC_PURE;
 int iscntrl(int character) NELIBC_PURE;
-int isdigit(int character) NELIBC_PURE;
+int isdigit(int character) NELIBC_CONST;
 int isgraph(int character) NELIBC_PURE;
 int islower(int character) NELIBC_PURE;
 int isprint(int character) NELIBC_PURE;
 int ispunct(int character) NELIBC_PURE;
 int isspace(int character) NELIBC_PURE;
 int isupper(int character) NELIBC_PURE;
-int isxdigit(int character) NELIBC_PURE;
+int isxdigit(int character) NELIBC_CONST;
 int tolower(int character) NELIBC_PURE;
 int toupper(int character) NELIBC_PURE;
 #ifndef NELIBC_STANDALONE

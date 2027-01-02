@@ -33,7 +33,7 @@ local function isalpha(character: cint): cint <cexport, codename 'isalpha', catt
   return 0
 end
 
-local function isdigit(character: cint): cint <cexport, codename 'isdigit', cattribute '__pure__'>
+local function isdigit(character: cint): cint <cexport, codename 'isdigit', nosideeffect, cattribute '__const__'>
   if valid_character(character) and character >= 48 and character <= 57 then return 1 end
   return 0
 end
@@ -73,7 +73,7 @@ local function ispunct(character: cint): cint <cexport, codename 'ispunct', catt
   return 0
 end
 
-local function isxdigit(character: cint): cint <cexport, codename 'isxdigit', cattribute '__pure__'>
+local function isxdigit(character: cint): cint <cexport, codename 'isxdigit', nosideeffect, cattribute '__const__'>
   if isdigit(character) ~= 0 or (character >= 65 and character <= 70) or
       (character >= 97 and character <= 102) then return 1 end
   return 0

@@ -11,3 +11,7 @@ void retain_write(char*a,const char*b) { strcpy(a,b); }
 void retain_conversion(const char *a,char **end) { strtol(a,end,10); }
 void retain_math(double x) { sin(x); }
 int ctype_after_locale(int c) { int x=isalpha(c);setlocale(LC_CTYPE,"C");return x+isalpha(c); }
+
+/* Decimal and hexadecimal digit membership is independent of LC_CTYPE. */
+int digit_after_locale(int c) { int x=isdigit(c);setlocale(LC_CTYPE,"C");return x+isdigit(c); }
+int xdigit_after_locale(int c) { int x=isxdigit(c);setlocale(LC_CTYPE,"C");return x+isxdigit(c); }
