@@ -74,7 +74,7 @@ endpoints. They check both Unix socket types, reconnection, priority
 filtering, formatted messages beyond the stack buffer, `errno`, thread
 serialization and the child PID after a fork. The warning tests check
 the actual standard error bytes, exit status and exit handlers.
-The [example](../examples/report.c) linked against each of the three
+The [example](https://github.com/Spaceghost/nelibc/blob/6138a501110859166af571f349f3aa043da7944b/examples/report.c) linked against each of the three
 standalone archives from `6138a50`. Each executable had no interpreter
 or unresolved symbols. All produced English without a catalog or with
 an absent file, German with the generated catalog and exit status 2

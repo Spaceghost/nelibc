@@ -1,0 +1,48 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<dlfcn.h>'
+## cinclude '<stdio.h>'
+
+local RTLD_NOW: cint <const,cimport,nodecl>
+local RTLD_LOCAL: cint <const,cimport,nodecl>
+local stderr: pointer <cimport,nodecl>
+local function dlopen(path: cstring, flags: cint): pointer <cimport,nodecl> end
+local function dlsym(lib: pointer, name: cstring): pointer <cimport,nodecl> end
+local function dlclose(lib: pointer): cint <cimport,nodecl> end
+local function dlerror(): cstring <cimport,nodecl> end
+local function fprintf(stream: pointer, format: cstring, ...: cvarargs): cint <cimport,nodecl> end
+local function printf(format: cstring, ...: cvarargs): cint <cimport,nodecl> end
+local Parse: type = @function(cstring, **cchar, cint): clong
+
+-- FTLC's -fdlopen uses the host loader. The library only borrows the string.
+local function main(argc: cint, argv: *[0]cstring): cint <cexport, codename 'main'>
+  if argc ~= 2 then
+    fprintf(stderr, 'usage: %s ./libnelibc-int.so\n', argv[0])
+    return 2
+  end
+  local lib = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL)
+  if not lib then
+    fprintf(stderr, 'dlopen: %s\n', dlerror())
+    return 1
+  end
+  local parse = (@Parse)(dlsym(lib, '__isoc23_strtol'))
+  if not parse then
+    fprintf(stderr, 'dlsym: %s\n', dlerror())
+    dlclose(lib)
+    return 1
+  end
+
+  local input: cstring = '0b101010!'
+  local tail: *cchar
+  local value = parse(input, &tail, 0)
+  if dlclose(lib) ~= 0 then
+    fprintf(stderr, 'dlclose: %s\n', dlerror())
+    return 1
+  end
+  if value ~= 42 or (@usize)(tail) ~= (@usize)(input) + 8 then
+    fprintf(stderr, 'unexpected binary conversion\n')
+    return 1
+  end
+  printf('Nelibc shared parser: %ld, suffix %s\n', value, tail)
+  return 0
+end

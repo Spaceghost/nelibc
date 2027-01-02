@@ -1,0 +1,391 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<errno.h>'
+## cinclude '<math.h>'
+## cinclude '<stdio.h>'
+## cinclude '<stdlib.h>'
+## cinclude '<string.h>'
+## cinclude '<nelibc_alloc.h>'
+
+-- Use the consumer's declarations for the calling convention on each profile.
+local errno: cint <cimport,nodecl>
+local FP_ZERO: cint <const,cimport,nodecl>
+local FP_NORMAL: cint <const,cimport,nodecl>
+local FP_SUBNORMAL: cint <const,cimport,nodecl>
+local function nelibc_malloc(size: csize): pointer <cimport,nodecl> end
+local function nelibc_free(p: pointer): void <cimport,nodecl> end
+local function memcpy(dst: pointer, src: cstring, size: csize): pointer <cimport,nodecl> end
+local function strlen(text: cstring): csize <cimport,nodecl> end
+local function strchr(text: cstring, ch: cint): cstring <cimport,nodecl> end
+local function strtol(text: cstring, tail: **cchar, base: cint): clong <cimport,nodecl> end
+local function printf(fmt: cstring, ...: cvarargs): cint <cimport,nodecl> end
+
+local function __fpclassify(x: cdouble): cint <cimport,nodecl> end
+local function __fpclassifyf(x: cfloat): cint <cimport,nodecl> end
+local function __fpclassifyl(x: clongdouble): cint <cimport,nodecl> end
+local function __signbit(x: cdouble): cint <cimport,nodecl> end
+local function __signbitf(x: cfloat): cint <cimport,nodecl> end
+local function __signbitl(x: clongdouble): cint <cimport,nodecl> end
+local function acosh(x: cdouble): cdouble <cimport,nodecl> end
+local function acoshf(x: cfloat): cfloat <cimport,nodecl> end
+local function acoshl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function asinh(x: cdouble): cdouble <cimport,nodecl> end
+local function asinhf(x: cfloat): cfloat <cimport,nodecl> end
+local function asinhl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function asinl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function atan(x: cdouble): cdouble <cimport,nodecl> end
+local function atan2(x: cdouble, y: cdouble): cdouble <cimport,nodecl> end
+local function atan2f(x: cfloat, y: cfloat): cfloat <cimport,nodecl> end
+local function atan2l(x: clongdouble, y: clongdouble): clongdouble <cimport,nodecl> end
+local function atanf(x: cfloat): cfloat <cimport,nodecl> end
+local function atanh(x: cdouble): cdouble <cimport,nodecl> end
+local function atanhf(x: cfloat): cfloat <cimport,nodecl> end
+local function atanhl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function cbrt(x: cdouble): cdouble <cimport,nodecl> end
+local function cbrtf(x: cfloat): cfloat <cimport,nodecl> end
+local function cbrtl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function ceill(x: clongdouble): clongdouble <cimport,nodecl> end
+local function cos(x: cdouble): cdouble <cimport,nodecl> end
+local function cosf(x: cfloat): cfloat <cimport,nodecl> end
+local function cosh(x: cdouble): cdouble <cimport,nodecl> end
+local function coshf(x: cfloat): cfloat <cimport,nodecl> end
+local function coshl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function cosl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function erfcl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function erfl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function exp(x: cdouble): cdouble <cimport,nodecl> end
+local function exp10(x: cdouble): cdouble <cimport,nodecl> end
+local function exp10l(x: clongdouble): clongdouble <cimport,nodecl> end
+local function exp2l(x: clongdouble): clongdouble <cimport,nodecl> end
+local function expf(x: cfloat): cfloat <cimport,nodecl> end
+local function expl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function expm1(x: cdouble): cdouble <cimport,nodecl> end
+local function expm1l(x: clongdouble): clongdouble <cimport,nodecl> end
+local function fdim(x: cdouble, y: cdouble): cdouble <cimport,nodecl> end
+local function fdimf(x: cfloat, y: cfloat): cfloat <cimport,nodecl> end
+local function fdiml(x: clongdouble, y: clongdouble): clongdouble <cimport,nodecl> end
+local function floorl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function fmal(x: clongdouble, y: clongdouble, z: clongdouble): clongdouble <cimport,nodecl> end
+local function fmax(x: cdouble, y: cdouble): cdouble <cimport,nodecl> end
+local function fmaxl(x: clongdouble, y: clongdouble): clongdouble <cimport,nodecl> end
+local function fmin(x: cdouble, y: cdouble): cdouble <cimport,nodecl> end
+local function fminl(x: clongdouble, y: clongdouble): clongdouble <cimport,nodecl> end
+local function fmod(x: cdouble, y: cdouble): cdouble <cimport,nodecl> end
+local function frexp(x: cdouble, y: *cint): cdouble <cimport,nodecl> end
+local function hypot(x: cdouble, y: cdouble): cdouble <cimport,nodecl> end
+local function hypotf(x: cfloat, y: cfloat): cfloat <cimport,nodecl> end
+local function hypotl(x: clongdouble, y: clongdouble): clongdouble <cimport,nodecl> end
+local function ilogb(x: cdouble): cint <cimport,nodecl> end
+local function ldexp(x: cdouble, y: cint): cdouble <cimport,nodecl> end
+local function ldexpf(x: cfloat, y: cint): cfloat <cimport,nodecl> end
+local function ldexpl(x: clongdouble, y: cint): clongdouble <cimport,nodecl> end
+local function lgammal(x: clongdouble): clongdouble <cimport,nodecl> end
+local function lgammal_r(x: cdouble, y: *cint): clongdouble <cimport,nodecl> end
+local function llrintl(x: clongdouble): clonglong <cimport,nodecl> end
+local function llroundl(x: clongdouble): clonglong <cimport,nodecl> end
+local function log(x: cdouble): cdouble <cimport,nodecl> end
+local function log10(x: cdouble): cdouble <cimport,nodecl> end
+local function log1p(x: cdouble): cdouble <cimport,nodecl> end
+local function log1pl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function log2(x: cdouble): cdouble <cimport,nodecl> end
+local function logb(x: cdouble): cdouble <cimport,nodecl> end
+local function logf(x: cfloat): cfloat <cimport,nodecl> end
+local function logl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function lroundl(x: clongdouble): clong <cimport,nodecl> end
+local function modf(x: cdouble, y: *cdouble): cdouble <cimport,nodecl> end
+local function nearbyint(x: cdouble): cdouble <cimport,nodecl> end
+local function nearbyintf(x: cfloat): cfloat <cimport,nodecl> end
+local function nearbyintl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function nextafter(x: cdouble, y: cdouble): cdouble <cimport,nodecl> end
+local function nextafterf(x: cfloat, y: cfloat): cfloat <cimport,nodecl> end
+local function nextafterl(x: clongdouble, y: clongdouble): clongdouble <cimport,nodecl> end
+local function nexttoward(x: cdouble, y: clongdouble): cdouble <cimport,nodecl> end
+local function nexttowardf(x: cfloat, y: clongdouble): cfloat <cimport,nodecl> end
+local function pow(x: cdouble, y: cdouble): cdouble <cimport,nodecl> end
+local function pow10l(x: clongdouble): clongdouble <cimport,nodecl> end
+local function powf(x: cfloat, y: cfloat): cfloat <cimport,nodecl> end
+local function powl(x: clongdouble, y: clongdouble): clongdouble <cimport,nodecl> end
+local function remainder(x: cdouble, y: cdouble): cdouble <cimport,nodecl> end
+local function rint(x: cdouble): cdouble <cimport,nodecl> end
+local function rintf(x: cfloat): cfloat <cimport,nodecl> end
+local function rintl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function roundl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function scalb(x: cdouble, y: cdouble): cdouble <cimport,nodecl> end
+local function scalbf(x: cfloat, y: cfloat): cfloat <cimport,nodecl> end
+local function scalbln(x: cdouble, y: clong): cdouble <cimport,nodecl> end
+local function scalblnf(x: cfloat, y: clong): cfloat <cimport,nodecl> end
+local function scalblnl(x: clongdouble, y: clong): clongdouble <cimport,nodecl> end
+local function scalbn(x: cdouble, y: cint): cdouble <cimport,nodecl> end
+local function scalbnf(x: cfloat, y: cint): cfloat <cimport,nodecl> end
+local function scalbnl(x: clongdouble, y: cint): clongdouble <cimport,nodecl> end
+local function signbit(x: clongdouble): cint <cimport,nodecl> end
+local function significand(x: cdouble): cdouble <cimport,nodecl> end
+local function significandf(x: cfloat): cfloat <cimport,nodecl> end
+local function sin(x: cdouble): cdouble <cimport,nodecl> end
+local function sinf(x: cfloat): cfloat <cimport,nodecl> end
+local function sinh(x: cdouble): cdouble <cimport,nodecl> end
+local function sinhf(x: cfloat): cfloat <cimport,nodecl> end
+local function sinhl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function sinl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function sqrt(x: cdouble): cdouble <cimport,nodecl> end
+local function tan(x: cdouble): cdouble <cimport,nodecl> end
+local function tanf(x: cfloat): cfloat <cimport,nodecl> end
+local function tanh(x: cdouble): cdouble <cimport,nodecl> end
+local function tanhf(x: cfloat): cfloat <cimport,nodecl> end
+local function tanhl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function tanl(x: clongdouble): clongdouble <cimport,nodecl> end
+local function tgammal(x: clongdouble): clongdouble <cimport,nodecl> end
+local function truncl(x: clongdouble): clongdouble <cimport,nodecl> end
+
+-- Exercise the same hybrid archive from one generated translation unit.
+local function main(): cint <cexport, codename 'main'>
+  local input: cstring = 'nelua-libc:42'
+  local size = strlen(input) + 1
+  local copy = (@cstring)(nelibc_malloc(size))
+  if not copy then return 1 end
+  defer nelibc_free(copy) end
+  memcpy(copy, input, size)
+  local length = strlen(copy)
+  local number = strchr(copy, 58)
+  if not number then return 2 end
+
+  errno = 0
+  local tail: *cchar
+  local digits = (@cstring)((@usize)(number) + 1)
+  local value = strtol(digits, &tail, 10)
+  if errno ~= 0 or (@pointer)(tail) == (@pointer)(digits) or $tail ~= 0 or value ~= 42 then return 3 end
+
+  local root = sqrt((@cdouble)(value) + 39.0)
+  local cube_root = cbrt(27.0)
+  local cube_root_float = cbrtf(-0.125_cfloat)
+  local modulo = fmod(-5.0, 2.0)
+  local rem = remainder(7.0, 2.0)
+  local low = fmin(5.0, 2.0)
+  local high = fmax(5.0, 2.0)
+  local positive_difference = fdim(7.0, 2.0)
+  local positive_difference_float = fdimf(7.0_cfloat, 2.0_cfloat)
+  local integral: cdouble = 0.0
+  local fraction = modf(9.5, &integral)
+  local exponent: cint = 0
+  local mantissa = frexp(8.0, &exponent)
+  local scaled = ldexp(0.75, 4)
+  local scaled_float_exp = ldexpf(0.75_cfloat, 4)
+  local scaled_binary = scalbn(0.75, 4)
+  local scaled_float = scalbnf(-0.75_cfloat, 4)
+  local binary_exponent = ilogb(8.0)
+  local extracted_exponent = logb(8.0)
+  local adjacent = nextafter(1.0, 2.0)
+  local adjacent_float = nextafterf(1.0_cfloat, 2.0_cfloat)
+  -- Construct the low bits at long-double precision. Folding these literals
+  -- through the build host's double would collapse the inputs to 1 or 0.
+  local one: clongdouble = 1.0
+  local toward = nexttoward(1.0, one + ldexpl(one, -60))
+  local toward_float = nexttowardf(1.0_cfloat, one + ldexpl(one, -30))
+  local rounded_current = rint(2.5)
+  local rounded_current_float = rintf(2.5_cfloat)
+  local nearby_current = nearbyint(-1.5)
+  local nearby_current_float = nearbyintf(-1.5_cfloat)
+  local exponential = exp(1.0)
+  local exponential_float = expf(1.0_cfloat)
+  local logarithm = log(2.0)
+  local logarithm_float = logf(2.0_cfloat)
+  local logarithm_binary = log2(8.0)
+  local logarithm_one_plus = log1p(0.5)
+  local exponential_minus_one = expm1(0.5)
+  local logarithm_base_ten = log10(100.0)
+  local exponential_base_ten = exp10(2.0)
+  local hypotenuse = hypot(3.0, 4.0)
+  local hypotenuse_float = hypotf(3.0_cfloat, 4.0_cfloat)
+  local hypotenuse_long = hypotl(3.0_clongdouble, 4.0_clongdouble)
+  local adjacent_long = nextafterl(1.0_clongdouble, 2.0_clongdouble)
+  local arc_tangent_long = atan2l(1.0_clongdouble, -1.0_clongdouble)
+  local arc_sine_long = asinl(0.5_clongdouble)
+  local logarithm_long = logl(2.0_clongdouble)
+  local logarithm_one_plus_long = log1pl(ldexpl(one, -60))
+  local exponential_long = expl(1.0_clongdouble)
+  local binary_exponential_long = exp2l(3.0_clongdouble)
+  local exponential_minus_one_long = expm1l(ldexpl(one, -60))
+  local sine_long = sinl(1.0_clongdouble)
+  local cosine_long = cosl(1.0_clongdouble)
+  local tangent_long = tanl(1.0_clongdouble)
+  local hyperbolic_tangent_long = tanhl(1.0_clongdouble)
+  local hyperbolic_sine_long = sinhl(1.0_clongdouble)
+  local hyperbolic_cosine_long = coshl(1.0_clongdouble)
+  local inverse_hyperbolic_sine_long = asinhl(1.0_clongdouble)
+  local inverse_hyperbolic_cosine_long = acoshl(2.0_clongdouble)
+  local inverse_hyperbolic_tangent_long = atanhl(0.5_clongdouble)
+  local power_long = powl(-2.0_clongdouble, 5.0_clongdouble)
+  local eps = ldexpl(one, -63)
+  local fused_long = fmal(one + eps, one - eps, -one)
+  local decimal_power_long = exp10l(-2.0_clongdouble)
+  local decimal_alias_long = pow10l(2.0_clongdouble)
+  local error_function_long = erfl(1.0_clongdouble)
+  local complementary_error_function_long = erfcl(1.0_clongdouble)
+  local gamma_long = tgammal(0.5_clongdouble)
+  local log_gamma_long = lgammal(5.0_clongdouble)
+  local log_gamma_sign_long: cint = 0
+  local negative_log_gamma_long = lgammal_r(-0.5_clongdouble, &log_gamma_sign_long)
+  local legacy_scaled = scalb(1.5, 2.0)
+  local legacy_scaled_float = scalbf(-1.5_cfloat, 2.0_cfloat)
+  local normalized_significand = significand(12.0)
+  local normalized_significand_float = significandf(-0.125_cfloat)
+  local minimum_long = fminl(-0.0_clongdouble, 0.0_clongdouble)
+  local maximum_long = fmaxl(-0.0_clongdouble, 0.0_clongdouble)
+  local positive_difference_long = fdiml(5.0_clongdouble, 3.0_clongdouble)
+  local cube_root_long = cbrtl(-0.125_clongdouble)
+  local sine = sin(1.0)
+  local cosine = cos(1.0)
+  local sine_float = sinf(1.0_cfloat)
+  local cosine_float = cosf(1.0_cfloat)
+  local tangent = tan(1.0)
+  local tangent_float = tanf(1.0_cfloat)
+  local hyperbolic_sine = sinh(1.0)
+  local hyperbolic_sine_float = sinhf(1.0_cfloat)
+  local hyperbolic_cosine = cosh(1.0)
+  local hyperbolic_cosine_float = coshf(1.0_cfloat)
+  local hyperbolic_tangent = tanh(1.0)
+  local hyperbolic_tangent_float = tanhf(1.0_cfloat)
+  local inverse_hyperbolic_sine = asinh(1.0)
+  local inverse_hyperbolic_sine_float = asinhf(1.0_cfloat)
+  local inverse_hyperbolic_cosine = acosh(2.0)
+  local inverse_hyperbolic_cosine_float = acoshf(2.0_cfloat)
+  local inverse_hyperbolic_tangent = atanh(0.5)
+  local inverse_hyperbolic_tangent_float = atanhf(0.5_cfloat)
+  local arc_tangent = atan(1.0)
+  local arc_tangent_float = atanf(1.0_cfloat)
+  local quadrant_tangent = atan2(1.0, -1.0)
+  local quadrant_tangent_float = atan2f(1.0_cfloat, -1.0_cfloat)
+  local power = pow(2.0, 10.0)
+  local power_float = powf(2.0_cfloat, 10.0_cfloat)
+  local long_scaled = scalbln(0.75, 4_clong)
+  local long_scaled_float = scalblnf(-0.75_cfloat, 4_clong)
+  local long_double_scaled = ldexpl(1.5_clongdouble, 4)
+  local long_double_binary = scalbnl(-0.75_clongdouble, -2)
+  local long_double_long = scalblnl(0.5_clongdouble, 4_clong)
+  local long_double_truncated = truncl(-1.75_clongdouble)
+  local long_double_floor = floorl(-0.25_clongdouble)
+  local long_double_ceiling = ceill(-0.25_clongdouble)
+  local long_double_rounded = rintl(2.5_clongdouble)
+  local long_double_nearby = nearbyintl(-1.5_clongdouble)
+  local long_double_round = roundl(-0.5_clongdouble)
+  local long_double_llrint = llrintl(2.5_clongdouble)
+  local long_double_lround = lroundl(-1.5_clongdouble)
+  local long_double_llround = llroundl(2.5_clongdouble)
+
+  if not (inverse_hyperbolic_sine > 0.881373587019542 and inverse_hyperbolic_sine < 0.881373587019544) then return 10 end
+  if not (inverse_hyperbolic_sine_float > 0.8813735_cfloat and inverse_hyperbolic_sine_float < 0.8813737_cfloat) then return 11 end
+  if not (inverse_hyperbolic_cosine > 1.316957896924816 and inverse_hyperbolic_cosine < 1.316957896924818) then return 12 end
+  if not (inverse_hyperbolic_cosine_float > 1.3169578_cfloat and inverse_hyperbolic_cosine_float <= 1.3169580_cfloat) then return 13 end
+  if not (inverse_hyperbolic_tangent > 0.549306144334054 and inverse_hyperbolic_tangent < 0.549306144334056) then return 14 end
+  if not (inverse_hyperbolic_tangent_float > 0.5493060_cfloat and inverse_hyperbolic_tangent_float < 0.5493063_cfloat) then return 15 end
+  if root ~= 9.0 or cube_root ~= 3.0 or cube_root_float ~= -0.5_cfloat or
+      modulo ~= -1.0 or rem ~= -1.0 or low ~= 2.0 or high ~= 5.0 or
+      positive_difference ~= 5.0 or positive_difference_float ~= 5.0_cfloat or
+      fraction ~= 0.5 or integral ~= 9.0 or mantissa ~= 0.5 or exponent ~= 4 or
+      scaled ~= 12.0 or scaled_float_exp ~= 12.0_cfloat or scaled_binary ~= 12.0 or
+      scaled_float ~= -12.0_cfloat or binary_exponent ~= 3 or extracted_exponent ~= 3.0 or
+      adjacent ~= 0x1.0000000000001p0 or adjacent_float ~= 0x1.000002p0_cfloat or
+      toward ~= 0x1.0000000000001p0 or toward_float ~= 0x1.000002p0_cfloat or
+      rounded_current ~= 2.0 or rounded_current_float ~= 2.0_cfloat or
+      nearby_current ~= -2.0 or nearby_current_float ~= -2.0_cfloat or
+      not (exponential > 2.71828182845904 and exponential < 2.71828182845905) or
+      not (exponential_float > 2.71828_cfloat and exponential_float < 2.71829_cfloat) or
+      not (logarithm > 0.69314718055994 and logarithm < 0.69314718055995) or
+      not (logarithm_float > 0.69314_cfloat and logarithm_float < 0.69315_cfloat) or
+      hypotenuse ~= 5.0 or hypotenuse_float ~= 5.0_cfloat or hypotenuse_long ~= 5.0_clongdouble or
+      not (adjacent_long > 1.0_clongdouble) or
+      not (arc_tangent_long > 2.356_clongdouble and arc_tangent_long < 2.357_clongdouble) or
+      not (arc_sine_long > 0.523_clongdouble and arc_sine_long < 0.524_clongdouble) or
+      not (logarithm_long > 0.693_clongdouble and logarithm_long < 0.694_clongdouble) or
+      not (logarithm_one_plus_long > 0.0_clongdouble) or
+      not (exponential_long > 2.718_clongdouble and exponential_long < 2.719_clongdouble) or
+      binary_exponential_long ~= 8.0_clongdouble or
+      not (exponential_minus_one_long > 0.0_clongdouble) or
+      not (sine_long > 0.8414709848_clongdouble and sine_long < 0.8414709849_clongdouble) or
+      not (cosine_long > 0.5403023058_clongdouble and cosine_long < 0.5403023059_clongdouble) or
+      not (sine > 0.84147098480789 and sine < 0.84147098480790) or
+      not (cosine > 0.54030230586813 and cosine < 0.54030230586814) or
+      not (sine_float > 0.8414708_cfloat and sine_float < 0.8414712_cfloat) or
+      not (cosine_float > 0.5403021_cfloat and cosine_float < 0.5403025_cfloat) or
+      not (tangent > 1.5574077246549 and tangent < 1.5574077246550) or
+      not (tangent_float > 1.5574076_cfloat and tangent_float < 1.5574079_cfloat) or
+      not (hyperbolic_sine > 1.1752011936437 and hyperbolic_sine < 1.1752011936439) or
+      not (hyperbolic_sine_float > 1.1752011_cfloat and hyperbolic_sine_float < 1.1752013_cfloat) or
+      not (hyperbolic_cosine > 1.5430806348151 and hyperbolic_cosine < 1.5430806348154) or
+      not (hyperbolic_cosine_float > 1.5430805_cfloat and hyperbolic_cosine_float < 1.5430808_cfloat) or
+      not (hyperbolic_tangent > 0.7615941559556 and hyperbolic_tangent < 0.7615941559559) or
+      not (hyperbolic_tangent_float > 0.7615941_cfloat and hyperbolic_tangent_float < 0.7615943_cfloat) or
+      not (inverse_hyperbolic_sine > 0.881373587019542 and inverse_hyperbolic_sine < 0.881373587019544) or
+      not (inverse_hyperbolic_sine_float > 0.8813735_cfloat and inverse_hyperbolic_sine_float < 0.8813737_cfloat) or
+      not (inverse_hyperbolic_cosine > 1.316957896924816 and inverse_hyperbolic_cosine < 1.316957896924818) or
+      not (inverse_hyperbolic_cosine_float > 1.3169578_cfloat and inverse_hyperbolic_cosine_float <= 1.3169580_cfloat) or
+      not (inverse_hyperbolic_tangent > 0.549306144334054 and inverse_hyperbolic_tangent < 0.549306144334056) or
+      not (inverse_hyperbolic_tangent_float > 0.5493060_cfloat and inverse_hyperbolic_tangent_float < 0.5493063_cfloat) or
+      not (arc_tangent > 0.78539816339744 and arc_tangent < 0.78539816339746) or
+      not (arc_tangent_float > 0.7853981_cfloat and arc_tangent_float < 0.7853983_cfloat) or
+      not (quadrant_tangent > 2.3561944901923 and quadrant_tangent < 2.3561944901924) or
+      not (quadrant_tangent_float > 2.3561943_cfloat and quadrant_tangent_float < 2.3561947_cfloat) or
+      power ~= 1024.0 or power_float ~= 1024.0_cfloat or
+      logarithm_binary ~= 3.0 or
+      not (logarithm_one_plus > 0.4054651081081643 and logarithm_one_plus < 0.4054651081081645) or
+      not (exponential_minus_one > 0.6487212707001279 and exponential_minus_one < 0.6487212707001283) or
+      not (logarithm_base_ten > 1.999999999999999 and logarithm_base_ten < 2.000000000000001) or
+      exponential_base_ten ~= 100.0 or
+      long_scaled ~= 12.0 or long_scaled_float ~= -12.0_cfloat or
+      long_double_scaled ~= 24.0_clongdouble or long_double_binary ~= -0.1875_clongdouble or
+      not (tangent_long > 1.5574077246549_clongdouble and tangent_long < 1.5574077246550_clongdouble) or
+      not (hyperbolic_tangent_long > 0.7615941559556_clongdouble and hyperbolic_tangent_long < 0.7615941559559_clongdouble) or
+      not (hyperbolic_sine_long > 1.1752011936437_clongdouble and hyperbolic_sine_long < 1.1752011936439_clongdouble) or
+      not (hyperbolic_cosine_long > 1.5430806348151_clongdouble and hyperbolic_cosine_long < 1.5430806348154_clongdouble) or
+      not (inverse_hyperbolic_sine_long > 0.881373587019542_clongdouble and inverse_hyperbolic_sine_long < 0.881373587019544_clongdouble) or
+      not (inverse_hyperbolic_cosine_long > 1.316957896924816_clongdouble and inverse_hyperbolic_cosine_long < 1.316957896924818_clongdouble) or
+      not (inverse_hyperbolic_tangent_long > 0.549306144334054_clongdouble and inverse_hyperbolic_tangent_long < 0.549306144334056_clongdouble) or
+      power_long ~= -32.0_clongdouble or
+      fused_long ~= -eps * eps or
+      not (decimal_power_long > 0.009_clongdouble and decimal_power_long < 0.011_clongdouble) or
+      decimal_alias_long ~= 100.0_clongdouble or
+      not (error_function_long > 0.8427007929497148_clongdouble and error_function_long < 0.8427007929497150_clongdouble) or
+      not (complementary_error_function_long > 0.1572992070502850_clongdouble and complementary_error_function_long < 0.1572992070502852_clongdouble) or
+      not (gamma_long > 1.77_clongdouble and gamma_long < 1.78_clongdouble) or
+      not (log_gamma_long > 3.17_clongdouble and log_gamma_long < 3.18_clongdouble) or
+      not (negative_log_gamma_long > 1.26_clongdouble and negative_log_gamma_long < 1.27_clongdouble) or log_gamma_sign_long ~= -1 or
+      legacy_scaled ~= 6.0 or legacy_scaled_float ~= -6.0_cfloat or
+      normalized_significand ~= 1.5 or normalized_significand_float ~= -1.0_cfloat or
+      __fpclassify(0.0) ~= FP_ZERO or __fpclassify(1.0) ~= FP_NORMAL or
+      __fpclassifyf(0x1p-149_cfloat) ~= FP_SUBNORMAL or
+      __fpclassifyl(ldexpl(one, -16445)) ~= FP_SUBNORMAL or
+      __signbit(-0.0) == 0 or __signbitf(-0.0_cfloat) == 0 or
+      __signbitl(-0.0_clongdouble) == 0 or
+      signbit(minimum_long) == 0 or signbit(maximum_long) ~= 0 or positive_difference_long ~= 2.0_clongdouble or
+      cube_root_long ~= -0.5_clongdouble or
+      long_double_long ~= 8.0_clongdouble or long_double_truncated ~= -1.0_clongdouble or
+      long_double_floor ~= -1.0_clongdouble or long_double_ceiling ~= -0.0_clongdouble or
+      long_double_rounded ~= 2.0_clongdouble or long_double_nearby ~= -2.0_clongdouble or
+      long_double_round ~= -1.0_clongdouble or long_double_llrint ~= 2 or
+      long_double_lround ~= -2.0_clongdouble or long_double_llround ~= 3 then
+    return 4
+  end
+
+  printf("Nelua allocator + memory/string/strtol/math: %s -> %ld (%zu bytes, sqrt=%.0f cbrt=%.0f " ..
+         "cbrtf=%.1f fmod=%.0f remainder=%.0f min=%.0f max=%.0f fdim=%.0f fdimf=%.0f modf=%.1f+%.1f " ..
+         "frexp=%.1f*2^%d ldexp=%.0f scalbnf=%.0f scalbln=%.0f rint=%.0f rintf=%.0f nearbyint=%.0f " ..
+         "nearbyintf=%.0f exp=%.9g expf=%.9g expm1=%.9g log=%.9g logf=%.9g log1p=%.9g log2=%.0f " ..
+         "log10=%.0f exp10=%.0f pow=%.0f powf=%.0f hypot=%.0f hypotf=%.0f sin=%.9g cos=%.9g " ..
+         "sinf=%.9g cosf=%.9g tan=%.9g tanf=%.9g sinh=%.9g sinhf=%.9g cosh=%.9g coshf=%.9g tanh=%.9g" ..
+         " tanhf=%.9g asinh=%.9g asinhf=%.9g acosh=%.9g acoshf=%.9g atanh=%.9g atanhf=%.9g atan=%.9g" ..
+         " atanf=%.9g atan2=%.9g atan2f=%.9g nextafter=%.17g nexttoward=%.17g nexttowardf=%.9g " ..
+         "ilogb=%d logb=%.0f)\n",
+         copy, value, length, root, cube_root, cube_root_float, modulo, rem, low, high,
+         positive_difference, positive_difference_float, integral, fraction, mantissa, exponent,
+         scaled, scaled_float, long_scaled, rounded_current, rounded_current_float, nearby_current,
+         nearby_current_float, exponential, exponential_float, exponential_minus_one, logarithm,
+         logarithm_float, logarithm_one_plus, logarithm_binary, logarithm_base_ten,
+         exponential_base_ten, power, power_float, hypotenuse, hypotenuse_float, sine, cosine,
+         sine_float, cosine_float, tangent, tangent_float, hyperbolic_sine, hyperbolic_sine_float,
+         hyperbolic_cosine, hyperbolic_cosine_float, hyperbolic_tangent, hyperbolic_tangent_float,
+         inverse_hyperbolic_sine, inverse_hyperbolic_sine_float, inverse_hyperbolic_cosine,
+         inverse_hyperbolic_cosine_float, inverse_hyperbolic_tangent,
+         inverse_hyperbolic_tangent_float, arc_tangent, arc_tangent_float, quadrant_tangent,
+         quadrant_tangent_float, adjacent, toward, toward_float, binary_exponent, extracted_exponent)
+  return 0
+end

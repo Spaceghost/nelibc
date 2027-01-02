@@ -58,7 +58,10 @@ the checks. For every file and its classification, run
   and [address](../src/inet_globals.nelua) helpers in the standalone archive.
   Use the headers and archive from the same checkout.
 - **Consumers** in `tools/`, `examples/` and `benchmarks/` exercise C
-  calling conventions, compare results and measure performance. The
+  calling conventions, compare results and measure performance. The four
+  [examples](../examples) are written in Nelua. Each compiler consumes
+  the generated files under `build/examples/` with its own headers and
+  link settings. The
   [auxiliary vector](../tools/auxv_linux.h) and [AArch64 TLS](../tools/thread_linux_aarch64.h)
   declarations are private to those callers. Build
   tools, benchmark reports and compiler output are outside the runtime

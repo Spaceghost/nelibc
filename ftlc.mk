@@ -100,7 +100,7 @@ $(OUT)/ftlc/errno-pic.o: src/errno/host.nelua ftlc.mk | $(OUT)/ftlc
 $(OUT)/libnelibc-int.so: $(OUT)/ftlc/int-pic.o $(OUT)/ftlc/errno-pic.o
 	gcc -shared -Wl,-z,defs -Wl,-soname,libnelibc-int.so -o $@ $^
 
-$(OUT)/ftlc/dlopen: examples/ftlc_dlopen.c ftlc.mk | $(OUT)/ftlc
+$(OUT)/ftlc/dlopen: $(OUT)/examples/ftlc_dlopen.c ftlc.mk | $(OUT)/ftlc
 	$(FTLC) $(FTLCFLAGS) -fdlopen $< -o $@
 
 .PHONY: smoke-ftlc-dlopen

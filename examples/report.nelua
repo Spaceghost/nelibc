@@ -1,0 +1,24 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<err.h>'
+## cinclude '<nl_types.h>'
+
+local NL_SETD: cint <const,cimport,nodecl>
+local NL_CAT_LOCALE: cint <const,cimport,nodecl>
+local function catopen(name: cstring, flag: cint): pointer <cimport,nodecl> end
+local function catgets(catalog: pointer, set: cint, message: cint, fallback: cstring): cstring <cimport,nodecl> end
+local function catclose(catalog: pointer): cint <cimport,nodecl> end
+local function err(status: cint, format: cstring, ...: cvarargs): void <cimport,nodecl> end
+local function errx(status: cint, format: cstring, ...: cvarargs): void <cimport,nodecl> end
+local function warnx(format: cstring, ...: cvarargs): void <cimport,nodecl> end
+
+-- Without a catalog, catgets returns the caller's English fallback.
+local function main(argc: cint, argv: *[0]cstring): cint <cexport, codename 'main'>
+  if argc > 2 then errx(2, 'usage: report [catalog]') end
+  local missing = (@pointer)(-1_isize)
+  local catalog = missing
+  if argc == 2 then catalog = catopen(argv[1], NL_CAT_LOCALE) end
+  warnx('%s', catgets(catalog, NL_SETD, 1, 'No input files'))
+  if catalog ~= missing and catclose(catalog) ~= 0 then err(1, 'catclose') end
+  return 0
+end

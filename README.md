@@ -37,8 +37,9 @@ cd nelibc
 make dogfood-gcc
 ```
 
-This builds the archive, links [a C program](examples/incremental.c), runs it,
-and checks which symbols made it into the executable. Look for
+This builds the archive and [a Nelua caller](examples/incremental.nelua).
+GCC compiles the generated C against the public headers. The target runs
+the program and checks the symbols in the executable. Look for
 `nelua-libc:42 -> 42` in the output.
 
 ### Trace one C call into Nelua
@@ -159,8 +160,8 @@ make smoke-standalone-armv7-gcc ARMV7_RUN=qemu-arm-static
 | Task | Start here |
 | --- | --- |
 | Search a source tree without a shell | [Match names with `glob` and visit files with `nftw`](docs/quickstart.md#find-source-files-without-starting-a-shell) |
-| Show a warning in the user's language | [Run the same program with and without a message catalog](docs/quickstart.md#print-a-message-in-another-language) · [C source](examples/report.c) |
-| Print a price and translate the label | [Build a receipt in English and German](docs/quickstart.md#print-a-receipt-in-two-languages) · [C source](examples/receipt.c) |
+| Show a warning in the user's language | [Run the same program with and without a message catalog](docs/quickstart.md#print-a-message-in-another-language) · [Nelua source](examples/report.nelua) |
+| Print a price and translate the label | [Build a receipt in English and German](docs/quickstart.md#print-a-receipt-in-two-languages) · [Nelua source](examples/receipt.nelua) |
 | Start a child process and receive a signal payload | [Launch with `posix_spawnp`](docs/quickstart.md#start-a-child-with-posix_spawnp) · [Send and receive a queued value](docs/quickstart.md#send-a-queued-signal-with-a-value) |
 | Write a network client | [Resolve a hostname](docs/quickstart.md#resolve-a-hostname-with-standalone-nelibc) · [Parse a DNS reply](docs/quickstart.md#read-an-existing-dns-reply) |
 | Run a threaded runtime on your own kernel | [Provide memory, clock and console callbacks](docs/host-profile.md) · [Inspect the C interface](include/nelibc_host.h) |
@@ -265,10 +266,10 @@ Intel Core i5-10400 in the `nelibc-writ` guest on bak, December 31, 2026.
 
 1. Pick a function from the [roadmap](docs/core-roadmap.md) or [API inventory](docs/api-coverage.md).
 2. Follow the [implementation catalog](docs/implementation-catalog.md) to expose a Nelua function through the C ABI. Record any delegation to the host.
-3. Add a C consumer that checks the result. Follow the [build and test guide](AGENTS.md) for the full gate.
+3. Add a Nelua caller that checks the result through the public headers. Follow the [build and test guide](AGENTS.md) for the full gate.
 
 For a focused check, run `make sys-ops-check api-scanner-check`. With all
-required toolchains installed, `make dogfood-matrix` links C consumers,
+required toolchains installed, `make dogfood-matrix` links the example with four archives,
 `make smoke-matrix` exercises the profiles and `make api-coverage` refreshes
 the local inventory.
 

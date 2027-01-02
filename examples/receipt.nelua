@@ -1,0 +1,41 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<err.h>'
+## cinclude '<locale.h>'
+## cinclude '<monetary.h>'
+## cinclude '<nl_types.h>'
+## cinclude '<stdio.h>'
+
+local NL_SETD: cint <const,cimport,nodecl>
+local NL_CAT_LOCALE: cint <const,cimport,nodecl>
+local function catopen(name: cstring, flag: cint): pointer <cimport,nodecl> end
+local function catgets(catalog: pointer, set: cint, message: cint, fallback: cstring): cstring <cimport,nodecl> end
+local function catclose(catalog: pointer): cint <cimport,nodecl> end
+local function err(status: cint, format: cstring, ...: cvarargs): void <cimport,nodecl> end
+local function errx(status: cint, format: cstring, ...: cvarargs): void <cimport,nodecl> end
+local LC_MESSAGES_MASK: cint <const,cimport,nodecl>
+local LC_MONETARY_MASK: cint <const,cimport,nodecl>
+local function newlocale(mask: cint, name: cstring, base: pointer): pointer <cimport,nodecl> end
+local function uselocale(locale: pointer): pointer <cimport,nodecl> end
+local function freelocale(locale: pointer): void <cimport,nodecl> end
+local function strfmon_l(buf: *cchar, size: csize, locale: pointer, format: cstring, ...: cvarargs): clong <cimport,nodecl> end
+local function printf(format: cstring, ...: cvarargs): cint <cimport,nodecl> end
+
+-- The language of the label and the currency can be chosen independently.
+local function main(): cint <cexport, codename 'main'>
+  local locale = newlocale(LC_MESSAGES_MASK | LC_MONETARY_MASK, '', nilptr)
+  if not locale then errx(1, 'Choose C, C.UTF-8 or de_DE.UTF-8') end
+
+  local amount: [64]cchar
+  if strfmon_l(&amount[0], #amount, locale, '%n', 1234.50) < 0 then err(1, 'strfmon_l') end
+
+  local previous = uselocale(locale)
+  if not previous then err(1, 'uselocale') end
+  local catalog = catopen('receipt', NL_CAT_LOCALE)
+  local label = catgets(catalog, NL_SETD, 1, 'Total')
+  if printf('%s %s\n', label, &amount[0]) < 0 then err(1, 'printf') end
+  if catalog ~= (@pointer)(-1_isize) and catclose(catalog) ~= 0 then err(1, 'catclose') end
+  if not uselocale(previous) then err(1, 'uselocale') end
+  freelocale(locale)
+  return 0
+end

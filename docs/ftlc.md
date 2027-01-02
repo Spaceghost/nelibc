@@ -32,7 +32,7 @@ The target builds two files separately.
   the library with local visibility, resolves `__isoc23_strtol`, parses
   `0b101010!` as 42, checks the end pointer and closes the handle.
 
-Run the [example](../examples/ftlc_dlopen.c) again with
+Run the [example](../examples/ftlc_dlopen.nelua) again with
 `build/ftlc/dlopen ./build/libnelibc-int.so`. Use a trusted path.
 The smoke checks the ELF interpreter and exported parser before running.
 The shared object uses glibc's errno. Keep ownership of allocations and

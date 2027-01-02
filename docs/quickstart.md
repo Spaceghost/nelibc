@@ -53,10 +53,12 @@ From the repository root:
 make dogfood-zig
 ```
 
-This builds `build/libnelibc-zig.a`, compiles
-[`examples/incremental.c`](../examples/incremental.c) with `zig cc`, runs it,
-and checks that the executable contains Nelibc's `memcpy`, `strlen`, `strchr`,
-and `strtol` symbols. Expected output:
+This builds `build/libnelibc-zig.a`. Nelua translates
+[`examples/incremental.nelua`](../examples/incremental.nelua) into
+`build/examples/incremental.c`. Then `zig cc` compiles that file against
+the public headers and links the archive. The target runs the executable
+and checks its definitions, including `memcpy`, `strlen`, `strchr` and `strtol`.
+Expected output includes
 
 ```text
 Nelua allocator + memory/string/strtol/math: nelua-libc:42 -> 42 (13 bytes, sqrt=9 cbrt=3 cbrtf=-0.5 fmod=-1 remainder=-1 min=2 max=5 fdim=5 fdimf=5 modf=9.0+0.5 frexp=0.5*2^4 ldexp=12 scalbnf=-12 scalbln=12 rint=2 rintf=2 nearbyint=-2 nearbyintf=-2 exp=2.71828183 expf=2.71828175 expm1=0.648721271 log=0.693147181 logf=0.693147182 log1p=0.405465108 log2=3 log10=2 exp10=100 pow=1024 powf=1024 hypot=5 hypotf=5 sin=0.841470985 cos=0.540302306 sinf=0.841470957 cosf=0.540302277 tan=1.55740772 tanf=1.55740774 sinh=1.17520119 sinhf=1.17520118 cosh=1.54308063 coshf=1.54308069 tanh=0.761594156 tanhf=0.761594176 asinh=0.881373587 asinhf=0.881373584 acosh=1.3169579 acoshf=1.31695795 atanh=0.549306144 atanhf=0.549306154 atan=0.785398163 atanf=0.785398185 atan2=2.35619449 atan2f=2.3561945 nextafter=1.0000000000000002 nexttoward=1.0000000000000002 nexttowardf=1.00000012 ilogb=3 logb=3)
@@ -232,17 +234,13 @@ for the Linux profiles and the callback-based host limitation.
 
 ### Print a message in another language
 
-[report.c](../examples/report.c) prints a warning on standard error. Run it
+[report.nelua](../examples/report.nelua) prints a warning on standard error. Run it
 once with the built-in English message and once with a German translation.
 Use Linux x86-64 with Nelua and GCC. Only the second run needs a catalog,
 which you can make with GNU `gencat`.
 
 ```sh
-make lib-standalone-gcc
-gcc -O2 -DNELIBC_STANDALONE -Iinclude -ffreestanding -fno-builtin \
-  -fno-stack-protector -fno-pie -nostdlib -static -no-pie \
-  -Wl,-e,_start,-z,noexecstack examples/report.c \
-  build/libnelibc-standalone-gcc.a -o build/report
+make build/report
 ./build/report
 printf '1 Keine Eingabedateien\n' | gencat --new build/de.cat -
 ./build/report ./build/de.cat
@@ -270,16 +268,12 @@ for system logging, catalog lookup by name and the supported file format.
 
 Use one static Linux x86-64 executable to print a price. The same amount
 appears as `Total 1234.50` in the C locale and `Summe 1.234,50 €` in German.
-The [example](../examples/receipt.c) needs Nelua and GCC to build. GNU
+The [example](../examples/receipt.nelua) needs Nelua and GCC to build. GNU
 `gencat` creates the German translation. The standalone runtime supplies
 the currency and number conventions.
 
 ```sh
-make lib-standalone-gcc
-gcc -O2 -DNELIBC_STANDALONE -Iinclude -ffreestanding -fno-builtin \
-    -fno-stack-protector -fno-pie -nostdlib -static -no-pie \
-    -Wl,-e,_start,-z,noexecstack examples/receipt.c \
-    build/libnelibc-standalone-gcc.a -o build/receipt
+make build/receipt
 printf '1 Summe\n' | gencat --new build/de_DE.UTF-8.cat -
 LC_ALL=C NLSPATH='./build/%L.cat' ./build/receipt
 LC_ALL=de_DE.UTF-8 NLSPATH='./build/%L.cat' ./build/receipt
