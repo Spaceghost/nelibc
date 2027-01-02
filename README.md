@@ -1,114 +1,135 @@
 <div align="center">
 
-# nelibc
+# Nelibc
 
-### A C library, rebuilt piece by piece in [Nelua](https://nelua.io)
+**A C library written in [Nelua](https://github.com/Spaceghost/nelua).**
 
-Replace selected libc functions with Nelua implementations. Resolve the rest from
-Cosmopolitan libc in the default build, without a GNU libc dependency.
-You can also keep glibc, musl or [FTLC's bundled runtime](docs/ftlc.md).
+[![Nelibc CI](https://github.com/Spaceghost/nelibc/actions/workflows/host.yml/badge.svg?branch=main)](https://github.com/Spaceghost/nelibc/actions/workflows/host.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-2364d2)](LICENSE)
 
-[Quickstart](docs/quickstart.md) ·
-[API coverage](docs/musl-1.2.5-api-coverage.csv) ·
-[Roadmap](docs/core-roadmap.md) ·
-[Contributing](#contributing)
-
-**Experimental** · **Linux x86-64** · **AArch64 and ARMv7 subsets**
+[Try it](#try-it) · [Choose a build](#choose-a-build) · [Coverage](#coverage) · [Benchmarks](#benchmarks) · [Project site ↗](https://nelua.tech/nelibc/)
 
 </div>
 
+Keep your C source and change what it links to. Try Nelibc's
+[`strtol`](src/stdlib_int.nelua#L163) while glibc still handles process startup.
+Or build a static Linux executable with Nelibc's own startup code, allocator,
+threads and I/O.
+
+> [!NOTE]
+> **Experimental.** Linux x86-64 has the widest coverage. AArch64 and ARMv7
+> support smaller sets of features. Standalone programs cannot load shared
+> libraries at runtime.
+
 ## Try it
 
-Install [Nelua](https://nelua.io) and the
-[Cosmopolitan toolchain](docs/cosmopolitan.md#build), then run:
+On **Linux x86-64 with glibc**, install [Spaceghost's Nelua fork](https://github.com/Spaceghost/nelua),
+GCC, GNU Make, binutils and Git. Put `nelua` on your `PATH`.
 
 ```sh
 git clone https://github.com/Spaceghost/nelibc.git
 cd nelibc
-make dogfood-cosmo
+make dogfood-gcc
 ```
 
-This builds the library, links a C program against it, runs the program, and
-checks that Nelibc's symbols made it into the executable.
+This builds the archive, links [a C program](examples/incremental.c), runs it,
+and checks which symbols made it into the executable. Look for
+`nelua-libc:42 -> 42` in the output.
 
-To link your own C program:
+### Trace one C call into Nelua
+
+Save this as `parse.c` in the repository root.
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+
+int main(void) {
+    char *unit;
+    long value = strtol("42ms", &unit, 10);
+    printf("%ld %s\n", value, unit);
+    return 0;
+}
+```
+
+Link it against the archive you just built, then inspect the executable.
+
+```sh
+gcc -O2 -fno-builtin parse.c build/libnelibc-gcc.a -o build/parse
+./build/parse
+nm --defined-only build/parse | grep ' T strtol$'
+```
+
+The program prints **`42 ms`**. The second line ends in **`T strtol`**, which
+means the executable contains the function's code. The linker found Nelibc's
+definition in the archive before searching glibc. `-fno-builtin` keeps the
+compiler from substituting its own implementation.
+
+[See the Nelua implementation](src/stdlib_int.nelua#L163) ·
+[More C examples](docs/quickstart.md#build-and-run-a-real-c-consumer)
+
+## Choose a build
+
+| I want to… | Run | What supplies the rest |
+| --- | --- | --- |
+| Try the **default** build | `make dogfood-cosmo` | [Cosmopolitan](docs/cosmopolitan.md#build) |
+| Keep my Linux toolchain | `make dogfood-gcc` or `make dogfood-zig` | glibc |
+| Link a static musl application | `make dogfood-zig-musl` | [Zig's musl and linker wrappers](docs/api-coverage.md) |
+| Use FTLC's compiler and linker | `make dogfood-ftlc` | [FTLC's bundled runtime](docs/ftlc.md) |
+| Build without a second libc | `make smoke-standalone-gcc` | [Nelibc and Linux](docs/quickstart.md#find-source-files-without-starting-a-shell) |
+| Supply my own operating system services | `make host-smoke-zig` | [Host callbacks](docs/host-profile.md#contract) |
+
+The first four rows are **hybrid** builds. Each pairs a Nelibc archive with
+a specific runtime. Use the headers and link flags for that pairing.
+
+<details>
+<summary><strong>Cosmopolitan</strong> · Link your own C program</summary>
+
+Plain `make` runs the Cosmopolitan smoke checks. Install the
+[Cosmopolitan compiler wrapper](docs/cosmopolitan.md#build) and use its
+headers. Leave `-Iinclude` out of this command.
 
 ```sh
 make lib-cosmo
-x86_64-unknown-cosmo-cc -fno-builtin app.c build/libnelibc-cosmo.a -o app
+x86_64-unknown-cosmo-cc -fno-builtin parse.c build/libnelibc-cosmo.a -o build/parse-cosmo
+./build/parse-cosmo
 ```
 
-`-fno-builtin` directs calls to the library symbols under evaluation. The
-[quickstart](docs/quickstart.md) includes GCC, musl and TinyCC setups.
-Already using FTLC on x86-64 Linux? Run `make dogfood-ftlc` with Nelua and
-FTLC on your path. The [FTLC guide](docs/ftlc.md) shows how to link C and
-Nelua programs against the same archive.
+</details>
 
-## What works today
+<details>
+<summary><strong>Standalone</strong> · Build the same program as a static Linux executable</summary>
 
-| Area | Hybrid builds | Standalone |
-| --- | --- | --- |
-| Memory, strings, conversions | Broad Nelua implementation | Broad and growing |
-| Math | Broad real and complex coverage | Broad; edge cases remain |
-| Stdio | Host streams with selected Nelua routines | Buffered and unlocked I/O, stream extensions, wide I/O |
-| Files and directories | Host globbing and tree walks | Wildcard expansion, directory traversal, descriptor I/O |
-| Processes and threads | Host and Nelua mix | Linux startup, pthreads, C11 threads, queued signals, pseudo-terminals |
-| Locale, wide chars, networking | Host and Nelua mix | C and UTF-8 conversions, DNS, hosts and service lookup |
-
-The [host profile](docs/host-profile.md) runs the standalone x86-64 core over
-callbacks for memory, the console, clocks and process exit. It schedules
-threads as cooperative lanes on one hardware thread. The consumer checks
-include the unmodified [Bend](https://github.com/bendlang/bend) 2 runtime
-used by [Writ](https://github.com/Spaceghost/writ).
-
-The [musl 1.2.5 inventory](docs/musl-1.2.5-api-coverage.csv) lists 1,502
-function names. The [December 31 run](docs/integration-gate-20261231.md)
-found 16 new standalone exports across four path functions and twelve
-signal functions. See the [quickstart examples](docs/quickstart.md#find-source-files-without-starting-a-shell)
-for matching files, walking directories and receiving a queued value.
-
-| Profile | Direct exports | Linker wrappers |
-| --- | ---: | ---: |
-| Cosmopolitan | 420 | 0 |
-| [FTLC on Linux x86-64](docs/ftlc.md#coverage) | 145 | 0 |
-| GCC, Zig or TinyCC with glibc | 925 | 0 |
-| Zig with static musl | 899 | 26 |
-| Standalone GCC, Zig or TinyCC | 1,378 | 0 |
-
-The FTLC count requires a matching Nelua export and compiler definition in
-the same archive member. These counts describe name availability. See the
-[coverage notes](docs/api-coverage.md) for host delegation and the 124
-undeclared names, and [libc-test](docs/libc-test.md) for runtime results.
-The ARM subsets have separate consumer checks.
-
-## Build profiles
-
-The default `make` target runs the Cosmopolitan hybrid smoke checks.
-[Cosmopolitan profile](docs/cosmopolitan.md) documents symbol ownership and
-ABI requirements. Zig, GCC, and TinyCC remain comparison profiles for
-glibc, musl, standalone, and host builds. The FTLC targets run separately
-and use FTLC's own headers, compiler and static linker.
+Use Nelibc's headers, startup code and archive together.
 
 ```sh
-make dogfood-matrix
-make smoke-matrix
+make lib-standalone-gcc
+gcc -O2 -DNELIBC_STANDALONE -Iinclude -ffreestanding -fno-builtin \
+  -fno-stack-protector -fno-pie -nostdlib -static -no-pie -Wl,-e,_start \
+  parse.c build/libnelibc-standalone-gcc.a -o build/parse-static
+./build/parse-static
 ```
 
-TinyCC is optional. See the [quickstart](docs/quickstart.md) for requirements
-and profile-specific commands. The 2026-11-17 integration compiler is pinned
-with an x87 argument fix; see [the compiler patch and reproducer](tools/toolchains/README.md).
+The output is still `42 ms`. This executable starts without glibc or a dynamic loader.
 
-## Static Linux ARM programs
+</details>
 
-The experimental [ARMv7-A subset](docs/linux-armv7.md) starts single-threaded
-static executables with their initial TLS image. It provides byte and string
-routines, integer conversion, DNS packet and IP address helpers, environment
-lookup, a clock and basic descriptor and socket I/O.
-Run `make smoke-standalone-armv7-gcc ARMV7_RUN=qemu-arm-static` with an armhf
-cross compiler and Nelua installed.
+<details>
+<summary><strong>TinyCC and FTLC</strong> · Check compiler requirements</summary>
 
-AArch64 targets default to native GCC. To cross-build and run the standalone
-startup, auxiliary vector, directory, signal, integer and DNS checks on a Linux host, use
+- **TinyCC** needs the [patched mob build](tools/toolchains/README.md),
+  its matching `libtcc1.a` and Zig for final linking. Debian 12's packaged
+  TinyCC 0.9.27 lacks required features. Run `make dogfood-tcc`.
+- **FTLC** uses its own headers and static linker. FTLC 0.4.26 defaults to
+  Haswell. See [CPU targets and link commands](docs/ftlc.md) for older systems.
+
+</details>
+
+<details>
+<summary><strong>AArch64 and ARMv7</strong> · Cross-compile and run under QEMU</summary>
+
+AArch64 defaults to native GCC. On a Linux cross-build host with the
+AArch64 GNU toolchain and QEMU user emulation, run
 
 ```sh
 make smoke-startup-aarch64-gcc smoke-auxv-aarch64-gcc \
@@ -118,54 +139,111 @@ make smoke-startup-aarch64-gcc smoke-auxv-aarch64-gcc \
   NM=aarch64-linux-gnu-nm AARCH64_RUN=qemu-aarch64-static
 ```
 
-## Build Nelua's Lua runtime against standalone Nelibc
-
-Use a separate [Spaceghost Nelua](https://github.com/Spaceghost/nelua)
-source checkout for `NELUA_SRC`. This command replaces that checkout’s
-`nelua-lua` executable. First build the x86-64 standalone archive with
-`make lib-standalone-zig`.
+The [ARMv7-A hard-float subset](docs/linux-armv7.md) starts single-threaded
+static programs with initial TLS, basic file and socket I/O, strings,
+integer parsing and DNS packet helpers. With an armhf cross compiler, run
 
 ```sh
+make smoke-standalone-armv7-gcc ARMV7_RUN=qemu-arm-static
+```
+
+</details>
+
+## What can I build?
+
+| Task | Start here |
+| --- | --- |
+| Search a source tree without a shell | [Match names with `glob` and visit files with `nftw`](docs/quickstart.md#find-source-files-without-starting-a-shell) |
+| Start a child process and receive a signal payload | [Launch with `posix_spawnp`](docs/quickstart.md#start-a-child-with-posix_spawnp) · [Send and receive a queued value](docs/quickstart.md#send-a-queued-signal-with-a-value) |
+| Write a network client | [Resolve a hostname](docs/quickstart.md#resolve-a-hostname-with-standalone-nelibc) · [Parse a DNS reply](docs/quickstart.md#read-an-existing-dns-reply) |
+| Run a threaded runtime on your own kernel | [Provide memory, clock and console callbacks](docs/host-profile.md) · [Inspect the C interface](include/nelibc_host.h) |
+
+The host profile runs [Bend](https://github.com/bendlang/bend) workers as
+cooperative lanes on one hardware thread. The [integration run](docs/integration-gate-20261231.md#host-profile-and-compiler-compatibility)
+checks both console output and parallel work.
+
+<details>
+<summary><strong>Bootstrap Nelua</strong> · Rebuild Nelibc with a compiler running on Nelibc</summary>
+
+The [December 31 bootstrap](docs/integration-gate-20261231.md#nelua-bootstrap)
+linked Nelua's Lua interpreter against standalone Nelibc, used that interpreter
+to rebuild the archive, then linked a second interpreter. The two interpreter
+files were byte-identical after stripping debug information.
+
+Use a **separate [Nelua checkout](https://github.com/Spaceghost/nelua)**.
+The script replaces its `nelua-lua` executable. Set `NELUA_SRC` to that checkout,
+`ZIG` to the Zig executable and `ZIG_LIB_DIR` to the Zig distribution's `lib` directory.
+
+```sh
+make lib-standalone-zig
 tools/build-nelua-runtime.sh "$ZIG" "$ZIG_LIB_DIR" "$NELUA_SRC" . \
   build/libnelibc-standalone-zig.a "$NELUA_SRC/nelua-lua"
 "$NELUA_SRC/nelua-lua" -e 'print(_VERSION)'
 "$NELUA_SRC/nelua" --version
 ```
 
-`ZIG_LIB_DIR` is the Zig distribution's `lib` directory. The script uses
-its compiler and Linux UAPI headers and links the interpreter directly
-against the standalone Nelibc archive. The runtime enables Lua's POSIX
-facilities and statically registered modules. Loading shared libraries
-through Lua is unavailable. Nelua still needs its `lib` and `lualib`
-trees alongside the interpreter and a C compiler to build native programs.
-The [December 31 bootstrap](docs/integration-gate-20261231.md#nelua-bootstrap)
-used this interpreter to rebuild the standalone archive and link a second
-interpreter.
+Keep the fork's `lib` and `lualib` trees and a C compiler available. This
+interpreter supports statically registered modules and Lua's POSIX facilities.
 
-## Project guide
+</details>
 
-| Guide | What it covers |
-| --- | --- |
-| [Quickstart](docs/quickstart.md) | Build and link a C program |
-| [Full integration gate](docs/integration-gate-20261231.md) | Compiler versions, ARM checks, known failures, skipped checks and shootout results |
-| [Path, signal and socket shootouts](benchmarks/results/2026-12-31-bak/README.md) | Globbing, file tree walks, queued signals and UDP batches on bak |
-| [December 27 shootouts](benchmarks/results/2026-12-27-bak/README.md) | Standalone comparisons with both revisions, host timings and raw samples |
-| [API inventory](docs/musl-1.2.5-api-coverage.csv) | Function and symbol coverage |
-| [Coverage notes](docs/api-coverage.md) | How coverage is measured |
-| [Core roadmap](docs/core-roadmap.md) | Priorities and missing core pieces |
-| [libc-test](docs/libc-test.md) | musl libc-test as a conformance gate for the hybrid and standalone archives; what fails and why |
-| [Implementation catalog](docs/implementation-catalog.md) | Implementations and consumer checks |
+## Coverage
 
-Refresh local per-profile coverage with `make api-coverage`.
+**Linux x86-64 · [December 31, 2026](docs/integration-gate-20261231.md)**
+
+| Standalone check | Result | What it measures |
+| --- | ---: | --- |
+| [Function names](docs/musl-1.2.5-api-coverage.csv) | **1,378 / 1,502** | Symbols from the musl 1.2.5 reference inventory |
+| [Runtime tests](docs/libc-test.md#current-results) | **339 / 343** | Functional, regression and math cases with each of GCC and Zig |
+| [Header probes](docs/libc-test.md#current-results) | **71 / 78** GCC · **70 / 78** Zig | Whether programs using each API compile |
+
+The four remaining runtime cases require dynamic loading. A symbol count
+alone cannot tell you how a function behaves. ARM results are
+[reported separately under QEMU](docs/integration-gate-20261231.md#arm-targets).
+
+<details>
+<summary><strong>Compare builds</strong> · Which function names does Nelibc supply?</summary>
+
+| Profile | Direct exports | Linker wrappers | Total of 1,502 |
+| --- | ---: | ---: | ---: |
+| Standalone GCC, Zig or TinyCC | 1,378 | 0 | 1,378 |
+| GCC, Zig or TinyCC with glibc | 925 | 0 | 925 |
+| Zig with static musl | 899 | 26 | 925 |
+| Cosmopolitan | 420 | 0 | 420 |
+| [FTLC](docs/ftlc.md#coverage) | 145 | 0 | 145 |
+
+A hybrid program can also call functions supplied by its runtime. FTLC's
+archive reader matches Nelua exports to compiler definitions in the same
+archive member. [How we count functions](docs/api-coverage.md)
+
+</details>
+
+## Benchmarks
+
+How much does sorting cost when matching files? The [directory fixture](tools/paths_bench.c)
+returns 64 C filenames across eight directories. Skipping the sort saves work
+if your program can process the results in any order.
+
+| Nested `glob` | Nelibc standalone · GCC | glibc · GCC | musl · Zig |
+| --- | ---: | ---: | ---: |
+| Sorted | 48.66 µs | 49.74 µs | 45.58 µs |
+| Unsorted | 44.27 µs | 47.26 µs | 41.65 µs |
+
+Median per operation, including cleanup, across 11 samples on CPU 0 of an
+Intel Core i5-10400 in the `nelibc-writ` guest on bak, December 31, 2026.
+[Raw samples and reproduction](benchmarks/results/2026-12-31-bak/README.md#directory-operations)
+· [Signals and UDP](benchmarks/results/2026-12-31-bak/README.md#signals)
+· [Earlier compiler comparisons](benchmarks/results/2026-12-27-bak/README.md)
 
 ## Contributing
 
-Pick a small API slice, implement it in Nelua, expose its C ABI, and add a C
-consumer check. Record any host delegation in the coverage tracker. The
-[implementation catalog](docs/implementation-catalog.md) shows existing
-patterns.
+1. Pick a function from the [roadmap](docs/core-roadmap.md) or [API inventory](docs/api-coverage.md).
+2. Follow the [implementation catalog](docs/implementation-catalog.md) to expose a Nelua function through the C ABI. Record any delegation to the host.
+3. Add a C consumer that checks the result. Follow the [build and test guide](AGENTS.md) for the full gate.
 
-## License
+For a focused check, run `make sys-ops-check api-scanner-check`. With all
+required toolchains installed, `make dogfood-matrix` links C consumers,
+`make smoke-matrix` exercises the profiles and `make api-coverage` refreshes
+the local inventory.
 
-MIT. See [third-party notices](THIRD_PARTY_NOTICES.md) for fdlibm-derived math
-code.
+[MIT license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)
