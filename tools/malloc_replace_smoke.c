@@ -86,6 +86,7 @@ void *realloc(void *pointer, size_t size) {
 static unsigned long aligned_calls;
 void *aligned_alloc(size_t alignment, size_t size) {
   aligned_calls++;
+  if (size == SIZE_MAX) return NULL; /* Failure without setting errno. */
   return arena_take(alignment < 16 ? 16 : alignment, size ? size : 1);
 }
 #endif
@@ -218,6 +219,10 @@ int main(void) {
   check_owned(aligned, "memalign result comes from the application aligned_alloc");
   free(aligned);
   check(aligned_calls == 3, "posix_memalign and memalign each called aligned_alloc once");
+  aligned = &aligned_calls;
+  errno = 7;
+  check(posix_memalign(&aligned, 64, SIZE_MAX) == ENOMEM, "stale errno ignored on allocation failure");
+  check(errno == 7 && aligned == &aligned_calls, "posix_memalign preserves errno and output");
   check(posix_memalign(&aligned, 4, 16) == 22, "posix_memalign EINVAL below pointer alignment");
 #else
   /* musl's rule: malloc replaced, aligned_alloc not -> the memalign family

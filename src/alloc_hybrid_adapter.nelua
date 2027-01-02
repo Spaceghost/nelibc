@@ -1,0 +1,64 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- Hybrid callers can pass back memory owned by either allocator.
+local function nelibc_allocator_owns(p: pointer): cint <cimport> end
+local function nelibc_free(p: pointer): void <cimport> end
+local function nelibc_malloc(size: csize): pointer <cimport> end
+local function nelibc_realloc(p: pointer, size: csize): pointer <cimport> end
+local function nelibc_malloc_usable_size(p: pointer): csize <cimport> end
+
+## if NELIBC_MUSL then
+local function host_free(p: pointer): void <cimport '__real_free'> end
+local function host_realloc(p: pointer, size: csize): pointer <cimport '__real_realloc'> end
+## else
+-- Bypass interposed public symbols for glibc-owned blocks.
+local function host_free(p: pointer): void <cimport '__libc_free'> end
+local function host_realloc(p: pointer, size: csize): pointer <cimport '__libc_realloc'> end
+local function dlsym(handle: pointer, name: *const [0]cchar): pointer <cimport> end
+local Usable: type = @function(pointer): csize
+-- Cache per thread so concurrent first calls do not race on a shared slot.
+## if NELIBC_TCC then
+local host_size: pointer <cqualifier '__thread'>
+## else
+local host_size: pointer <threadlocal>
+## end
+## end
+
+local function nelibc_hybrid_free(p: pointer): void <cexport, codename 'nelibc_hybrid_free'>
+  if nelibc_allocator_owns(p) ~= 0 then nelibc_free(p) else host_free(p) end
+end
+
+local function nelibc_hybrid_realloc(p: pointer, size: csize): pointer
+    <cexport, codename 'nelibc_hybrid_realloc'>
+  if p == nilptr then return nelibc_malloc(size) end
+  if nelibc_allocator_owns(p) ~= 0 then return nelibc_realloc(p, size) end
+  return host_realloc(p, size)
+end
+
+local function nelibc_hybrid_malloc_usable_size(p: pointer): csize
+    <cexport, codename 'nelibc_hybrid_malloc_usable_size'>
+  if p == nilptr then return 0 end
+  if nelibc_allocator_owns(p) ~= 0 then return nelibc_malloc_usable_size(p) end
+## if not NELIBC_MUSL then
+  if host_size == nilptr then
+    host_size = dlsym((@pointer)(~0_usize), 'malloc_usable_size') -- RTLD_NEXT
+  end
+  if host_size ~= nilptr then
+    local usable = (@Usable)(host_size)
+    return usable(p)
+  end
+## end
+  return 0
+end
+
+## if NELIBC_MUSL then
+-- Static musl sends public calls through --wrap=free and --wrap=realloc.
+local function __wrap_free(p: pointer): void <cexport, codename '__wrap_free'>
+  nelibc_hybrid_free(p)
+end
+
+local function __wrap_realloc(p: pointer, size: csize): pointer <cexport, codename '__wrap_realloc'>
+  return nelibc_hybrid_realloc(p, size)
+end
+## end

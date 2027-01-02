@@ -880,7 +880,7 @@ whole-archive link convention, and Nelibc's static allocator is not
 replaceable today. **Fixed** (branch `malloc-replace`): the standalone
 public allocator names (`malloc`, `calloc`, `realloc`, `free`,
 `aligned_alloc`, `posix_memalign`, `memalign`, `malloc_usable_size`) are weak
-aliases in `src/alloc/standalone_exports.c`, so the test's definitions win
+aliases in `src/alloc/standalone_exports.nelua`, so the test's definitions win
 under `--whole-archive`. Stdio now allocates `FILE` objects, memstream
 buffers, `getdelim` lines, scanf `%m` results and `vasprintf` output through
 the public names, so the test's `tmpfile` streams live in its own buffer and

@@ -1,0 +1,141 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- Public allocator names belong only to the standalone archive. An
+-- application can override them even when linking the entire archive.
+-- Keep every allocation handed to a caller with its matching deallocator.
+local EINVAL: cint <comptime> = 22
+local ENOMEM: cint <comptime> = 12
+local function nelibc_malloc(size: csize): pointer <cimport> end
+local function nelibc_calloc(count: csize, size: csize): pointer <cimport> end
+local function nelibc_realloc(p: pointer, size: csize): pointer <cimport> end
+local function nelibc_free(p: pointer): void <cimport> end
+local function nelibc_aligned_alloc(alignment: csize, size: csize): pointer <cimport> end
+local function nelibc_posix_memalign(out: *pointer, alignment: csize, size: csize): cint <cimport> end
+local function nelibc_malloc_usable_size(p: pointer): csize <cimport> end
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function memset(dst: pointer, value: cint, size: csize): pointer <cimport> end
+
+-- These declarations bind the public names to the implementations below.
+-- Keep the weak aliases even when this module never calls them directly.
+local function malloc(size: csize): pointer
+    <cimport,nodce,cattribute 'weak,alias("nelibc_standalone_malloc")'> end
+local function calloc(count: csize, size: csize): pointer
+    <cimport,nodce,cattribute 'weak,alias("nelibc_standalone_calloc")'> end
+local function realloc(p: pointer, size: csize): pointer
+    <cimport,nodce,cattribute 'weak,alias("nelibc_standalone_realloc")'> end
+local function free(p: pointer): void
+    <cimport,nodce,cattribute 'weak,alias("nelibc_standalone_free")'> end
+local function aligned_alloc(alignment: csize, size: csize): pointer
+    <cimport,nodce,cattribute 'weak,alias("nelibc_standalone_aligned_alloc")'> end
+local function posix_memalign(out: *pointer, alignment: csize, size: csize): cint
+    <cimport,nodce,cattribute 'weak,alias("nelibc_standalone_posix_memalign")'> end
+local function memalign(alignment: csize, size: csize): pointer
+    <cimport,nodce,cattribute 'weak,alias("nelibc_standalone_memalign")'> end
+local function valloc(size: csize): pointer
+    <cimport,nodce,cattribute 'weak,alias("nelibc_standalone_valloc")'> end
+local function malloc_usable_size(p: pointer): csize
+    <cimport,nodce,cattribute 'weak,alias("nelibc_standalone_malloc_usable_size")'> end
+
+local function nelibc_standalone_malloc(size: csize): pointer <cexport, codename 'nelibc_standalone_malloc'>
+  return nelibc_malloc(size)
+end
+
+local function nelibc_standalone_realloc(p: pointer, size: csize): pointer
+    <cexport, codename 'nelibc_standalone_realloc'>
+  return nelibc_realloc(p, size)
+end
+
+local function nelibc_standalone_free(p: pointer): void <cexport, codename 'nelibc_standalone_free'>
+  nelibc_free(p)
+end
+
+-- Leave the comparison to runtime. The linker may choose a strong
+-- application symbol in place of either public allocator.
+local function replaced(public: pointer, own: pointer): boolean <inline>
+  local resolved: pointer <volatile> = public
+  local original: pointer <volatile> = own
+  return resolved ~= original
+end
+
+local function nelibc_malloc_replaced(): cint <cexport, codename 'nelibc_malloc_replaced'>
+  if replaced((@pointer)(malloc), (@pointer)(nelibc_standalone_malloc)) then return 1 end
+  return 0
+end
+
+local function power_of_two(n: csize): boolean <inline>
+  return n ~= 0 and (n & (n - 1)) == 0
+end
+
+local function nelibc_standalone_calloc(count: csize, size: csize): pointer
+    <cexport, codename 'nelibc_standalone_calloc'>
+  if nelibc_malloc_replaced() == 0 then return nelibc_calloc(count, size) end
+  if count ~= 0 and size > ~0_csize // count then
+    nelibc_errno_location()[0] = ENOMEM
+    return nilptr
+  end
+  local p = malloc(count * size)
+  if p ~= nilptr then memset(p, 0, count * size) end
+  return p
+end
+
+local function nelibc_standalone_aligned_alloc(alignment: csize, size: csize): pointer
+    <cexport, codename 'nelibc_standalone_aligned_alloc'>
+  if nelibc_malloc_replaced() == 0 then return nelibc_aligned_alloc(alignment, size) end
+  if not power_of_two(alignment) or size % alignment ~= 0 then
+    nelibc_errno_location()[0] = EINVAL
+  else
+    nelibc_errno_location()[0] = ENOMEM
+  end
+  return nilptr
+end
+
+local function aligned_replaced(): boolean <inline>
+  return replaced((@pointer)(aligned_alloc), (@pointer)(nelibc_standalone_aligned_alloc))
+end
+
+local function nelibc_standalone_posix_memalign(out: *pointer, alignment: csize, size: csize): cint
+    <cexport, codename 'nelibc_standalone_posix_memalign'>
+  if alignment < #pointer or not power_of_two(alignment) then return EINVAL end
+  if aligned_replaced() then
+    -- Report the replacement's error directly and preserve errno.
+    local err = nelibc_errno_location()
+    local saved = err[0]
+    err[0] = 0
+    local memory = aligned_alloc(alignment, size)
+    local result = err[0]
+    err[0] = saved
+    if memory == nilptr then
+      if result == 0 then return ENOMEM end
+      return result
+    end
+    $out = memory
+    return 0
+  end
+  if nelibc_malloc_replaced() ~= 0 then return ENOMEM end
+  return nelibc_posix_memalign(out, alignment, size)
+end
+
+local function nelibc_standalone_memalign(alignment: csize, size: csize): pointer
+    <cexport, codename 'nelibc_standalone_memalign'>
+  if not power_of_two(alignment) then
+    nelibc_errno_location()[0] = EINVAL
+    return nilptr
+  end
+  if alignment < #pointer then alignment = #pointer end
+  if aligned_replaced() then return aligned_alloc(alignment, size) end
+  local p: pointer
+  local rc = nelibc_standalone_posix_memalign(&p, alignment, size)
+  if rc ~= 0 then nelibc_errno_location()[0] = rc; return nilptr end
+  return p
+end
+
+local function nelibc_standalone_valloc(size: csize): pointer <cexport, codename 'nelibc_standalone_valloc'>
+  return nelibc_standalone_memalign(4096, size)
+end
+
+local function nelibc_standalone_malloc_usable_size(p: pointer): csize
+    <cexport, codename 'nelibc_standalone_malloc_usable_size'>
+  if p == nilptr or nelibc_malloc_replaced() ~= 0 then return 0 end
+  return nelibc_malloc_usable_size(p)
+end

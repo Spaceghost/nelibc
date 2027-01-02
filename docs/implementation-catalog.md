@@ -1333,13 +1333,15 @@ API on musl versions without it; its monotonic implementation uses 1 ms polling
 through musl's public semaphore functions, avoiding assumptions about musl's
 private `sem_t` layout. The musl smoke checks cancellation while blocked.
 `nm -u` must be empty.
-The allocator exports only `nelibc_*` names in hybrid builds. The standalone-only wrappers
-in `src/alloc/standalone_exports.c` provide standard `malloc`, `calloc`,
-`realloc`, `free`, C11 `aligned_alloc`, POSIX `posix_memalign`, `memalign` and
-`malloc_usable_size` (`reallocarray` is in `src/stdlib.nelua` over the public
-`realloc`); the C smoke calls them with no host libc linked.
+Hybrid `free` and `realloc` use `src/alloc_hybrid_adapter.nelua` to send each
+block back to the allocator that owns it. `make malloc-ownership-matrix`
+checks both glibc and Nelibc blocks across five threads per profile.
+The standalone wrappers in `src/alloc/standalone_exports.nelua` provide
+`malloc`, `calloc`, `realloc`, `free`, `aligned_alloc`, `posix_memalign`,
+`memalign`, `valloc` and `malloc_usable_size`. `reallocarray` in
+`src/stdlib.nelua` uses the public `realloc`.
 
-**Replacing the allocator (standalone).** Each of those eight public names is a
+**Replacing the allocator (standalone).** Each of the nine names is a
 weak alias of a `nelibc_standalone_*` function, so an application that defines
 `malloc`, `free` and the rest wins at static link time, also under
 `--whole-archive`, as with musl's static `libc.a`. Hybrid builds keep the host
@@ -1383,7 +1385,7 @@ replaces `malloc`/`realloc`/`free`, under `--whole-archive` and checks every API
 above that returns memory, that `fclose` frees through the replacement, and the
 `ENOMEM` rules; a second build also replaces `aligned_alloc` and checks that
 `posix_memalign` and `memalign` reach it. TinyCC ignores the alias attribute, so
-`standalone_exports.c` emits its weak aliases with `.weak`/`.set` there.
+Zig compiles `standalone_exports.nelua` for that archive.
 
 `src/stdlib_exit_standalone.nelua` provides independent stacks of 32
 `atexit` and 32 `at_quick_exit` handlers. Both run in reverse registration

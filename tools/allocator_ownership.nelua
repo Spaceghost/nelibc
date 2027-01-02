@@ -1,0 +1,53 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- A glibc dependency can return storage that bypassed public malloc.
+-- Exercise both owners in the calling thread and on fresh pthreads.
+local function __libc_malloc(size: csize): pointer <cimport> end
+local function malloc(size: csize): pointer <cimport> end
+local function realloc(p: pointer, size: csize): pointer <cimport> end
+local function free(p: pointer): void <cimport> end
+local function malloc_usable_size(p: pointer): csize <cimport> end
+local function nelibc_allocator_owns(p: pointer): cint <cimport> end
+local function pthread_create(id: *culong, attr: pointer, start: function(pointer): pointer,
+    arg: pointer): cint <cimport> end
+local function pthread_join(id: culong, result: *pointer): cint <cimport> end
+
+local function exercise(p: pointer, owned: cint): cint
+  if p == nilptr then return 1 end
+  if nelibc_allocator_owns(p) ~= owned then return 2 end
+  if malloc_usable_size(p) < 31 then return 3 end
+  local data = (@*[0]byte)(p)
+  data[0], data[30] = 17, 93
+  local grown = realloc(p, 8193)
+  if grown == nilptr then return 4 end
+  if nelibc_allocator_owns(grown) ~= owned then return 5 end
+  if malloc_usable_size(grown) < 8193 then return 6 end
+  data = (@*[0]byte)(grown)
+  if data[0] ~= 17 or data[30] ~= 93 then return 7 end
+  free(grown)
+  return 0
+end
+
+local function worker(arg: pointer): pointer
+  local rc = exercise(__libc_malloc(31), 0)
+  if rc == 0 then
+    rc = exercise(malloc(31), 1)
+    if rc ~= 0 then rc = rc + 10 end
+  end
+  return (@pointer)((@usize)(rc))
+end
+
+local function main(argc: cint, argv: *[0]*[0]cchar): cint <cexport, codename 'main'>
+  local threads: [4]culong
+  for i: cint = 0, < 4 do
+    if pthread_create(&threads[i], nilptr, worker, nilptr) ~= 0 then return 20 end
+  end
+  local code = worker(nilptr)
+  if code ~= nilptr then return (@cint)((@usize)(code)) end
+  for i: cint = 0, < 4 do
+    if pthread_join(threads[i], &code) ~= 0 then return 21 end
+    if code ~= nilptr then return 30 + (@cint)((@usize)(code)) end
+  end
+  return 0
+end
