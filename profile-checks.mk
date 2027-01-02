@@ -119,7 +119,39 @@ $(FORMAT_BOUNDS): include/stdio.h include/nelibc_stdio_standalone.h
 smoke-format-bounds: $(FORMAT_BOUNDS)
 	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
 
-smoke-matrix: smoke-standalone-api smoke-signal-api smoke-catalog smoke-diagnostics smoke-format-bounds
+LOCALE_SMOKES := $(addprefix $(CHECK_DIR)/locale_smoke-,$(CHECK_STATIC))
+$(LOCALE_SMOKES): include/locale.h include/langinfo.h include/monetary.h
+.PHONY: smoke-locale
+smoke-locale: $(LOCALE_SMOKES)
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+MONETARY_SMOKES := $(addprefix $(CHECK_DIR)/monetary_smoke-,$(CHECK_STATIC))
+$(MONETARY_SMOKES): include/monetary.h include/locale.h
+.PHONY: smoke-monetary
+smoke-monetary: $(MONETARY_SMOKES)
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+# The C locale is always available. Select de_DE.UTF-8 on hosts with its data.
+MONETARY_LOCALE ?= C
+MONETARY_DIFFS := $(addprefix $(CHECK_DIR)/monetary_diff-,$(CHECK_STATIC))
+$(MONETARY_DIFFS): include/monetary.h include/locale.h
+.PHONY: diff-monetary
+diff-monetary: $(CHECK_DIR)/monetary_diff-host-gcc $(MONETARY_DIFFS)
+	@set -e; "$<" "$(MONETARY_LOCALE)" > "$<.txt"; \
+	for exe in $(MONETARY_DIFFS); do \
+		echo "Comparing $$exe in $(MONETARY_LOCALE)"; \
+		"$$exe" "$(MONETARY_LOCALE)" > "$$exe.txt"; diff -u "$<.txt" "$$exe.txt"; \
+	done
+
+MONETARY_PROFILES := host-gcc $(CHECK_STATIC)
+MONETARY_BENCH := $(addprefix $(CHECK_DIR)/monetary_bench-,$(MONETARY_PROFILES))
+$(MONETARY_BENCH): tools/profile_bench.h include/monetary.h include/locale.h
+.PHONY: monetary-shootout
+monetary-shootout: $(MONETARY_BENCH) tools/profile_shootout.py
+	python3 tools/profile_shootout.py --out $(OUT)/monetary-shootout.csv \
+		$(foreach p,$(MONETARY_PROFILES),$(p)=$(CHECK_DIR)/monetary_bench-$(p))
+
+smoke-matrix: smoke-standalone-api smoke-signal-api smoke-catalog smoke-diagnostics smoke-format-bounds smoke-locale smoke-monetary
 
 DIAGNOSTIC_PROFILES := host-gcc host-musl $(CHECK_STATIC)
 DIAGNOSTIC_BENCH := $(addprefix $(CHECK_DIR)/diagnostics_bench-,$(DIAGNOSTIC_PROFILES))

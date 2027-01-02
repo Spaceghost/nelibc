@@ -500,6 +500,7 @@ int optind = 1;
 int opterr = 1;
 int optopt;
 
+#ifndef NELIBC_STANDALONE
 static int nelibc_locale_name_equal(const char *left, const char *right) {
   size_t index = 0;
   while (left[index] != 0 && right[index] != 0) {
@@ -512,6 +513,7 @@ static int nelibc_locale_name_equal(const char *left, const char *right) {
   }
   return left[index] == right[index];
 }
+#endif
 
 #ifdef NELIBC_STANDALONE
 typedef struct nelibc_thread_tid_slot {
@@ -689,270 +691,26 @@ void nelibc_thread_detached_exit(void) {
 
 #endif
 
-static int nelibc_standalone_ctype_utf8;
-static int nelibc_standalone_numeric_de;
-static int nelibc_standalone_monetary_de;
-static int nelibc_standalone_time_de;
-static int nelibc_standalone_collate_de;
+/* See locale_standalone.nelua. A zero thread slot follows the process
+ * locale. The other values encode a snapshot as its category mask + 1. */
+int nelibc_standalone_locale_mask;
 void *nelibc_thread_state(unsigned int slot, size_t size);
-static char nelibc_standalone_locale_c[] = "C";
-static char nelibc_standalone_locale_utf8[] = "C.UTF-8";
-static char nelibc_standalone_locale_de_numeric[] = "de_DE.UTF-8";
-static char nelibc_standalone_locale_de_monetary[] = "de_DE.UTF-8";
-static char nelibc_standalone_locale_de_time[] = "de_DE.UTF-8";
-static char nelibc_standalone_locale_de_collate[] = "de_DE.UTF-8";
-static const char nelibc_standalone_locale_all_utf8[] =
-    "LC_CTYPE=C.UTF-8;LC_NUMERIC=C;LC_TIME=C;LC_COLLATE=C;"
-    "LC_MONETARY=C;LC_MESSAGES=C";
-static const char nelibc_standalone_locale_all_de[] =
-    "LC_CTYPE=C;LC_NUMERIC=de_DE.UTF-8;LC_TIME=C;LC_COLLATE=C;"
-    "LC_MONETARY=C;LC_MESSAGES=C";
-static const char nelibc_standalone_locale_all_utf8_de[] =
-    "LC_CTYPE=C.UTF-8;LC_NUMERIC=de_DE.UTF-8;LC_TIME=C;LC_COLLATE=C;"
-    "LC_MONETARY=C;LC_MESSAGES=C";
-static const char nelibc_standalone_locale_all_mon[] =
-    "LC_CTYPE=C;LC_NUMERIC=C;LC_TIME=C;LC_COLLATE=C;"
-    "LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C";
-static const char nelibc_standalone_locale_all_utf8_mon[] =
-    "LC_CTYPE=C.UTF-8;LC_NUMERIC=C;LC_TIME=C;LC_COLLATE=C;"
-    "LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C";
-static const char nelibc_standalone_locale_all_de_mon[] =
-    "LC_CTYPE=C;LC_NUMERIC=de_DE.UTF-8;LC_TIME=C;LC_COLLATE=C;"
-    "LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C";
-static const char nelibc_standalone_locale_all_utf8_de_mon[] =
-    "LC_CTYPE=C.UTF-8;LC_NUMERIC=de_DE.UTF-8;LC_TIME=C;LC_COLLATE=C;"
-    "LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C";
-static const char nelibc_standalone_locale_all_time[] =
-    "LC_CTYPE=C;LC_NUMERIC=C;LC_TIME=de_DE.UTF-8;LC_COLLATE=C;"
-    "LC_MONETARY=C;LC_MESSAGES=C";
-static const char nelibc_standalone_locale_all_utf8_time[] =
-    "LC_CTYPE=C.UTF-8;LC_NUMERIC=C;LC_TIME=de_DE.UTF-8;LC_COLLATE=C;"
-    "LC_MONETARY=C;LC_MESSAGES=C";
-static const char nelibc_standalone_locale_all_de_time[] =
-    "LC_CTYPE=C;LC_NUMERIC=de_DE.UTF-8;LC_TIME=de_DE.UTF-8;LC_COLLATE=C;"
-    "LC_MONETARY=C;LC_MESSAGES=C";
-static const char nelibc_standalone_locale_all_utf8_de_time[] =
-    "LC_CTYPE=C.UTF-8;LC_NUMERIC=de_DE.UTF-8;LC_TIME=de_DE.UTF-8;LC_COLLATE=C;"
-    "LC_MONETARY=C;LC_MESSAGES=C";
-static const char nelibc_standalone_locale_all_mon_time[] =
-    "LC_CTYPE=C;LC_NUMERIC=C;LC_TIME=de_DE.UTF-8;LC_COLLATE=C;"
-    "LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C";
-static const char nelibc_standalone_locale_all_utf8_mon_time[] =
-    "LC_CTYPE=C.UTF-8;LC_NUMERIC=C;LC_TIME=de_DE.UTF-8;LC_COLLATE=C;"
-    "LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C";
-static const char nelibc_standalone_locale_all_de_mon_time[] =
-    "LC_CTYPE=C;LC_NUMERIC=de_DE.UTF-8;LC_TIME=de_DE.UTF-8;LC_COLLATE=C;"
-    "LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C";
-static const char nelibc_standalone_locale_all_utf8_de_mon_time[] =
-    "LC_CTYPE=C.UTF-8;LC_NUMERIC=de_DE.UTF-8;LC_TIME=de_DE.UTF-8;LC_COLLATE=C;"
-    "LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C";
-static const char *const nelibc_standalone_locale_all_de_collate[16] = {
-  "LC_CTYPE=C;LC_NUMERIC=C;LC_TIME=C;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=C;LC_MESSAGES=C",
-  "LC_CTYPE=C.UTF-8;LC_NUMERIC=C;LC_TIME=C;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=C;LC_MESSAGES=C",
-  "LC_CTYPE=C;LC_NUMERIC=de_DE.UTF-8;LC_TIME=C;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=C;LC_MESSAGES=C",
-  "LC_CTYPE=C.UTF-8;LC_NUMERIC=de_DE.UTF-8;LC_TIME=C;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=C;LC_MESSAGES=C",
-  "LC_CTYPE=C;LC_NUMERIC=C;LC_TIME=C;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C",
-  "LC_CTYPE=C.UTF-8;LC_NUMERIC=C;LC_TIME=C;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C",
-  "LC_CTYPE=C;LC_NUMERIC=de_DE.UTF-8;LC_TIME=C;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C",
-  "LC_CTYPE=C.UTF-8;LC_NUMERIC=de_DE.UTF-8;LC_TIME=C;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C",
-  "LC_CTYPE=C;LC_NUMERIC=C;LC_TIME=de_DE.UTF-8;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=C;LC_MESSAGES=C",
-  "LC_CTYPE=C.UTF-8;LC_NUMERIC=C;LC_TIME=de_DE.UTF-8;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=C;LC_MESSAGES=C",
-  "LC_CTYPE=C;LC_NUMERIC=de_DE.UTF-8;LC_TIME=de_DE.UTF-8;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=C;LC_MESSAGES=C",
-  "LC_CTYPE=C.UTF-8;LC_NUMERIC=de_DE.UTF-8;LC_TIME=de_DE.UTF-8;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=C;LC_MESSAGES=C",
-  "LC_CTYPE=C;LC_NUMERIC=C;LC_TIME=de_DE.UTF-8;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C",
-  "LC_CTYPE=C.UTF-8;LC_NUMERIC=C;LC_TIME=de_DE.UTF-8;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C",
-  "LC_CTYPE=C;LC_NUMERIC=de_DE.UTF-8;LC_TIME=de_DE.UTF-8;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C",
-  "LC_CTYPE=C.UTF-8;LC_NUMERIC=de_DE.UTF-8;LC_TIME=de_DE.UTF-8;LC_COLLATE=de_DE.UTF-8;LC_MONETARY=de_DE.UTF-8;LC_MESSAGES=C",
-};
-static const char *const nelibc_standalone_locale_all_composites[32] = {
-  nelibc_standalone_locale_c,
-  nelibc_standalone_locale_all_utf8,
-  nelibc_standalone_locale_all_de,
-  nelibc_standalone_locale_all_utf8_de,
-  nelibc_standalone_locale_all_mon,
-  nelibc_standalone_locale_all_utf8_mon,
-  nelibc_standalone_locale_all_de_mon,
-  nelibc_standalone_locale_all_utf8_de_mon,
-  nelibc_standalone_locale_all_time,
-  nelibc_standalone_locale_all_utf8_time,
-  nelibc_standalone_locale_all_de_time,
-  nelibc_standalone_locale_all_utf8_de_time,
-  nelibc_standalone_locale_all_mon_time,
-  nelibc_standalone_locale_all_utf8_mon_time,
-  nelibc_standalone_locale_all_de_mon_time,
-  nelibc_standalone_locale_all_utf8_de_mon_time,
-  nelibc_standalone_locale_all_de_collate[0],
-  nelibc_standalone_locale_all_de_collate[1],
-  nelibc_standalone_locale_all_de_collate[2],
-  nelibc_standalone_locale_all_de_collate[3],
-  nelibc_standalone_locale_all_de_collate[4],
-  nelibc_standalone_locale_all_de_collate[5],
-  nelibc_standalone_locale_all_de_collate[6],
-  nelibc_standalone_locale_all_de_collate[7],
-  nelibc_standalone_locale_all_de_collate[8],
-  nelibc_standalone_locale_all_de_collate[9],
-  nelibc_standalone_locale_all_de_collate[10],
-  nelibc_standalone_locale_all_de_collate[11],
-  nelibc_standalone_locale_all_de_collate[12],
-  nelibc_standalone_locale_all_de_collate[13],
-  nelibc_standalone_locale_all_de_collate[14],
-  nelibc_standalone_locale_all_de_collate[15],
-};
 
-int nelibc_standalone_global_ctype_mode(void) {
-  return nelibc_standalone_ctype_utf8;
-}
-
-int nelibc_standalone_global_numeric_is_de(void) {
-  return nelibc_standalone_numeric_de;
-}
-
-int nelibc_standalone_global_monetary_is_de(void) {
-  return nelibc_standalone_monetary_de;
-}
-
-int nelibc_standalone_global_time_is_de(void) {
-  return nelibc_standalone_time_de;
+int nelibc_standalone_locale_state(void) {
+  const int *active = nelibc_thread_state(16, sizeof(int));
+  return active && *active ? *active - 1 : nelibc_standalone_locale_mask;
 }
 
 int nelibc_standalone_global_collate_mode(void) {
-  return nelibc_standalone_collate_de;
+  return (nelibc_standalone_locale_mask & LC_COLLATE_MASK) != 0;
 }
 
 int nelibc_standalone_collate_mode(void) {
-  int *thread_locale = (int *)nelibc_thread_state(16, 5 * sizeof(int));
-  if (thread_locale != NULL && thread_locale[3] != 0)
-    return thread_locale[3] - 1;
-  return nelibc_standalone_global_collate_mode();
+  return (nelibc_standalone_locale_state() & LC_COLLATE_MASK) != 0;
 }
 
 int nelibc_standalone_numeric_is_de(void) {
-  int *thread_locale = (int *)nelibc_thread_state(16, 2 * sizeof(int));
-  if (thread_locale != NULL && thread_locale[1] != 0)
-    return thread_locale[1] == 2;
-  return nelibc_standalone_global_numeric_is_de();
-}
-
-int nelibc_standalone_monetary_is_de(void) {
-  int *thread_locale = (int *)nelibc_thread_state(16, 3 * sizeof(int));
-  if (thread_locale != NULL && thread_locale[2] != 0)
-    return thread_locale[2] == 2;
-  return nelibc_standalone_monetary_de;
-}
-
-static int nelibc_standalone_locale_category_valid(int category) {
-  if (category == LC_ALL || category == LC_COLLATE || category == LC_CTYPE ||
-      category == LC_MONETARY || category == LC_NUMERIC || category == LC_TIME)
-    return 1;
-#ifdef LC_MESSAGES
-  if (category == LC_MESSAGES) return 1;
-#endif
-  return 0;
-}
-
-char *nelibc_standalone_setlocale(int category, const char *name) {
-  if (!nelibc_standalone_locale_category_valid(category)) return NULL;
-  if (name == NULL) {
-    if (category == LC_ALL) {
-      unsigned int state = (nelibc_standalone_ctype_utf8 ? 1u : 0u) |
-          (nelibc_standalone_numeric_de ? 2u : 0u) |
-          (nelibc_standalone_monetary_de ? 4u : 0u) |
-          (nelibc_standalone_time_de ? 8u : 0u) |
-          (nelibc_standalone_collate_de ? 16u : 0u);
-      return (char *)nelibc_standalone_locale_all_composites[state];
-    }
-    if (category == LC_CTYPE && nelibc_standalone_ctype_utf8)
-      return nelibc_standalone_locale_utf8;
-    if (category == LC_NUMERIC && nelibc_standalone_numeric_de)
-      return nelibc_standalone_locale_de_numeric;
-    if (category == LC_MONETARY && nelibc_standalone_monetary_de)
-      return nelibc_standalone_locale_de_monetary;
-    if (category == LC_TIME && nelibc_standalone_time_de)
-      return nelibc_standalone_locale_de_time;
-    if (category == LC_COLLATE && nelibc_standalone_collate_de)
-      return nelibc_standalone_locale_de_collate;
-    return nelibc_standalone_locale_c;
-  }
-  if (nelibc_locale_name_equal(name, "C") || nelibc_locale_name_equal(name, "POSIX")) {
-    if (category == LC_CTYPE || category == LC_ALL)
-      nelibc_standalone_ctype_utf8 = 0;
-    if (category == LC_NUMERIC || category == LC_ALL)
-      nelibc_standalone_numeric_de = 0;
-    if (category == LC_MONETARY || category == LC_ALL)
-      nelibc_standalone_monetary_de = 0;
-    if (category == LC_TIME || category == LC_ALL)
-      nelibc_standalone_time_de = 0;
-    if (category == LC_COLLATE || category == LC_ALL)
-      nelibc_standalone_collate_de = 0;
-    return nelibc_standalone_locale_c;
-  }
-  if (category == LC_COLLATE &&
-      (nelibc_locale_name_equal(name, "de_DE.UTF-8") ||
-       nelibc_locale_name_equal(name, "de_DE.utf8") ||
-       nelibc_locale_name_equal(name, "de_DE"))) {
-    nelibc_standalone_collate_de = 1;
-    return nelibc_standalone_locale_de_collate;
-  }
-  if (category == LC_NUMERIC &&
-      (nelibc_locale_name_equal(name, "de_DE.UTF-8") ||
-       nelibc_locale_name_equal(name, "de_DE.utf8") ||
-       nelibc_locale_name_equal(name, "de_DE"))) {
-    nelibc_standalone_numeric_de = 1;
-    return nelibc_standalone_locale_de_numeric;
-  }
-  if (category == LC_MONETARY &&
-      (nelibc_locale_name_equal(name, "de_DE.UTF-8") ||
-       nelibc_locale_name_equal(name, "de_DE.utf8") ||
-       nelibc_locale_name_equal(name, "de_DE"))) {
-    nelibc_standalone_monetary_de = 1;
-    return nelibc_standalone_locale_de_monetary;
-  }
-  if (category == LC_TIME &&
-      (nelibc_locale_name_equal(name, "de_DE.UTF-8") ||
-       nelibc_locale_name_equal(name, "de_DE.utf8") ||
-       nelibc_locale_name_equal(name, "de_DE"))) {
-    nelibc_standalone_time_de = 1;
-    return nelibc_standalone_locale_de_time;
-  }
-  if (nelibc_locale_name_equal(name, "C.UTF-8") ||
-      nelibc_locale_name_equal(name, "C.utf8") ||
-      nelibc_locale_name_equal(name, "C.UTF8")) {
-    if (category == LC_CTYPE) {
-      nelibc_standalone_ctype_utf8 = 1;
-      return nelibc_standalone_locale_utf8;
-    }
-    if (category == LC_ALL) {
-      nelibc_standalone_ctype_utf8 = 1;
-      nelibc_standalone_numeric_de = 0;
-      nelibc_standalone_monetary_de = 0;
-      nelibc_standalone_time_de = 0;
-      nelibc_standalone_collate_de = 0;
-      return (char *)nelibc_standalone_locale_all_utf8;
-    }
-  }
-  if (category == LC_ALL &&
-      strcmp(name, nelibc_standalone_locale_all_utf8) == 0) {
-    nelibc_standalone_ctype_utf8 = 1;
-    nelibc_standalone_numeric_de = 0;
-    nelibc_standalone_monetary_de = 0;
-    nelibc_standalone_time_de = 0;
-    nelibc_standalone_collate_de = 0;
-    return (char *)nelibc_standalone_locale_all_utf8;
-  }
-  if (category == LC_ALL) {
-    for (unsigned int state = 0; state < 32; ++state) {
-      const char *composite = nelibc_standalone_locale_all_composites[state];
-      if (strcmp(name, composite) == 0) {
-        nelibc_standalone_ctype_utf8 = (state & 1u) != 0;
-        nelibc_standalone_numeric_de = (state & 2u) != 0;
-        nelibc_standalone_monetary_de = (state & 4u) != 0;
-        nelibc_standalone_time_de = (state & 8u) != 0;
-        nelibc_standalone_collate_de = (state & 16u) != 0;
-        return (char *)composite;
-      }
-    }
-  }
-  return NULL;
+  return (nelibc_standalone_locale_state() & LC_NUMERIC_MASK) != 0;
 }
 #endif
 
@@ -995,10 +753,7 @@ void nelibc_thread_slots_fork_child(void) {
 
 int nelibc_time_locale_is_german(void) {
 #ifdef NELIBC_STANDALONE
-  int *thread_locale = (int *)nelibc_thread_state(16, 5 * sizeof(int));
-  if (thread_locale != NULL && thread_locale[4] != 0)
-    return thread_locale[4] == 2;
-  return nelibc_standalone_time_de;
+  return (nelibc_standalone_locale_state() & LC_TIME_MASK) != 0;
 #else
   const char *january = nl_langinfo(MON_1);
   return january != NULL && strcmp(january, "Januar") == 0;
@@ -1045,9 +800,7 @@ int nelibc_grouping_separator_byte(int index) {
 
 int nelibc_multibyte_mode(void) {
 #ifdef NELIBC_STANDALONE
-  int *thread_locale = (int *)nelibc_thread_state(16, 2 * sizeof(int));
-  if (thread_locale != NULL && *thread_locale != 0) return *thread_locale - 1;
-  return nelibc_standalone_ctype_utf8 ? 1 : 0;
+  return (nelibc_standalone_locale_state() & LC_CTYPE_MASK) != 0;
 #else
   const char *codeset = nl_langinfo(CODESET);
   if (codeset == NULL) return 2;
@@ -1270,7 +1023,7 @@ size_t nelibc_multibyte_decode(void *state, int *wide, const char *text, size_t 
   if (text == NULL) return 0;
   if (size == 0) return (size_t)-2;
   unsigned char byte = (unsigned char)text[0];
-  if (!nelibc_standalone_ctype_utf8 || byte < 0x80) {
+  if (byte < 0x80 || !nelibc_multibyte_mode()) {
     if (byte > 0x7f) return (size_t)-1;
     if (wide != NULL) *wide = (int)byte;
     return byte == 0 ? 0 : 1;
@@ -1313,7 +1066,7 @@ size_t nelibc_multibyte_encode(void *state, char *output, int wide) {
 #ifdef NELIBC_STANDALONE
   (void)state;
   if (wide < 0 || wide > 0x10ffff || (wide >= 0xd800 && wide <= 0xdfff)) return (size_t)-1;
-  if (!nelibc_standalone_ctype_utf8 || wide < 0x80) {
+  if (wide < 0x80 || !nelibc_multibyte_mode()) {
     if (wide > 0x7f) return (size_t)-1;
     if (output != NULL) output[0] = (char)wide;
     return 1;

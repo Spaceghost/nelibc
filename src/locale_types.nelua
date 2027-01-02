@@ -1,0 +1,27 @@
+-- The standalone <locale.h> struct lconv layout, shared by localeconv and strfmon.
+global LocaleConv: type = @record{
+  decimal_point: *[0]cchar,
+  thousands_sep: *[0]cchar,
+  grouping: *[0]cchar,
+  int_curr_symbol: *[0]cchar,
+  currency_symbol: *[0]cchar,
+  mon_decimal_point: *[0]cchar,
+  mon_thousands_sep: *[0]cchar,
+  mon_grouping: *[0]cchar,
+  positive_sign: *[0]cchar,
+  negative_sign: *[0]cchar,
+  int_frac_digits: cchar,
+  frac_digits: cchar,
+  p_cs_precedes: cchar,
+  p_sep_by_space: cchar,
+  n_cs_precedes: cchar,
+  n_sep_by_space: cchar,
+  p_sign_posn: cchar,
+  n_sign_posn: cchar,
+  int_p_cs_precedes: cchar,
+  int_p_sep_by_space: cchar,
+  int_n_cs_precedes: cchar,
+  int_n_sep_by_space: cchar,
+  int_p_sign_posn: cchar,
+  int_n_sign_posn: cchar
+}

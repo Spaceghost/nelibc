@@ -156,7 +156,7 @@ MUSL_STDIO_WRAP_FLAGS ?= -Wl,-u,nelibc_hybrid_free -Wl,--wrap=fread -Wl,--wrap=f
 # Keep address conversion, DNS parsing and compression independently linkable.
 NETWORK_MODULES := inet dns_records dns_comp
 PATH_MODULES := glob ftw catalog
-STANDALONE_MODULES := $(NETWORK_MODULES) $(PATH_MODULES) err syslog
+STANDALONE_MODULES := $(NETWORK_MODULES) $(PATH_MODULES) err syslog monetary
 standalone-objs = $(addprefix $(OUT)/,$(addsuffix -standalone-$(1).o,$(STANDALONE_MODULES)))
 network-objs = $(addprefix $(OUT)/,$(addsuffix -$(1).o,$(NETWORK_MODULES)))
 GLIBC_NETWORK_FLAGS := -D NELIBC_GLIBC_ETHER=true -D NELIBC_GLIBC_RESOLV=true
@@ -679,7 +679,8 @@ $(OUT)/stdio-aarch64-gcc.o: private AARCH64_NELUA_DEFINES += -D NELIBC_STANDALON
 $(AARCH64_STDIO_NELUA_OBJECTS) $(AARCH64_LIBC_NELUA_OBJECTS): $(OUT)/%-aarch64-gcc.o: src/%.nelua Makefile | $(OUT)
 	$(NELUA) -B -r $(AARCH64_NELUA_DEFINES) --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS) -DNELIBC_STANDALONE -mno-outline-atomics' -o $@ $<
 
-$(OUT)/locale_standalone-aarch64-gcc.o: src/uchar_standalone.nelua
+$(OUT)/locale_standalone-aarch64-gcc.o: src/uchar_standalone.nelua src/locale_types.nelua
+$(addprefix $(OUT)/monetary-,standalone-gcc.o standalone-zig.o standalone-tcc.o aarch64-gcc.o): src/locale_types.nelua
 $(OUT)/stdlib-aarch64-gcc.o: src/stdlib_int.nelua src/getenv.nelua
 $(OUT)/netdb-aarch64-gcc.o $(OUT)/netdb_dns-aarch64-gcc.o $(OUT)/netdb_files-aarch64-gcc.o $(OUT)/netdb_legacy-aarch64-gcc.o: src/netdb_internal.h include/netdb.h include/net/if.h
 $(OUT)/syscall_adapter-aarch64-gcc.o $(OUT)/auxv_linux-aarch64-gcc.o: src/sys/auxv_linux.h
@@ -715,6 +716,8 @@ $(OUT)/tmpfile-aarch64-gcc: tools/tmpfile_smoke.c
 $(OUT)/quick-exit-aarch64-gcc: tools/quick_exit_smoke.c
 $(OUT)/uchar-aarch64-gcc: tools/uchar_smoke.c include/uchar.h include/nelibc_mbstate.h
 $(OUT)/dirent-aarch64-gcc: tools/dirent_aarch64_smoke.c
+$(OUT)/locale-aarch64-gcc: tools/locale_smoke.c include/monetary.h include/locale.h include/langinfo.h
+$(OUT)/monetary-aarch64-gcc: tools/monetary_smoke.c include/monetary.h include/locale.h
 $(OUT)/catalog-aarch64-gcc: tools/catalog_smoke.c include/nl_types.h include/langinfo.h src/sys/auxv_linux.h
 $(OUT)/paths-aarch64-gcc: tools/paths_smoke.c include/glob.h include/ftw.h
 $(OUT)/signal-api-aarch64-gcc: tools/signal_api_smoke.c include/signal.h
@@ -722,7 +725,8 @@ $(OUT)/diagnostics-aarch64-gcc: tools/diagnostics_smoke.c $(DIAGNOSTIC_HEADERS)
 $(OUT)/diagnostics-aarch64-gcc: private AARCH64_NELUA_FLAGS += $(DIAGNOSTIC_WRAP)
 $(OUT)/format-bounds-aarch64-gcc: tools/format_bounds_smoke.c include/nelibc_stdio_standalone.h
 $(OUT)/binary128-stdio-aarch64-gcc: tools/binary128_stdio_smoke.c
-$(OUT)/catalog-aarch64-gcc $(OUT)/diagnostics-aarch64-gcc $(OUT)/format-bounds-aarch64-gcc \
+$(OUT)/locale-aarch64-gcc $(OUT)/monetary-aarch64-gcc $(OUT)/catalog-aarch64-gcc \
+	$(OUT)/diagnostics-aarch64-gcc $(OUT)/format-bounds-aarch64-gcc \
 $(OUT)/binary128-stdio-aarch64-gcc $(OUT)/dirent-aarch64-gcc $(OUT)/auxv-aarch64-gcc $(OUT)/paths-aarch64-gcc \
 	$(OUT)/integer-aarch64-gcc $(OUT)/dns-name-aarch64-gcc $(OUT)/dns-packet-aarch64-gcc $(OUT)/socket-aarch64-gcc \
 	$(OUT)/threads-aarch64-gcc $(OUT)/stdio-ext-aarch64-gcc $(OUT)/tmpfile-aarch64-gcc $(OUT)/signal-api-aarch64-gcc \
@@ -730,7 +734,7 @@ $(OUT)/binary128-stdio-aarch64-gcc $(OUT)/dirent-aarch64-gcc $(OUT)/auxv-aarch64
 	$(AARCH64_CC) -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -no-pie \
 		-DNELIBC_STANDALONE -Iinclude -nostdlib -static -Wl,-u,_start,-e,_start,--gc-sections $(filter %.c,$^) $(filter %.a,$^) -lgcc -o $@
 
-AARCH64_ARCHIVE_SMOKES := $(addsuffix -aarch64-gcc,auxv catalog diagnostics dirent paths signal-api threads integer dns-name dns-packet socket stdio-ext format-bounds tmpfile uchar quick-exit)
+AARCH64_ARCHIVE_SMOKES := $(addsuffix -aarch64-gcc,auxv catalog locale monetary diagnostics dirent paths signal-api threads integer dns-name dns-packet socket stdio-ext format-bounds tmpfile uchar quick-exit)
 .PHONY: $(addprefix smoke-,$(AARCH64_ARCHIVE_SMOKES))
 $(addprefix smoke-,$(AARCH64_ARCHIVE_SMOKES)): smoke-%: $(OUT)/%
 	@undefined=$$($(NM) -u $<) && test -z "$$undefined"

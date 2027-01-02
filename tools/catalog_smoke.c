@@ -74,6 +74,56 @@ static void *shared_lookup(void *catalog)
   return NULL;
 }
 
+struct lang_case {
+  const char *locale, *yes, *message;
+};
+
+static void *localized_lookup(void *arg)
+{
+  const struct lang_case *item = arg;
+  locale_t loc = newlocale(LC_MESSAGES_MASK, item->locale, (locale_t)0);
+  if (!loc || uselocale(loc) != LC_GLOBAL_LOCALE) return arg;
+  for (int i = 0; i < 32; i++) {
+    nl_catd local = catopen("demo", NL_CAT_LOCALE);
+    if (local == BAD || strcmp(catgets(local, 1, 2, "-"), item->message) ||
+        strcmp(nl_langinfo(YESSTR), item->yes) ||
+        strcmp(setlocale(LC_MESSAGES, NULL), "C") || catclose(local)) return arg;
+    /* With flag zero, LANG still selects the catalog. */
+    nl_catd env = catopen("demo", 0);
+    if (env == BAD || strcmp(catgets(env, 1, 2, "-"), "one") || catclose(env))
+      return arg;
+  }
+  if (uselocale(LC_GLOBAL_LOCALE) != loc || strcmp(nl_langinfo(YESSTR), "yes")) return arg;
+  freelocale(loc);
+  return NULL;
+}
+
+static int locale_checks(struct fixture data)
+{
+  memcpy(data.pool, "ein", 3);
+  CHECK(!put("de_DE.UTF-8.demo", &data, sizeof data));
+  memcpy(data.pool, "utf", 3);
+  CHECK(!put("C.UTF-8.demo", &data, sizeof data));
+  CHECK(!setenv("LANG", "C", 1));
+  CHECK(setlocale(LC_MESSAGES, "de_DE"));
+  nl_catd saved = catopen("demo", NL_CAT_LOCALE);
+  CHECK(saved != BAD && setlocale(LC_MESSAGES, "C"));
+  CHECK(!strcmp(catgets(saved, 1, 2, "-"), "ein") && !catclose(saved));
+
+  struct lang_case cases[] = {
+    {"de_DE.UTF-8", "ja", "ein"}, {"C.UTF-8", "yes", "utf"}, {"C", "yes", "one"}
+  };
+  pthread_t readers[3];
+  for (int i = 0; i < 3; ++i)
+    CHECK(!pthread_create(&readers[i], NULL, localized_lookup, &cases[i]));
+  for (int i = 0; i < 3; ++i) {
+    void *result;
+    CHECK(!pthread_join(readers[i], &result) && !result);
+  }
+  CHECK(!unlink("de_DE.UTF-8.demo") && !unlink("C.UTF-8.demo"));
+  return 0;
+}
+
 static int catalog_checks(const nelibc_auxv_t *initial)
 {
   struct fixture data = {0x960408de, 2, 2,
@@ -115,6 +165,7 @@ static int catalog_checks(const nelibc_auxv_t *initial)
   CHECK(!rename("de_AT.UTF-8@euro.demo", "C.demo"));
   nl_catd local = catopen("demo", NL_CAT_LOCALE);
   CHECK(local != BAD && !catclose(local));
+  CHECK(!locale_checks(data));
   CHECK(!rename("C.demo", "demo"));
   char paths[4200];
   memset(paths, 'x', sizeof paths - 2);

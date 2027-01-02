@@ -9,6 +9,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <math.h>
+#include <monetary.h>
 #include <netdb.h>
 #include <pthread.h>
 #include <sched.h>
@@ -150,6 +151,15 @@ int main(int argc, char **argv, char **envp) {
   syslog(LOG_WARNING, "log through the host console: %m");
   closelog();
   if (errno != EINVAL) return 86;
+
+  char total[24];
+  locale_t german = newlocale(LC_MONETARY_MASK, "de_DE.UTF-8", (locale_t)0);
+  if (!german) return 87;
+  if (strfmon_l(total, sizeof total, german, "%i", 1250.5) != 12 ||
+      strcmp(total, "1.250,50 EUR")) return 88;
+  freelocale(german);
+  if (strfmon(total, sizeof total, "%.2n", 1250.5) != 7 ||
+      strcmp(total, "1250.50")) return 89;
 
   /* Environment supplied by the host table. */
   if (getenv("BENDRTS") == NULL || strcmp(getenv("BENDRTS"), "--threads 1 --gpu off") != 0) return 4;

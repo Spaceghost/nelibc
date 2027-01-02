@@ -15,7 +15,7 @@ local function strlen(s: Text): csize <cimport, cattribute '__pure__'> end
 local function malloc(size: csize): pointer <cimport> end
 local function free(p: pointer): void <cimport> end
 local function secure_getenv(name: Text): Buffer <cimport> end
-local function setlocale(category: cint, name: Text): Buffer <cimport> end
+local function nelibc_messages_locale(): Buffer <cimport> end
 local function open(path: Text, flags: cint, mode: cuint): cint <cimport> end
 local function fstat(fd: cint, info: *FileStat): cint <cimport> end
 local function read(fd: cint, buf: pointer, count: csize): clong <cimport> end
@@ -91,7 +91,7 @@ local Names: type = @record{name: Part, locale: Part, language: Part, territory:
 local function names_for(name: Text, flag: cint): Names
   local lang: Text
   if flag == 1 then
-    lang = setlocale(5, nilptr) -- NL_CAT_LOCALE selects LC_MESSAGES
+    lang = nelibc_messages_locale() -- NL_CAT_LOCALE follows the calling thread
   else
     lang = secure_getenv('LANG')
   end

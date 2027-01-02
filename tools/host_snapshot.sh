@@ -31,6 +31,7 @@ memory src/memory.nelua
 ctype src/ctype.nelua
 stdlib src/stdlib.nelua
 locale src/locale_standalone.nelua
+monetary src/monetary.nelua
 stdlib_exit src/stdlib_exit_standalone.nelua
 search src/search_standalone.nelua
 regex src/regex_standalone.nelua

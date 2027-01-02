@@ -1,0 +1,293 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- POSIX strfmon and strfmon_l for the standalone C and German locales.
+-- Use the same exact decimal converters as printf, with LC_MONETARY's
+-- radix and grouping. Neither call needs to switch the thread's locale.
+require 'C.stdarg'
+require './locale_types.nelua'
+
+local Text: type = @*const [0]cchar
+local Bytes: type = @*[0]byte
+local DoubleBits: type = @union{value: cdouble, bits: culonglong}
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function nelibc_monetary_conventions(locale: pointer, data: *LocaleConv): cint <cimport> end
+local function nelibc_va_arg_double(args: *cvalist): cdouble <cimport> end
+local function nelibc_va_arg_long_double_bits(args: *cvalist, low: *culonglong,
+    high: *culonglong, sign_exponent: *cuint): void <cimport> end
+local function nelibc_format_fixed_double(value: cdouble, precision: cint,
+    radix: cint, output: Bytes, capacity: csize): csize <cimport> end
+local function nelibc_format_long_double_parts(low: culonglong, high: culonglong,
+    sign_exponent: cuint, conversion: cint, precision: cint, alternate: cint,
+    radix: cint, output: Bytes, capacity: csize): csize <cimport> end
+local function strlen(s: Text): csize <cimport> end
+local function memcpy(dst: pointer, src: *const void, n: csize): pointer <cimport> end
+local function memset(dst: pointer, value: cint, n: csize): pointer <cimport> end
+local function malloc(size: csize): pointer <cimport> end
+local function free(p: pointer): void <cimport> end
+
+local E2BIG: cint <comptime> = 7
+local ENOMEM: cint <comptime> = 12
+local EINVAL: cint <comptime> = 22
+local Field: type = @record{
+  next: csize, width: cint, left: cint, right: cint, fill: byte,
+  suppress: boolean, ungrouped: boolean, parens: boolean, justify_left: boolean,
+  international: boolean, extended: boolean
+}
+
+local function is_digit(c: cchar): boolean <inline>
+  return c >= 48 and c <= 57
+end
+
+-- Width and precision use the printf int range. Detect overflow before
+-- advancing past a digit. Never allocate storage based on a field width.
+local function number(fmt: Text, f: *Field): cint
+  local value: cint = 0
+  while is_digit(fmt[f.next]) do
+    local digit: cint = fmt[f.next] - 48
+    if value > 214748364 or (value == 214748364 and digit > 7) then return -1 end
+    value = value * 10 + digit
+    f.next = f.next + 1
+  end
+  return value
+end
+
+local function parse(fmt: Text, f: *Field): cint
+  local sign_set = false
+  while true do
+    local c = fmt[f.next]
+    if c == 61 then -- =f
+      f.next = f.next + 1
+      if fmt[f.next] == 0 then return EINVAL end
+      f.fill = (@byte)(fmt[f.next])
+    elseif c == 94 then f.ungrouped = true -- ^
+    elseif c == 33 then f.suppress = true -- !
+    elseif c == 45 then f.justify_left = true -- -
+    elseif c == 43 or c == 40 then -- + or (
+      if sign_set then return EINVAL end
+      sign_set = true
+      f.parens = c == 40
+    else break end
+    f.next = f.next + 1
+  end
+  f.width = number(fmt, f)
+  if f.width < 0 then return E2BIG end
+  if fmt[f.next] == 35 then -- # left precision
+    f.next = f.next + 1
+    if not is_digit(fmt[f.next]) then return EINVAL end
+    f.left = number(fmt, f)
+    if f.left < 0 then return E2BIG end
+  end
+  if fmt[f.next] == 46 then -- . right precision
+    f.next = f.next + 1
+    if not is_digit(fmt[f.next]) then return EINVAL end
+    f.right = number(fmt, f)
+    if f.right < 0 then return E2BIG end
+  end
+  if fmt[f.next] == 76 then -- GNU L, long double
+    f.extended = true
+    f.next = f.next + 1
+  end
+  if fmt[f.next] == 105 then f.international = true -- i
+  elseif fmt[f.next] ~= 110 then return EINVAL end -- n
+  f.next = f.next + 1
+  return 0
+end
+
+local Output: type = @record{data: Bytes, used: csize, room: csize}
+
+-- Only called after the entire field (including padding) has been sized.
+local function pad(out: *Output, c: byte, n: csize): void <inline>
+  if n > 0 then
+    memset(&out.data[out.used], c, n)
+    out.used = out.used + n
+  end
+end
+
+local function put(out: *Output, c: byte): void <inline>
+  out.data[out.used] = c
+  out.used = out.used + 1
+end
+
+-- C has no currency symbol. German appends the symbol or ISO code after
+-- a space and repeats a group of three digits. Both use a leading minus.
+local function emit(out: *Output, f: *Field, lc: *LocaleConv, digits: Bytes,
+    length: csize, fraction: csize, zeros: csize, negative: boolean, special: boolean): cint
+  local whole = length
+  if fraction > 0 then whole = length - fraction - 1 end
+  local group: csize = 0
+  if not f.ungrouped and not special and lc.mon_grouping[0] > 0 then
+    group = (@csize)(lc.mon_grouping[0])
+  end
+  local separators: csize = 0
+  if group > 0 then separators = (whole - 1) // group end
+  local fill: csize = 0
+  if f.left > 0 then
+    local minimum = (@csize)(f.left)
+    if group > 0 then minimum = minimum + (minimum - 1) // group end
+    -- Reserve the space a grouped number would need. Never group fill.
+    if special then
+      minimum = minimum + (@csize)(f.right)
+      if f.right > 0 then minimum = minimum + 1 end
+    end
+    if minimum > whole + separators then fill = minimum - whole - separators end
+  end
+
+  local symbol = lc.currency_symbol
+  local symbol_len: csize = 0
+  if not f.suppress then
+    if f.international then symbol = lc.int_curr_symbol end
+    symbol_len = strlen(symbol)
+    if f.international and symbol_len == 4 then symbol_len = 3 end
+  end
+  local sign = negative or f.left >= 0
+  local size = length + zeros + separators + fill
+  if sign then
+    size = size + 1
+    if f.parens then size = size + 1 end
+  end
+  if symbol_len > 0 then size = size + 1 + symbol_len end
+  local spaces: csize = 0
+  if (@csize)(f.width) > size then spaces = (@csize)(f.width) - size end
+  if size + spaces > out.room - out.used then return E2BIG end
+
+  if not f.justify_left then pad(out, 32, spaces) end
+  if negative then
+    if f.parens then put(out, 40) else put(out, 45) end
+  elseif sign then put(out, 32) end
+  if special then pad(out, 32, fill) else pad(out, f.fill, fill) end
+  local i: csize = 0
+  if separators > 0 then
+    local next_sep = whole - separators * group
+    while i < whole do
+      if i == next_sep then
+        put(out, (@byte)(lc.mon_thousands_sep[0]))
+        next_sep = next_sep + group
+      end
+      put(out, digits[i])
+      i = i + 1
+    end
+  end
+  if i < length then
+    memcpy(&out.data[out.used], &digits[i], length - i)
+    out.used = out.used + length - i
+  end
+  pad(out, 48, zeros)
+  if symbol_len > 0 then
+    put(out, 32)
+    memcpy(&out.data[out.used], symbol, symbol_len)
+    out.used = out.used + symbol_len
+  end
+  if sign and f.parens then
+    if negative then put(out, 41) else put(out, 32) end
+  end
+  if f.justify_left then pad(out, 32, spaces) end
+  return 0
+end
+
+local function render(out: *Output, f: *Field, lc: *LocaleConv, args: *cvalist): cint
+  if (@csize)(f.width) > out.room - out.used then return E2BIG end
+  if f.right < 0 then
+    if f.international then f.right = lc.int_frac_digits else f.right = lc.frac_digits end
+    if f.right == 127 then f.right = 2 end
+  end
+  local radix: cint = lc.mon_decimal_point[0]
+  if radix == 0 then radix = 46 end
+  local negative, special, nan = false, false, false
+  local value: DoubleBits
+  local low: culonglong
+  local high: culonglong
+  local exponent: cuint
+  if f.extended then
+    nelibc_va_arg_long_double_bits(args, &low, &high, &exponent)
+    negative = (exponent & 0x8000) ~= 0
+    special = (exponent & 0x7fff) == 0x7fff
+    ## if ccinfo.is_arm64 then
+    nan = low ~= 0 or high ~= 0
+    ## else
+    nan = (low & 0x7fffffffffffffff_culonglong) ~= 0
+    ## end
+  else
+    value.value = nelibc_va_arg_double(args)
+    negative = (value.bits >> 63) ~= 0
+    special = ((value.bits >> 52) & 2047) == 2047
+    nan = (value.bits & 0x000fffffffffffff_culonglong) ~= 0
+  end
+  if special then
+    local name: Text = 'inf'
+    if nan then name = 'nan' end
+    return emit(out, f, lc, (@Bytes)(name), 3, 0, 0, negative, true)
+  end
+  if (@csize)(f.right) >= out.room - out.used then return E2BIG end
+
+  -- Bound conversion work by the exact fraction length, even with a huge
+  -- precision. Remaining zeros go directly to the caller after sizing.
+  local precision: cint = f.right
+  if f.extended then
+    if precision > 17000 then precision = 17000 end
+    local capacity = 5120_csize + (@csize)(precision)
+    local digits = (@Bytes)(malloc(capacity))
+    if digits == nilptr then return ENOMEM end
+    defer free(digits) end
+    local length = nelibc_format_long_double_parts(low, high, exponent, 102, precision,
+        0, radix, digits, capacity)
+    if length == 0 then return ENOMEM end
+    return emit(out, f, lc, digits, length, (@csize)(precision),
+        (@csize)(f.right - precision), negative, false)
+  end
+  if precision > 1074 then precision = 1074 end
+  local digits: [1400]byte <noinit>
+  local length = nelibc_format_fixed_double(value.value, precision, radix, &digits, #digits)
+  if length == 0 then return E2BIG end
+  return emit(out, f, lc, &digits, length, (@csize)(precision),
+      (@csize)(f.right - precision), negative, false)
+end
+
+local function fail(error: cint): clong
+  nelibc_errno_location()[0] = error
+  return -1
+end
+
+local function format_money(dst: *[0]cchar, size: csize, locale: pointer, fmt: Text,
+    args: *cvalist): clong
+  if size == 0 then return fail(E2BIG) end
+  if dst == nilptr or fmt == nilptr then return fail(EINVAL) end
+  local out: Output = {data = (@Bytes)(dst), room = size - 1}
+  local lc: LocaleConv
+  if nelibc_monetary_conventions(locale, &lc) ~= 0 then return fail(EINVAL) end
+  local i: csize = 0
+  while fmt[i] ~= 0 do
+    if fmt[i] == 37 and fmt[i + 1] ~= 37 then
+      local field: Field = {next = i + 1, left = -1, right = -1, fill = 32}
+      local err = parse(fmt, &field)
+      if err == 0 then err = render(&out, &field, &lc, args) end
+      if err ~= 0 then return fail(err) end
+      i = field.next
+    else
+      if out.used == out.room then return fail(E2BIG) end
+      if fmt[i] == 37 then i = i + 1 end
+      put(&out, (@byte)(fmt[i]))
+      i = i + 1
+    end
+  end
+  dst[out.used] = 0
+  return (@clong)(out.used)
+end
+
+local function strfmon(dst: *[0]cchar, size: csize, format: Text,
+    ...: cvarargs): clong <cexport, codename 'strfmon'>
+  local args: cvalist
+  C.va_start(args, format)
+  local result = format_money(dst, size, nilptr, format, &args)
+  C.va_end(args)
+  return result
+end
+
+local function strfmon_l(dst: *[0]cchar, size: csize, locale: pointer, format: Text,
+    ...: cvarargs): clong <cexport, codename 'strfmon_l'>
+  local args: cvalist
+  C.va_start(args, format)
+  local result = format_money(dst, size, locale, format, &args)
+  C.va_end(args)
+  return result
+end

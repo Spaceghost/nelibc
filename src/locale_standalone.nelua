@@ -2,115 +2,56 @@
 ## pragmas.noentrypoint = true
 
 require './uchar_standalone.nelua'
+require './locale_types.nelua'
 
 local function nelibc_multibyte_mode(): cint <cimport> end
 local function nelibc_thread_state(slot: cuint, size: csize): pointer <cimport> end
 local function nelibc_standalone_numeric_is_de(): cint <cimport> end
-local function nelibc_standalone_global_ctype_mode(): cint <cimport> end
-local function nelibc_standalone_global_numeric_is_de(): cint <cimport> end
-local function nelibc_standalone_global_monetary_is_de(): cint <cimport> end
-local function nelibc_standalone_global_time_is_de(): cint <cimport> end
-local function nelibc_standalone_global_collate_mode(): cint <cimport> end
-local function nelibc_standalone_collate_mode(): cint <cimport> end
-local function nelibc_standalone_monetary_is_de(): cint <cimport> end
-local function nelibc_time_locale_is_german(): cint <cimport> end
+-- A handle is an address in a static table. Its index uses the category
+-- masks from <locale.h>. Bit 0 selects C.UTF-8 for CTYPE, bits 1..4 select
+-- German data, and MESSAGES is C (0), German (32) or C.UTF-8 (64).
+-- The C adapter shares this encoding for the fast numeric and time paths.
+local nelibc_standalone_locale_mask: cint <cimport>
+local function nelibc_standalone_locale_state(): cint <cimport> end
+local locale_tokens: [96]byte
+local function locale_token(state: cint): pointer <inline>
+  return (@pointer)(&locale_tokens[state])
+end
 
--- Static handles combine CTYPE, NUMERIC, MONETARY, TIME, and COLLATE state.
-local LocaleToken: type = @record{ctype_mode: cint, numeric_mode: cint, monetary_mode: cint, time_mode: cint, collate_mode: cint}
-local locale_tokens: [16]LocaleToken = {
-  {ctype_mode = 0, numeric_mode = 0, monetary_mode = 0, time_mode = 0, collate_mode = 0},
-  {ctype_mode = 1, numeric_mode = 0, monetary_mode = 0, time_mode = 0, collate_mode = 0},
-  {ctype_mode = 0, numeric_mode = 1, monetary_mode = 0, time_mode = 0, collate_mode = 0},
-  {ctype_mode = 1, numeric_mode = 1, monetary_mode = 0, time_mode = 0, collate_mode = 0},
-  {ctype_mode = 0, numeric_mode = 0, monetary_mode = 1, time_mode = 0, collate_mode = 0},
-  {ctype_mode = 1, numeric_mode = 0, monetary_mode = 1, time_mode = 0, collate_mode = 0},
-  {ctype_mode = 0, numeric_mode = 1, monetary_mode = 1, time_mode = 0, collate_mode = 0},
-  {ctype_mode = 1, numeric_mode = 1, monetary_mode = 1, time_mode = 0, collate_mode = 0},
-  {ctype_mode = 0, numeric_mode = 0, monetary_mode = 0, time_mode = 1, collate_mode = 0},
-  {ctype_mode = 1, numeric_mode = 0, monetary_mode = 0, time_mode = 1, collate_mode = 0},
-  {ctype_mode = 0, numeric_mode = 1, monetary_mode = 0, time_mode = 1, collate_mode = 0},
-  {ctype_mode = 1, numeric_mode = 1, monetary_mode = 0, time_mode = 1, collate_mode = 0},
-  {ctype_mode = 0, numeric_mode = 0, monetary_mode = 1, time_mode = 1, collate_mode = 0},
-  {ctype_mode = 1, numeric_mode = 0, monetary_mode = 1, time_mode = 1, collate_mode = 0},
-  {ctype_mode = 0, numeric_mode = 1, monetary_mode = 1, time_mode = 1, collate_mode = 0},
-  {ctype_mode = 1, numeric_mode = 1, monetary_mode = 1, time_mode = 1, collate_mode = 0}
-}
-local german_locale_tokens: [16]LocaleToken = {
-  {ctype_mode = 0, numeric_mode = 0, monetary_mode = 0, time_mode = 0, collate_mode = 1},
-  {ctype_mode = 1, numeric_mode = 0, monetary_mode = 0, time_mode = 0, collate_mode = 1},
-  {ctype_mode = 0, numeric_mode = 1, monetary_mode = 0, time_mode = 0, collate_mode = 1},
-  {ctype_mode = 1, numeric_mode = 1, monetary_mode = 0, time_mode = 0, collate_mode = 1},
-  {ctype_mode = 0, numeric_mode = 0, monetary_mode = 1, time_mode = 0, collate_mode = 1},
-  {ctype_mode = 1, numeric_mode = 0, monetary_mode = 1, time_mode = 0, collate_mode = 1},
-  {ctype_mode = 0, numeric_mode = 1, monetary_mode = 1, time_mode = 0, collate_mode = 1},
-  {ctype_mode = 1, numeric_mode = 1, monetary_mode = 1, time_mode = 0, collate_mode = 1},
-  {ctype_mode = 0, numeric_mode = 0, monetary_mode = 0, time_mode = 1, collate_mode = 1},
-  {ctype_mode = 1, numeric_mode = 0, monetary_mode = 0, time_mode = 1, collate_mode = 1},
-  {ctype_mode = 0, numeric_mode = 1, monetary_mode = 0, time_mode = 1, collate_mode = 1},
-  {ctype_mode = 1, numeric_mode = 1, monetary_mode = 0, time_mode = 1, collate_mode = 1},
-  {ctype_mode = 0, numeric_mode = 0, monetary_mode = 1, time_mode = 1, collate_mode = 1},
-  {ctype_mode = 1, numeric_mode = 0, monetary_mode = 1, time_mode = 1, collate_mode = 1},
-  {ctype_mode = 0, numeric_mode = 1, monetary_mode = 1, time_mode = 1, collate_mode = 1},
-  {ctype_mode = 1, numeric_mode = 1, monetary_mode = 1, time_mode = 1, collate_mode = 1}
-}
+local function locale_state(locale: pointer): cint <inline>
+  if locale == nilptr then return nelibc_standalone_locale_state() end
+  if locale == (@pointer)(~0_usize) then return nelibc_standalone_locale_mask end
+  local address = (@usize)(locale)
+  local first = (@usize)(&locale_tokens[0])
+  if address < first or address >= first + #locale_tokens then return -1 end
+  return (@cint)(address - first)
+end
 
-local function nelibc_locale_token(ctype_mode: cint, numeric_mode: cint,
-    monetary_mode: cint, time_mode: cint, collate_mode: cint): pointer <inline>
-  local index = ctype_mode + numeric_mode * 2 + monetary_mode * 4 + time_mode * 8
-  if collate_mode ~= 0 then return (@pointer)(&german_locale_tokens[index]) end
-  return (@pointer)(&locale_tokens[index])
+local function locale_bit(locale: pointer, mask: cint): cint <inline>
+  local state = locale_state(locale)
+  if state < 0 then return -1 end
+  if (state & mask) ~= 0 then return 1 end
+  return 0
 end
 
 local function nelibc_locale_ctype_mode(locale: pointer): cint <inline>
-  if locale == nilptr then return nelibc_multibyte_mode() end
-  if locale == (@pointer)(~0_usize) then
-    return nelibc_standalone_global_ctype_mode()
-  end
-  for index: cint = 0, 15 do
-    if locale == (@pointer)(&locale_tokens[index]) or
-        locale == (@pointer)(&german_locale_tokens[index]) then
-      return locale_tokens[index].ctype_mode
-    end
-  end
-  return -1
+  return locale_bit(locale, 1)
 end
 
 local function nelibc_locale_numeric_mode(locale: pointer): cint <inline>
-  if locale == nilptr then return nelibc_standalone_numeric_is_de() end
-  if locale == (@pointer)(~0_usize) then
-    return nelibc_standalone_global_numeric_is_de()
-  end
-  for index: cint = 0, 15 do
-    if locale == (@pointer)(&locale_tokens[index]) or
-        locale == (@pointer)(&german_locale_tokens[index]) then
-      return locale_tokens[index].numeric_mode
-    end
-  end
-  return -1
+  return locale_bit(locale, 2)
 end
 
-local function nelibc_locale_monetary_mode(locale: pointer): cint <inline>
-  if locale == nilptr then return nelibc_standalone_monetary_is_de() end
-  if locale == (@pointer)(~0_usize) then
-    return nelibc_standalone_global_monetary_is_de()
-  end
-  for index: cint = 0, 15 do
-    if locale == (@pointer)(&locale_tokens[index]) or
-        locale == (@pointer)(&german_locale_tokens[index]) then
-      return locale_tokens[index].monetary_mode
-    end
-  end
-  return -1
+local function nelibc_locale_time_mode(locale: pointer): cint <inline>
+  return locale_bit(locale, 4)
 end
 
 local function nelibc_locale_collate_mode(locale: pointer): cint <inline>
-  if locale == nilptr then return nelibc_standalone_collate_mode() end
-  if locale == (@pointer)(~0_usize) then return nelibc_standalone_global_collate_mode() end
-  for index: cint = 0, 15 do
-    if locale == (@pointer)(&locale_tokens[index]) then return 0 end
-    if locale == (@pointer)(&german_locale_tokens[index]) then return 1 end
-  end
-  return -1
+  return locale_bit(locale, 8)
+end
+
+local function nelibc_locale_monetary_mode(locale: pointer): cint <inline>
+  return locale_bit(locale, 16)
 end
 
 local CollationWeights: type = @record{first: cuint, second: cuint, third: cuint,
@@ -1782,173 +1723,162 @@ local function wcsxfrm_l(dest: *[0]cwchar_t, src: *const [0]cwchar_t,
   return nelibc_wide_transform(dest, src, size)
 end
 
-local function nelibc_locale_time_mode(locale: pointer): cint <inline>
-  if locale == nilptr then return nelibc_time_locale_is_german() end
-  if locale == (@pointer)(~0_usize) then
-    return nelibc_standalone_global_time_is_de()
-  end
-  for index: cint = 0, 15 do
-    if locale == (@pointer)(&locale_tokens[index]) or
-        locale == (@pointer)(&german_locale_tokens[index]) then
-      return locale_tokens[index].time_mode
-    end
-  end
-  return -1
-end
-
 local function nelibc_locale_name_is(name: *const [0]cchar, literal: *const [0]cchar): boolean <inline>
   local index: csize = 0
   while name[index] ~= 0 and name[index] == literal[index] do index = index + 1 end
   return name[index] == 0 and literal[index] == 0
 end
 
-local function newlocale(mask: cint, name: *const [0]cchar, base: pointer): pointer
+local LocaleName: type = @*const [0]cchar
+local function secure_getenv(name: LocaleName): *[0]cchar <cimport> end
+
+-- Generate the canonical LC_ALL strings at compile time. The results can
+-- be saved and restored without allocations or a shared formatting buffer.
+## local categories = {'LC_CTYPE', 'LC_NUMERIC', 'LC_TIME', 'LC_COLLATE', 'LC_MONETARY', 'LC_MESSAGES'}
+## local composites = {'C'}
+## for state = 1, 95 do
+##   local fields = {}
+##   for i, name in ipairs(categories) do
+##     local set = (state & (1 << (i-1))) ~= 0
+##     local utf8 = (i == 1 and set) or (i == 6 and state >= 64)
+##     fields[i] = name .. '=' .. (utf8 and 'C.UTF-8' or set and 'de_DE.UTF-8' or 'C')
+##   end
+##   composites[state+1] = table.concat(fields, ';')
+## end
+local category_names: [6]LocaleName = #[categories]#
+local composite_names: [96]LocaleName = #[composites]#
+
+local function category_name(state: cint, category: cint): *[0]cchar
+  if category == 6 then return (@*[0]cchar)(composite_names[state]) end
+  if category == 5 and (state & 64) ~= 0 then return 'C.UTF-8' end
+  if (state & (1_cint << category)) == 0 then return 'C' end
+  if category == 0 then return 'C.UTF-8' end
+  return 'de_DE.UTF-8'
+end
+
+local function nelibc_messages_locale(): *[0]cchar <cexport, codename 'nelibc_messages_locale'>
+  return category_name(nelibc_standalone_locale_state(), 5)
+end
+
+local function same_name(name: LocaleName, expected: LocaleName): boolean
+  local i: csize = 0
+  while name[i] ~= 0 do
+    local c = name[i]
+    if c >= 65 and c <= 90 then c = c + 32 end
+    if c ~= expected[i] then return false end
+    i = i + 1
+  end
+  return expected[i] == 0
+end
+
+local function apply_name(state: cint, mask: cint, name: LocaleName): cint
+  -- Clearing LC_MESSAGES also clears the extra C.UTF-8 selector.
+  local clear = mask
+  if (mask & 32) ~= 0 then clear = clear | 64 end
+  local rest = state & ~clear
+  if same_name(name, 'c') or same_name(name, 'posix') then return rest end
+  if same_name(name, 'c.utf-8') or same_name(name, 'c.utf8') then
+    if (mask & 32) ~= 0 then rest = rest | 64 end
+    return rest | (mask & 1)
+  end
+  -- There is no German CTYPE. Do not silently substitute another category.
+  if (mask & 1) == 0 and (same_name(name, 'de_de.utf-8') or
+      same_name(name, 'de_de.utf8') or same_name(name, 'de_de')) then
+    return rest | mask
+  end
+  return -1
+end
+
+local function select_locale(state: cint, mask: cint, name: LocaleName): cint
+  if name[0] == 0 then
+    local override = secure_getenv('LC_ALL')
+    if override ~= nilptr and override[0] ~= 0 then
+      name = override
+    else
+      local lang: LocaleName = secure_getenv('LANG')
+      if lang == nilptr or lang[0] == 0 then lang = 'C' end
+      for category: cint = 0, 5 do
+        local bit: cint = 1_cint << category
+        if (mask & bit) ~= 0 then
+          local value: LocaleName = secure_getenv(category_names[category])
+          if value == nilptr or value[0] == 0 then value = lang end
+          state = apply_name(state, bit, value)
+          if state < 0 then return -1 end
+        end
+      end
+      return state
+    end
+  end
+  if name[0] == 76 and name[1] == 67 and name[2] == 95 then -- LC_...
+    for index: cint = 1, #composite_names - 1 do
+      if nelibc_locale_name_is(name, composite_names[index]) then
+        if (mask & 32) ~= 0 then mask = mask | 64 end
+        return (state & ~mask) | (index & mask)
+      end
+    end
+    return -1
+  end
+  return apply_name(state, mask, name)
+end
+
+local function setlocale(category: cint, name: LocaleName): *[0]cchar
+    <cexport, codename 'setlocale'>
+  if category < 0 or category > 6 then return nilptr end
+  local state = nelibc_standalone_locale_mask
+  if name ~= nilptr then
+    local mask: cint = 63
+    if category ~= 6 then mask = 1_cint << category end
+    state = select_locale(state, mask, name)
+    if state < 0 then return nilptr end
+    nelibc_standalone_locale_mask = state
+  end
+  return category_name(state, category)
+end
+
+local function invalid_locale(): pointer
+  nelibc_errno_location()[0] = 22 -- EINVAL
+  return nilptr
+end
+
+local function newlocale(mask: cint, name: LocaleName, base: pointer): pointer
     <cexport, codename 'newlocale'>
-  if mask <= 0 or (mask & ~63) ~= 0 or name == nilptr then
-    nelibc_errno_location()[0] = 22
-    return nilptr
-  end
-  if base == (@pointer)(~0_usize) then
-    nelibc_errno_location()[0] = 22
-    return nilptr
-  end
-  local ctype_mode: cint = 0
-  local numeric_mode: cint = 0
-  local monetary_mode: cint = 0
-  local time_mode: cint = 0
-  local collate_mode: cint = 0
+  if mask <= 0 or (mask & ~63) ~= 0 or name == nilptr or
+      base == (@pointer)(~0_usize) then return invalid_locale() end
+  local state: cint = 0
   if base ~= nilptr then
-    ctype_mode = nelibc_locale_ctype_mode(base)
-    numeric_mode = nelibc_locale_numeric_mode(base)
-    monetary_mode = nelibc_locale_monetary_mode(base)
-    time_mode = nelibc_locale_time_mode(base)
-    collate_mode = nelibc_locale_collate_mode(base)
-    if ctype_mode < 0 or numeric_mode < 0 or monetary_mode < 0 or
-        time_mode < 0 or collate_mode < 0 then
-      nelibc_errno_location()[0] = 22
-      return nilptr
-    end
+    state = locale_state(base)
+    if state < 0 then return invalid_locale() end
   end
-  local name_is_c = nelibc_locale_name_is(name, "C") or
-      nelibc_locale_name_is(name, "POSIX")
-  local name_is_utf8 = nelibc_locale_name_is(name, "C.UTF-8") or
-      nelibc_locale_name_is(name, "C.utf8") or
-      nelibc_locale_name_is(name, "C.UTF8")
-  local name_is_german = nelibc_locale_name_is(name, "de_DE.UTF-8") or
-      nelibc_locale_name_is(name, "de_DE.utf8") or
-      nelibc_locale_name_is(name, "de_DE")
-  if not name_is_c and not name_is_utf8 and not name_is_german then
-    nelibc_errno_location()[0] = 22
-    return nilptr
-  end
-  if (mask & 1) ~= 0 then
-    if name_is_c then ctype_mode = 0
-    elseif name_is_utf8 then ctype_mode = 1
-    else
-      nelibc_errno_location()[0] = 22
-      return nilptr
-    end
-  end
-  if (mask & 2) ~= 0 then
-    if name_is_c or name_is_utf8 then numeric_mode = 0
-    elseif name_is_german then numeric_mode = 1
-    else
-      nelibc_errno_location()[0] = 22
-      return nilptr
-    end
-  elseif name_is_german and (mask & 30) == 0 then
-    nelibc_errno_location()[0] = 22
-    return nilptr
-  end
-  if (mask & 16) ~= 0 then
-    if name_is_c or name_is_utf8 then monetary_mode = 0
-    elseif name_is_german then monetary_mode = 1
-    else
-      nelibc_errno_location()[0] = 22
-      return nilptr
-    end
-  end
-  if (mask & 4) ~= 0 then
-    if name_is_c or name_is_utf8 then time_mode = 0
-    elseif name_is_german then time_mode = 1
-    else
-      nelibc_errno_location()[0] = 22
-      return nilptr
-    end
-  end
-  if (mask & 8) ~= 0 then
-    if name_is_c or name_is_utf8 then collate_mode = 0
-    elseif name_is_german then collate_mode = 1
-    else
-      nelibc_errno_location()[0] = 22
-      return nilptr
-    end
-  end
-  return nelibc_locale_token(ctype_mode, numeric_mode, monetary_mode, time_mode, collate_mode)
+  state = select_locale(state, mask, name)
+  if state < 0 then return invalid_locale() end
+  return locale_token(state)
 end
 
 local function duplocale(locale: pointer): pointer <cexport, codename 'duplocale'>
-  local ctype_mode = nelibc_locale_ctype_mode(locale)
-  local numeric_mode = nelibc_locale_numeric_mode(locale)
-  local monetary_mode = nelibc_locale_monetary_mode(locale)
-  local time_mode = nelibc_locale_time_mode(locale)
-  local collate_mode = nelibc_locale_collate_mode(locale)
-  if ctype_mode < 0 or numeric_mode < 0 or monetary_mode < 0 or
-      time_mode < 0 or collate_mode < 0 then
-    nelibc_errno_location()[0] = 22
-    return nilptr
-  end
-  return nelibc_locale_token(ctype_mode, numeric_mode, monetary_mode, time_mode, collate_mode)
+  local state = locale_state(locale)
+  if state < 0 then return invalid_locale() end
+  return locale_token(state)
 end
 
 local function freelocale(locale: pointer): void <cexport, codename 'freelocale'>
-  -- Handles point to static C, C.UTF-8, and German-collation records.
+  -- Immutable, interned handles have process lifetime.
 end
 
 local function uselocale(locale: pointer): pointer <cexport, codename 'uselocale'>
-  local active = (@*[0]cint)(nelibc_thread_state(16, 20_csize))
+  local active = (@*[0]cint)(nelibc_thread_state(16, #cint))
   if active == nilptr then
     nelibc_errno_location()[0] = 12 -- ENOMEM
     return nilptr
   end
   local previous: pointer = (@pointer)(~0_usize)
-  if active[0] ~= 0 or active[1] ~= 0 or active[2] ~= 0 or active[3] ~= 0 or active[4] ~= 0 then
-    local ctype_mode = active[0] - 1
-    local numeric_mode = active[1] - 1
-    if active[0] == 0 then ctype_mode = nelibc_multibyte_mode() end
-    if active[1] == 0 then numeric_mode = nelibc_standalone_numeric_is_de() end
-    local monetary_mode = active[2] - 1
-    if active[2] == 0 then monetary_mode = nelibc_standalone_monetary_is_de() end
-    local collate_mode = active[3] - 1
-    if active[3] == 0 then collate_mode = nelibc_standalone_global_collate_mode() end
-    local time_mode = active[4] - 1
-    if active[4] == 0 then time_mode = nelibc_time_locale_is_german() end
-    previous = nelibc_locale_token(ctype_mode, numeric_mode, monetary_mode, time_mode, collate_mode)
-  end
-  if locale == nilptr then return previous end
+  if active[0] ~= 0 then previous = locale_token(active[0] - 1) end
   if locale == (@pointer)(~0_usize) then
     active[0] = 0
-    active[1] = 0
-    active[2] = 0
-    active[3] = 0
-    active[4] = 0
-    return previous
+  elseif locale ~= nilptr then
+    local state = locale_state(locale)
+    if state < 0 then return invalid_locale() end
+    active[0] = state + 1
   end
-  local ctype_mode = nelibc_locale_ctype_mode(locale)
-  local numeric_mode = nelibc_locale_numeric_mode(locale)
-  local monetary_mode = nelibc_locale_monetary_mode(locale)
-  local collate_mode = nelibc_locale_collate_mode(locale)
-  local time_mode = nelibc_locale_time_mode(locale)
-  if ctype_mode < 0 or numeric_mode < 0 or monetary_mode < 0 or
-      collate_mode < 0 or time_mode < 0 then
-    nelibc_errno_location()[0] = 22 -- EINVAL
-    return nilptr
-  end
-  active[0] = ctype_mode + 1
-  active[1] = numeric_mode + 1
-  active[2] = monetary_mode + 1
-  active[3] = collate_mode + 1
-  active[4] = time_mode + 1
   return previous
 end
 
@@ -1957,8 +1887,8 @@ end
 -- the locale data Nelibc already uses: CODESET from the LC_CTYPE mode (the C
 -- locale is strict ASCII here, spelled "ASCII" as musl spells it), the
 -- de_DE.UTF-8 names and formats strftime and strptime use for LC_TIME, the
--- radix and grouping localeconv reports for LC_NUMERIC, and a C-only
--- LC_MESSAGES. An unknown item or locale gives "" (POSIX).
+-- radix and grouping from LC_NUMERIC, and replies from LC_MESSAGES.
+-- An unknown item or locale gives "" (POSIX).
 local langinfo_empty: [1]cchar = {0_cchar}
 
 local function langinfo_time(index: cint, german: boolean): *[0]cchar
@@ -2066,6 +1996,12 @@ local function nelibc_langinfo(item: cint, locale: pointer): *[0]cchar
     end
     return (@*[0]cchar)(&langinfo_empty[0])
   elseif category == 5 then
+    local state = locale_state(locale)
+    if state < 0 then return (@*[0]cchar)(&langinfo_empty[0]) end
+    if (state & 32) ~= 0 then
+      if index == 0 then return "^[+1jJyY]" elseif index == 1 then return "^[-0nN]"
+      elseif index == 2 then return "ja" elseif index == 3 then return "nein" end
+    end
     if index == 0 then return "^[yY]" elseif index == 1 then return "^[nN]"
     elseif index == 2 then return "yes" elseif index == 3 then return "no" end
   end
@@ -4033,41 +3969,6 @@ local function wcwidth(value: cwchar_t): cint <cexport, codename 'wcwidth'>
 end
 -- END GENERATED UNICODE WIDTH TABLES
 
-local function nelibc_standalone_setlocale(category: cint,
-    name: *const [0]cchar): *[0]cchar <cimport> end
-
-local function setlocale(category: cint, name: *const [0]cchar): *[0]cchar
-    <cexport, codename 'setlocale'>
-  return nelibc_standalone_setlocale(category, (@*[0]cchar)(name))
-end
-
-local LocaleConv: type = @record{
-  decimal_point: *[0]cchar,
-  thousands_sep: *[0]cchar,
-  grouping: *[0]cchar,
-  int_curr_symbol: *[0]cchar,
-  currency_symbol: *[0]cchar,
-  mon_decimal_point: *[0]cchar,
-  mon_thousands_sep: *[0]cchar,
-  mon_grouping: *[0]cchar,
-  positive_sign: *[0]cchar,
-  negative_sign: *[0]cchar,
-  int_frac_digits: cchar,
-  frac_digits: cchar,
-  p_cs_precedes: cchar,
-  p_sep_by_space: cchar,
-  n_cs_precedes: cchar,
-  n_sep_by_space: cchar,
-  p_sign_posn: cchar,
-  n_sign_posn: cchar,
-  int_p_cs_precedes: cchar,
-  int_p_sep_by_space: cchar,
-  int_n_cs_precedes: cchar,
-  int_n_sep_by_space: cchar,
-  int_p_sign_posn: cchar,
-  int_n_sign_posn: cchar
-}
-
 local decimal_dot: [2]cchar = {46_cchar, 0_cchar}
 local decimal_comma: [2]cchar = {44_cchar, 0_cchar}
 local thousands_dot: [2]cchar = {46_cchar, 0_cchar}
@@ -4077,24 +3978,13 @@ local euro_code: [5]cchar = {69_cchar, 85_cchar, 82_cchar, 32_cchar, 0_cchar}
 local euro_symbol: [4]cchar = {-30_cchar, -126_cchar, -84_cchar, 0_cchar}
 local minus_sign: [2]cchar = {45_cchar, 0_cchar}
 
-local function localeconv(): *LocaleConv <cexport, codename 'localeconv'>
-  local locale_data = (@*LocaleConv)(nelibc_thread_state(17, 256_csize))
-  if locale_data == nilptr then
-    nelibc_errno_location()[0] = 12 -- ENOMEM
-    return nilptr
-  end
-  local numeric_de = nelibc_standalone_numeric_is_de() ~= 0
-  local monetary_de = nelibc_standalone_monetary_is_de() ~= 0
-  if numeric_de then
-    locale_data.decimal_point = (@*[0]cchar)(&decimal_comma[0])
-    locale_data.thousands_sep = (@*[0]cchar)(&thousands_dot[0])
-    locale_data.grouping = (@*[0]cchar)(&grouping_three[0])
-  else
-    locale_data.decimal_point = (@*[0]cchar)(&decimal_dot[0])
-    locale_data.thousands_sep = (@*[0]cchar)(&empty_text[0])
-    locale_data.grouping = (@*[0]cchar)(&empty_text[0])
-  end
-  if monetary_de then
+-- Fill only LC_MONETARY. An explicit locale must not affect thread state
+-- or replace the caller's localeconv result.
+local function nelibc_monetary_conventions(locale: pointer, locale_data: *LocaleConv): cint
+    <cexport, codename 'nelibc_monetary_conventions'>
+  local mode = nelibc_locale_monetary_mode(locale)
+  if mode < 0 then return -1 end
+  if mode == 1 then
     locale_data.int_curr_symbol = (@*[0]cchar)(&euro_code[0])
     locale_data.currency_symbol = (@*[0]cchar)(&euro_symbol[0])
     locale_data.mon_decimal_point = (@*[0]cchar)(&decimal_comma[0])
@@ -4139,6 +4029,26 @@ local function localeconv(): *LocaleConv <cexport, codename 'localeconv'>
     locale_data.int_p_sign_posn = 127_cchar
     locale_data.int_n_sign_posn = 127_cchar
   end
+  return 0
+end
+
+local function localeconv(): *LocaleConv <cexport, codename 'localeconv'>
+  local locale_data = (@*LocaleConv)(nelibc_thread_state(17, 256_csize))
+  if locale_data == nilptr then
+    nelibc_errno_location()[0] = 12 -- ENOMEM
+    return nilptr
+  end
+  local numeric_de = nelibc_standalone_numeric_is_de() ~= 0
+  if numeric_de then
+    locale_data.decimal_point = (@*[0]cchar)(&decimal_comma[0])
+    locale_data.thousands_sep = (@*[0]cchar)(&thousands_dot[0])
+    locale_data.grouping = (@*[0]cchar)(&grouping_three[0])
+  else
+    locale_data.decimal_point = (@*[0]cchar)(&decimal_dot[0])
+    locale_data.thousands_sep = (@*[0]cchar)(&empty_text[0])
+    locale_data.grouping = (@*[0]cchar)(&empty_text[0])
+  end
+  nelibc_monetary_conventions(nilptr, locale_data)
   return locale_data
 end
 
