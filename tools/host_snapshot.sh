@@ -39,6 +39,8 @@ termios src/termios_standalone.nelua
 wordexp src/wordexp_standalone.nelua
 glob src/glob.nelua
 ftw src/ftw.nelua
+err src/err.nelua
+syslog src/syslog.nelua
 crypt src/crypt_standalone.nelua
 extras src/extras_standalone.nelua
 iconv src/iconv_standalone.nelua

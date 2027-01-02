@@ -79,10 +79,17 @@ host-check-gcc: $(OUT)/libnelibc-host-gcc.a
 
 # Hosted consumer: tools/host_linux.c is the "kernel" (raw Linux syscalls for
 # console, memory, clock, exit); tools/host_smoke.c is the program.
+define check-host-output
+	@grep -q '^host smoke: OK' $(1).log && grep -q '^atexit handler ran' $(1).log
+	@grep -Fxq '$(notdir $(1)): warning through the host console' $(1).log
+	@grep -Eq '^host_linux: unsupported operation [0-9]+$$' $(1).log
+	@grep -Fxq '$(notdir $(1)): log through the host console: Invalid argument' $(1).log
+endef
+
 define host-smoke-run
 	@test -z "$$($(NM) -u $(OUT)/host-smoke-$(1))"
 	@$(OUT)/host-smoke-$(1) > $(OUT)/host-smoke-$(1).log 2>&1; status=$$?; cat $(OUT)/host-smoke-$(1).log; test $$status -eq 7 || { echo "host smoke ($(1)) exited $$status"; exit 1; }
-	@grep -q '^host smoke: OK' $(OUT)/host-smoke-$(1).log && grep -q '^atexit handler ran' $(OUT)/host-smoke-$(1).log
+	$(call check-host-output,$(OUT)/host-smoke-$(1))
 endef
 
 host-smoke-zig: $(OUT)/libnelibc-host-zig.a tools/host_smoke.c tools/host_linux.c
@@ -153,7 +160,7 @@ define host-snapshot-check
 	$(2) $(HOST_LINK_FLAGS) $(3) tools/host_smoke.c tools/host_linux.c $(HOST_SNAPSHOT)/obj-$(1)/libnelibc-host.a -o $(OUT)/host-smoke-snapshot-$(1)
 	@test -z "$$($(NM) -u $(OUT)/host-smoke-snapshot-$(1))"
 	@$(OUT)/host-smoke-snapshot-$(1) > $(OUT)/host-smoke-snapshot-$(1).log 2>&1; status=$$?; cat $(OUT)/host-smoke-snapshot-$(1).log; test $$status -eq 7 || { echo "host snapshot smoke ($(1)) exited $$status"; exit 1; }
-	@grep -q '^host smoke: OK' $(OUT)/host-smoke-snapshot-$(1).log && grep -q '^atexit handler ran' $(OUT)/host-smoke-snapshot-$(1).log
+	$(call check-host-output,$(OUT)/host-smoke-snapshot-$(1))
 	@echo 'host snapshot ($(1)): archive built from generated C, no undefined symbols, hosted smoke passed'
 endef
 

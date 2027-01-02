@@ -70,7 +70,7 @@ int nelibc_boot_linux_armv7(int argc, char **argv, char **envp) {
   char **end = envp;
   while (*end) ++end;
   const Elf32_auxv_t *auxv = (const Elf32_auxv_t *)(end + 1);
-  nelibc_init_auxv(auxv);
+  nelibc_init_process(auxv, argv[0]);
   if (initialize_tls(auxv)) return 127;
   return main(argc, argv, envp);
 }

@@ -127,8 +127,9 @@ static void host_exit(void *context, int status) {
 
 static void host_unsupported(void *context, unsigned long number) {
   char text[64] = "host_linux: unsupported operation ";
-  size_t length = 32;
+  size_t length = 0;
   (void)context;
+  while (text[length]) length++;
   host_write_number(text, &length, number);
   text[length++] = '\n';
   linux_syscall(1, 2, (long)text, (long)length, 0, 0, 0);

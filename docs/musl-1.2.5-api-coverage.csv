@@ -171,7 +171,7 @@ clogl,complex.h,complex.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;
 clone,sched.h,,,not-declared,,
 close,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
 closedir,dirent.h,dirent.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
-closelog,syslog.h,,,not-declared,,
+closelog,syslog.h,syslog.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 cnd_broadcast,threads.h,threads.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 cnd_destroy,threads.h,threads.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 cnd_init,threads.h,threads.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
@@ -277,8 +277,8 @@ erfcf,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_st
 erfcl,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
 erff,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
 erfl,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
-err,err.h,,,not-declared,,
-errx,err.h,,,not-declared,,
+err,err.h,err.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
+errx,err.h,err.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 ether_aton,netinet/ether.h,netinet/ether.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
 ether_aton_r,netinet/ether.h,netinet/ether.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
 ether_hostton,netinet/ether.h,,,not-declared,,
@@ -841,7 +841,7 @@ open_memstream,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tc
 open_wmemstream,wchar.h,wchar.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 openat,fcntl.h,fcntl.h;nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
 opendir,dirent.h,dirent.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
-openlog,syslog.h,,,not-declared,,
+openlog,syslog.h,syslog.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 openpty,pty.h,pty.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
 pathconf,unistd.h,unistd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
 pause,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
@@ -1146,7 +1146,7 @@ setjmp,setjmp.h,setjmp.h,zig_standalone;gcc_standalone;tcc_standalone,standalone
 setkey,stdlib.h,stdlib.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,
 setlinebuf,stdio.h,nelibc_stdio_standalone.h;stdio.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
 setlocale,locale.h,locale.h,zig_glibc;gcc_glibc;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,zig_musl,
-setlogmask,syslog.h,,,not-declared,,
+setlogmask,syslog.h,syslog.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 setmntent,mntent.h,mntent.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,
 setnetent,netdb.h,netdb.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 setns,sched.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
@@ -1304,7 +1304,7 @@ syncfs,unistd.h,nelibc_syscall.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_stan
 syscall,unistd.h,nelibc_syscall.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,
 sysconf,unistd.h,unistd.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
 sysinfo,sys/sysinfo.h,sys/sysinfo.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
-syslog,syslog.h,,,not-declared,,
+syslog,syslog.h,syslog.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 system,stdlib.h,nelibc_stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
 tan,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
 tanf,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
@@ -1405,8 +1405,8 @@ utmpxname,utmpx.h,,,not-declared,,
 valloc,malloc.h;stdlib.h,malloc.h;stdlib.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
 vasprintf,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
 vdprintf,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
-verr,err.h,,,not-declared,,
-verrx,err.h,,,not-declared,,
+verr,err.h,err.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
+verrx,err.h,err.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 versionsort,dirent.h,dirent.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
 vfork,unistd.h,nelibc_syscall.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,
 vfprintf,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
@@ -1422,9 +1422,9 @@ vsprintf,stdio.h,nelibc_stdio_standalone.h,zig_glibc;gcc_glibc;zig_musl;tcc_glib
 vsscanf,stdio.h,nelibc_stdio_standalone.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 vswprintf,wchar.h,wchar.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 vswscanf,wchar.h,wchar.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
-vsyslog,syslog.h,,,not-declared,,
-vwarn,err.h,,,not-declared,,
-vwarnx,err.h,,,not-declared,,
+vsyslog,syslog.h,syslog.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
+vwarn,err.h,err.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
+vwarnx,err.h,err.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 vwprintf,wchar.h,wchar.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 vwscanf,wchar.h,wchar.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 wait,sys/wait.h,sys/wait.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
@@ -1432,8 +1432,8 @@ wait3,sys/wait.h,sys/wait.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalon
 wait4,sys/wait.h,sys/wait.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
 waitid,sys/wait.h,sys/wait.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
 waitpid,sys/wait.h,sys/wait.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
-warn,err.h,,,not-declared,,
-warnx,err.h,,,not-declared,,
+warn,err.h,err.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
+warnx,err.h,err.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 wcpcpy,wchar.h,wchar.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
 wcpncpy,wchar.h,wchar.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
 wcrtomb,wchar.h,wchar.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,

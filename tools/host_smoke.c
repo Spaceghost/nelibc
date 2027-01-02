@@ -5,6 +5,7 @@
 #define _GNU_SOURCE
 #include <arpa/inet.h>
 #include <dlfcn.h>
+#include <err.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <math.h>
@@ -18,6 +19,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/select.h>
+#include <syslog.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -135,12 +137,19 @@ int main(int argc, char **argv, char **envp) {
   int result;
   size_t index;
 
-  (void)argc;
-  (void)argv;
   (void)envp;
 
   if (printf("host smoke: stdout through the host console\n") <= 0) return 2;
   if (fprintf(stderr, "host smoke: stderr through the host console\n") <= 0) return 3;
+  if (argc < 1 || program_invocation_name != argv[0]) return 84;
+  const char *slash = strrchr(argv[0], '/');
+  if (program_invocation_short_name != (slash ? slash + 1 : argv[0])) return 85;
+  warnx("warning through the host console");
+  openlog(NULL, LOG_PERROR, LOG_USER);
+  errno = EINVAL;
+  syslog(LOG_WARNING, "log through the host console: %m");
+  closelog();
+  if (errno != EINVAL) return 86;
 
   /* Environment supplied by the host table. */
   if (getenv("BENDRTS") == NULL || strcmp(getenv("BENDRTS"), "--threads 1 --gpu off") != 0) return 4;

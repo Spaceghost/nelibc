@@ -16,6 +16,10 @@ extern "C" {
 #endif
 int *__errno_location(void);
 int *nelibc_errno_location(void);
+#ifdef _GNU_SOURCE
+extern char *program_invocation_name;
+extern char *program_invocation_short_name;
+#endif
 #ifdef __cplusplus
 }
 #endif

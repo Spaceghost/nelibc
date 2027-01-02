@@ -100,8 +100,6 @@ local function mbrtowc(wide: *cint, input: *const [0]cchar, count: csize,
 local function wcrtomb(output: *[0]cchar, wide: cint, state: pointer): csize <cimport> end
 local function wcsrtombs(output: *[0]cchar, input: *[0]*[0]cint,
     count: csize, state: pointer): csize <cimport> end
-local function wcsnrtombs(output: *[0]cchar, input: *[0]*[0]cint,
-    input_count: csize, output_count: csize, state: pointer): csize <cimport> end
 local function mbsrtowcs(output: *[0]cint, input: *[0]*[0]cchar,
     count: csize, state: pointer): csize <cimport> end
 local function iswspace(wide: cint): cint <cimport> end
@@ -182,7 +180,26 @@ end
 local function stream_list_unlock(): void <inline>
   nelibc_stdio_unlock(&stream_list_lock_word, &stream_list_lock_owner, &stream_list_lock_depth)
 end
+
+## if NELIBC_STANDALONE then
+-- Keep the logger lock in the existing fork protocol without making every
+-- stdio consumer pull in the socket provider. It precedes the stream list
+-- because the formatter may acquire other library locks.
+local log_word: cint = 0
+local log_owner: cint = 0
+local log_depth: cint = 0
+local function nelibc_syslog_lock(): void <cexport, codename 'nelibc_syslog_lock'>
+  nelibc_stdio_lock(&log_word, &log_owner, &log_depth)
+end
+local function nelibc_syslog_unlock(): void <cexport, codename 'nelibc_syslog_unlock'>
+  nelibc_stdio_unlock(&log_word, &log_owner, &log_depth)
+end
+## end
+
 local function nelibc_stdio_fork_prepare(): void <cexport, codename 'nelibc_stdio_fork_prepare'>
+## if NELIBC_STANDALONE then
+  nelibc_syslog_lock()
+## end
   stream_list_lock()
   local stream = all_streams
   while stream ~= nilptr do
@@ -197,6 +214,9 @@ local function nelibc_stdio_fork_parent(): void <cexport, codename 'nelibc_stdio
     stream = stream.next
   end
   stream_list_unlock()
+## if NELIBC_STANDALONE then
+  nelibc_syslog_unlock()
+## end
 end
 local function nelibc_stdio_fork_child(): void <cexport, codename 'nelibc_stdio_fork_child'>
   local stream = all_streams
@@ -209,6 +229,11 @@ local function nelibc_stdio_fork_child(): void <cexport, codename 'nelibc_stdio_
   stream_list_lock_word = 0
   stream_list_lock_owner = 0
   stream_list_lock_depth = 0
+## if NELIBC_STANDALONE then
+  log_word = 0
+  log_owner = 0
+  log_depth = 0
+## end
 end
 local function stream_buffer(stream: *FILE): pointer <inline>
   if stream.user_buffer == nilptr then return (@pointer)(&stream.buffer[0]) end
@@ -3327,6 +3352,19 @@ local function emit_bytes(stream: *FILE, bytes: *const void, count: csize): csiz
 end
 
 local function emit_padding(stream: *FILE, value: byte, count: csize): csize <inline>
+  -- snprintf counts discarded bytes, even for a zero-sized destination.
+  -- A field of width INT_MAX only needs to fill the space that fits.
+  if stream.fd == -2 then
+    if stream.buffer_size > 0 and stream.write_length < stream.buffer_size - 1 then
+      local copied = stream.buffer_size - 1 - stream.write_length
+      if copied > count then copied = count end
+      local dest = (@*[0]byte)((@usize)(stream.user_buffer) + stream.write_length)
+      if copied == 1 then dest[0] = value
+      elseif copied > 1 then memset(dest, value, copied) end
+    end
+    stream.write_length = stream.write_length + count
+    return count
+  end
   local total: csize = 0
   while total < count do
     local byte_value: byte = value
@@ -3350,47 +3388,61 @@ local function grouping_separator_count(digit_count: csize): csize <inline>
   return separators
 end
 
-local function format_wide_string(input: *const [0]cint, precision_set: boolean,
-    precision: cint, bytes_out: **cchar, byte_length_out: *csize,
-    wide_length_out: *csize): boolean <inline>
-  local bytes_pointer: *[0]*cchar = (@*[0]*cchar)(bytes_out)
-  local byte_length_pointer: *[0]csize = (@*[0]csize)(byte_length_out)
-  local wide_length_pointer: *[0]csize = (@*[0]csize)(wide_length_out)
-  local wide_length: csize = 0
-  while input[wide_length] ~= 0 and
-      (not precision_set or wide_length < (@csize)(precision)) do
-    wide_length = wide_length + 1
+-- printf bounds and pads %ls by encoded bytes. wprintf counts wide
+-- characters. Check the active bound before reading the next character
+-- and keep each multibyte sequence intact at the precision boundary.
+local function emit_wide_string(stream: *FILE, input: *[0]cint, width: cint,
+    left: boolean, precision_set: boolean, precision: cint): csize
+  local wide_output = (stream.flags & WIDE_FORMAT) ~= 0
+  local scratch: [256]cchar <noinit>
+  local bytes = (@*[0]cchar)(&scratch)
+  local capacity: csize = #scratch
+  local heap: pointer = nilptr
+  local length: csize = 0
+  local field: csize = 0
+  local failure: cint = 0
+  if input == nilptr then
+    bytes = (@*[0]cchar)('(null)'_cstring)
+    length = 6
+    if precision_set and precision < 6 then length = (@csize)(precision) end
+    field = length
+  else
+    local state: [16]culong = {}
+    local encoded: [64]cchar <noinit>
+    local i: csize = 0
+    while (not precision_set or field < (@csize)(precision)) and input[i] ~= 0 do
+      local n = wcrtomb(&encoded[0], input[i], &state[0])
+      if n == MAX_CSIZE then failure = 84; break end -- EILSEQ
+      if precision_set and not wide_output and n > (@csize)(precision) - field then break end
+      if n > 2147483647_csize - length then failure = 75; break end -- EOVERFLOW
+      if length + n > capacity then
+        capacity = capacity * 2
+        local grown = nelibc_realloc(heap, capacity)
+        if grown == nilptr then failure = 12; break end -- ENOMEM
+        if heap == nilptr then memcpy(grown, bytes, length) end
+        heap = grown
+        bytes = (@*[0]cchar)(grown)
+      end
+      memcpy(&bytes[length], &encoded[0], n)
+      length = length + n
+      i = i + 1
+      if wide_output then field = i else field = length end
+    end
   end
-  local state: [16]culong = {}
-  local source: *[0]cint = (@*[0]cint)(input)
-  local byte_length: csize = wcsnrtombs(nilptr, &source, wide_length, 0, (@pointer)(&state[0]))
-  if byte_length == ~0_csize then
-    nelibc_errno_location()[0] = 84 -- EILSEQ
-    return false
+  if failure ~= 0 then
+    if heap ~= nilptr then nelibc_free(heap) end
+    nelibc_errno_location()[0] = failure
+    stream.flags = stream.flags | STREAM_ERROR
+    return 0
   end
-  if byte_length == MAX_CSIZE then
-    nelibc_errno_location()[0] = 75 -- EOVERFLOW
-    return false
-  end
-  local bytes: *[0]cchar = (@*[0]cchar)(nelibc_malloc(byte_length + 1))
-  if bytes == nilptr then
-    nelibc_errno_location()[0] = 12 -- ENOMEM
-    return false
-  end
-  source = (@*[0]cint)(input)
-  state[0] = 0
-  local converted: csize = wcsnrtombs(bytes, &source, wide_length,
-      byte_length + 1, (@pointer)(&state[0]))
-  if converted == ~0_csize then
-    nelibc_free((@pointer)(bytes))
-    nelibc_errno_location()[0] = 84 -- EILSEQ
-    return false
-  end
-  bytes[converted] = 0
-  bytes_pointer[0] = bytes
-  byte_length_pointer[0] = converted
-  wide_length_pointer[0] = wide_length
-  return true
+  local pad: csize = 0
+  if width > (@cint)(field) then pad = (@csize)(width) - field end
+  local result: csize = 0
+  if not left then result = emit_padding(stream, 32, pad) end
+  result = result + emit_bytes(stream, bytes, length)
+  if heap ~= nilptr then nelibc_free(heap) end
+  if left then result = result + emit_padding(stream, 32, pad) end
+  return result
 end
 
 local function format_wide_format(format: *const [0]cint,
@@ -3484,12 +3536,16 @@ local function format_wide_format(format: *const [0]cint,
   return true
 end
 
+local function nelibc_strerror(errnum: cint): *[0]cchar <cimport> end
+
 local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments: *cvalist): cint
   local format: *[0]cchar = (@*[0]cchar)(format)
   if stream == nilptr or format == nilptr then
     nelibc_errno_location()[0] = 22 -- EINVAL
     return -1
   end
+  -- %m uses errno at entry, even if an earlier conversion changes it.
+  local format_errno: cint = nelibc_errno_location()[0]
   stream_lock(stream)
   stream_orient(stream, -1)
   local written: csize = 0
@@ -3503,6 +3559,11 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
       local result: csize = emit_bytes(stream, data, length)
       written = written + result
       if result ~= length then stream_unlock(stream); return -1 end
+      if written > 2147483647_csize then
+        nelibc_errno_location()[0] = 75 -- EOVERFLOW
+        stream_unlock(stream)
+        return -1
+      end
       continue
     end
     local directive_start: csize = index
@@ -3591,6 +3652,10 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
     end
     index = index + 1
     local field_start: csize = written
+    if length_mod == 1 then
+      if conversion == 115 then conversion = 83 end -- ls
+      if conversion == 99 then conversion = 67 end -- lc
+    end
     if conversion == 110 then -- n
       local count_pointer: pointer = nelibc_va_arg_pointer(arguments)
       if (stream.flags & FORMAT_COUNT_ONLY) == 0 then
@@ -3608,8 +3673,13 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
         end
         nelibc_store_format_count(count_pointer, length_mod, count)
       end
-    elseif conversion == 115 then -- s
-      local string_pointer: pointer = nelibc_va_arg_pointer(arguments)
+    elseif conversion == 115 or conversion == 109 then -- s or %m (no argument)
+      local string_pointer: pointer
+      if conversion == 109 then
+        string_pointer = nelibc_strerror(format_errno)
+      else
+        string_pointer = nelibc_va_arg_pointer(arguments)
+      end
       if string_pointer == nilptr then string_pointer = (@pointer)('(null)'_cstring) end
       local string_bytes: *[0]byte = (@*[0]byte)(string_pointer)
       local string_length: csize = 0
@@ -3619,8 +3689,8 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
       local field_characters: csize = 0
       if (stream.flags & WIDE_FORMAT) ~= 0 then
         local state: [16]culong = {}
-        while string_bytes[string_length] ~= 0 and
-            (not precision_set or field_characters < (@csize)(precision)) do
+        while (not precision_set or field_characters < (@csize)(precision)) and
+            string_bytes[string_length] ~= 0 do
           local character: cint = 0
           local used: csize = mbrtowc(&character, (@*const [0]cchar)(&string_bytes[string_length]),
               4, (@pointer)(&state[0]))
@@ -3634,8 +3704,8 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
           field_characters = field_characters + 1
         end
       else
-        while string_bytes[string_length] ~= 0 and
-            (not precision_set or string_length < (@csize)(precision)) do
+        while (not precision_set or string_length < (@csize)(precision)) and
+            string_bytes[string_length] ~= 0 do
           string_length = string_length + 1
         end
         field_characters = string_length
@@ -3645,33 +3715,10 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
       if not left_align then written = written + emit_padding(stream, 32, pad) end
       written = written + emit_bytes(stream, string_pointer, string_length)
       if left_align then written = written + emit_padding(stream, 32, pad) end
-    elseif conversion == 83 then -- internal wide-string conversion for vswprintf
-      local wide_pointer: *[0]cint = (@*[0]cint)(nelibc_va_arg_pointer(arguments))
-      local converted_bytes: *[0]cchar = nilptr
-      local byte_length: csize = 0
-      local wide_length: csize = 0
-      local owned_bytes: boolean = wide_pointer ~= nilptr
-      if wide_pointer == nilptr then
-        converted_bytes = (@*[0]cchar)('(null)'_cstring)
-        byte_length = 6
-        wide_length = 6
-      elseif not format_wide_string(wide_pointer, precision_set, precision,
-          &converted_bytes, &byte_length, &wide_length) then
-        stream.flags = stream.flags | STREAM_ERROR
-        stream_unlock(stream)
-        return -1
-      end
-      local pad: csize = 0
-      if width > (@cint)(wide_length) then pad = (@csize)(width - (@cint)(wide_length)) end
-      if not left_align then written = written + emit_padding(stream, 32, pad) end
-      if emit_bytes(stream, (@pointer)(converted_bytes), byte_length) ~= byte_length then
-        if owned_bytes then nelibc_free((@pointer)(converted_bytes)) end
-        stream_unlock(stream)
-        return -1
-      end
-      written = written + byte_length
-      if left_align then written = written + emit_padding(stream, 32, pad) end
-      if owned_bytes then nelibc_free((@pointer)(converted_bytes)) end
+    elseif conversion == 83 then -- ls or S
+      local wide_pointer = (@*[0]cint)(nelibc_va_arg_pointer(arguments))
+      written = written + emit_wide_string(stream, wide_pointer, width,
+          left_align, precision_set, precision)
     elseif conversion == 99 then -- c
       local character: byte = (@byte)(nelibc_va_arg_int(arguments))
       local pad: csize = 0
@@ -3679,7 +3726,7 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
       if not left_align then written = written + emit_padding(stream, 32, pad) end
       written = written + emit_padding(stream, character, 1)
       if left_align then written = written + emit_padding(stream, 32, pad) end
-    elseif conversion == 67 then -- internal wide-character conversion for vswprintf
+    elseif conversion == 67 then -- lc or C
       local wide: cint = nelibc_va_arg_int(arguments)
       local encoded: [64]cchar = {}
       local state: [16]culong = {}
@@ -3690,8 +3737,10 @@ local function vfprintf_cursor(stream: *FILE, format: *const [0]cchar, arguments
         stream_unlock(stream)
         return -1
       end
+      local field = encoded_length
+      if (stream.flags & WIDE_FORMAT) ~= 0 then field = 1 end
       local pad: csize = 0
-      if width > 1 then pad = (@csize)(width - 1) end
+      if width > (@cint)(field) then pad = (@csize)(width) - field end
       if not left_align then written = written + emit_padding(stream, 32, pad) end
       if emit_bytes(stream, (@pointer)(&encoded[0]), encoded_length) ~= encoded_length then
         stream_unlock(stream)
@@ -4632,6 +4681,20 @@ local function vfprintf(stream: *FILE, format: *const [0]cchar, arguments: cvali
   return result
 end
 
+-- These private, write-only destinations never use FILE's internal 4 KiB
+-- buffer, conversion state, stream list or locks. See write_bytes and
+-- stream_lock for the three negative descriptors accepted here.
+local function format_sink(stream: *FILE, fd: cint, flags: cuint,
+    buffer: *byte, size: csize): void <inline>
+  stream.fd = fd
+  stream.flags = WRITABLE | flags
+  stream.orientation = -1
+  stream.read_position = 0
+  stream.write_length = 0
+  stream.buffer_size = size
+  stream.user_buffer = buffer
+end
+
 local function nelibc_vfprintf_host(host_stream: pointer,
     format: *const [0]cchar, arguments: cvalist): cint
     <cexport, codename 'nelibc_vfprintf_host'>
@@ -4639,9 +4702,8 @@ local function nelibc_vfprintf_host(host_stream: pointer,
     nelibc_errno_location()[0] = 22 -- EINVAL
     return -1
   end
-  local stream: FILE = {
-    fd = -6, flags = WRITABLE, user_buffer = (@*byte)(host_stream)
-  }
+  local stream: FILE <noinit>
+  format_sink(&stream, -6, 0, (@*byte)(host_stream), 0)
   return vfprintf(&stream, format, arguments)
 end
 
@@ -4670,7 +4732,9 @@ end
 
 local function vdprintf(fd: cint, format: *const [0]cchar, arguments: cvalist): cint <cexport, codename 'vdprintf'>
   local format: *[0]cchar = (@*[0]cchar)(format)
-  local stream: FILE = {fd = -3, flags = WRITABLE, read_position = (@csize)(fd)}
+  local stream: FILE <noinit>
+  format_sink(&stream, -3, 0, nilptr, 0)
+  stream.read_position = (@csize)(fd)
   return vfprintf(&stream, format, arguments)
 end
 
@@ -4689,7 +4753,8 @@ local function vsnprintf(buffer: *[0]cchar, size: csize, format: *const [0]cchar
     nelibc_errno_location()[0] = 22 -- EINVAL
     return -1
   end
-  local stream: FILE = {fd = -2, flags = WRITABLE, buffer_size = size, user_buffer = (@*byte)(buffer)}
+  local stream: FILE <noinit>
+  format_sink(&stream, -2, 0, (@*byte)(buffer), size)
   local result: cint = vfprintf(&stream, format, arguments)
   if size ~= 0 then
     local terminator: csize = stream.write_length
@@ -4711,7 +4776,8 @@ local function format_wide_output(format: *const [0]cint, arguments: cvalist,
   -- Count with the same wide rules as the writing pass below: a %s precision
   -- counted in bytes here would undersize the buffer for "%.1s" of a
   -- two-byte character, and the terminator would land past its end.
-  local count_stream: FILE = {fd = -2, flags = WRITABLE | FORMAT_COUNT_ONLY | WIDE_FORMAT}
+  local count_stream: FILE <noinit>
+  format_sink(&count_stream, -2, FORMAT_COUNT_ONLY | WIDE_FORMAT, nilptr, 0)
   local count_arguments: cvalist
   va_copy(count_arguments, arguments)
   local byte_count: cint = vfprintf(&count_stream, (@cstring)(format_bytes), count_arguments)
@@ -4728,10 +4794,8 @@ local function format_wide_output(format: *const [0]cint, arguments: cvalist,
     nelibc_errno_location()[0] = 12 -- ENOMEM
     return false
   end
-  local output_stream: FILE = {
-    fd = -2, flags = WRITABLE | WIDE_FORMAT,
-    buffer_size = allocation_size, user_buffer = (@*byte)(output_bytes)
-  }
+  local output_stream: FILE <noinit>
+  format_sink(&output_stream, -2, WIDE_FORMAT, (@*byte)(output_bytes), allocation_size)
   local write_arguments: cvalist
   va_copy(write_arguments, arguments)
   local byte_result: cint = vfprintf(&output_stream, (@cstring)(format_bytes), write_arguments)
@@ -5139,8 +5203,6 @@ local function rewind(stream: *FILE): void <cexport, codename 'rewind'>
   fseek(stream, 0, 0)
   clearerr(stream)
 end
-
-local function nelibc_strerror(errnum: cint): *[0]cchar <cimport> end
 
 local function perror(prefix: *const [0]cchar): void <cexport, codename 'perror'>
   local prefix: *[0]cchar = (@*[0]cchar)(prefix)

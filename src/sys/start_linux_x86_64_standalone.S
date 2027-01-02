@@ -17,7 +17,8 @@ _start:
   leaq 8(%r12), %r12
   jne .Lskip_envp
   movq %r12, %rdi
-  call nelibc_init_auxv
+  movq 8(%rsp), %rsi           # argv[0], or NULL if argc is zero
+  call nelibc_init_process
   xorq %r13, %r13              # program header address
   xorq %r14, %r14              # program header count
 .Lauxv:

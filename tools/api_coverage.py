@@ -27,6 +27,8 @@ HOST_DELEGATED = {
     for name in (
         "at_quick_exit", "quick_exit",
         "glob", "globfree", "ftw", "nftw",
+        "warn", "warnx", "vwarn", "vwarnx", "err", "errx", "verr", "verrx",
+        "openlog", "closelog", "syslog", "vsyslog", "setlogmask",
         "__libc_current_sigrtmin", "__libc_current_sigrtmax", "bsd_signal",
         "psiginfo", "psignal", "sigqueue", "sighold", "sigignore",
         "siginterrupt", "sigpause", "sigrelse", "sigset",

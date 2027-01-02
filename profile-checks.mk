@@ -74,7 +74,30 @@ $(SIGNAL_API_SMOKES): include/signal.h
 smoke-signal-api: $(SIGNAL_API_SMOKES)
 	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
 
-smoke-matrix: smoke-standalone-api smoke-signal-api
+DIAGNOSTIC_HEADERS := include/err.h include/errno.h include/syslog.h include/sys/syslog.h
+DIAGNOSTIC_WRAP := -Wl,--wrap=connect,--wrap=open,--wrap=send
+DIAGNOSTIC_SMOKES := $(addprefix $(CHECK_DIR)/diagnostics_smoke-,$(CHECK_STATIC))
+$(DIAGNOSTIC_SMOKES): $(DIAGNOSTIC_HEADERS)
+$(DIAGNOSTIC_SMOKES): private CHECK_FLAGS += $(DIAGNOSTIC_WRAP)
+.PHONY: smoke-diagnostics
+smoke-diagnostics: $(DIAGNOSTIC_SMOKES)
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+FORMAT_BOUNDS := $(addprefix $(CHECK_DIR)/format_bounds_smoke-,$(CHECK_PROFILES))
+$(FORMAT_BOUNDS): include/stdio.h include/nelibc_stdio_standalone.h
+.PHONY: smoke-format-bounds
+smoke-format-bounds: $(FORMAT_BOUNDS)
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+smoke-matrix: smoke-standalone-api smoke-signal-api smoke-diagnostics smoke-format-bounds
+
+DIAGNOSTIC_PROFILES := host-gcc host-musl $(CHECK_STATIC)
+DIAGNOSTIC_BENCH := $(addprefix $(CHECK_DIR)/diagnostics_bench-,$(DIAGNOSTIC_PROFILES))
+$(DIAGNOSTIC_BENCH): tools/profile_bench.h $(DIAGNOSTIC_HEADERS)
+.PHONY: diagnostics-shootout
+diagnostics-shootout: $(DIAGNOSTIC_BENCH) tools/profile_shootout.py
+	python3 tools/profile_shootout.py --out $(OUT)/diagnostics-shootout.csv \
+		$(foreach p,$(DIAGNOSTIC_PROFILES),$(p)=$(CHECK_DIR)/diagnostics_bench-$(p))
 
 SIGNAL_PROFILES := host-gcc host-musl $(CHECK_STATIC)
 SIGNAL_BENCH := $(addprefix $(CHECK_DIR)/signal_bench-,$(SIGNAL_PROFILES))

@@ -12,6 +12,20 @@ static int secure = 1;
 static const nelibc_auxv_t *common[AT_EXECFN + 1];
 static unsigned long last_type;
 
+/* Keep the caller-selected name even when it differs from AT_EXECFN.
+ * The initial stack owns both strings for the lifetime of the program. */
+char *program_invocation_name;
+char *program_invocation_short_name;
+
+void nelibc_init_process(const nelibc_auxv_t *vector, char *argv0)
+{
+  program_invocation_name = program_invocation_short_name = argv0;
+  if (argv0)
+    for (char *p = argv0; *p; ++p)
+      if (*p == '/') program_invocation_short_name = p + 1;
+  nelibc_init_auxv(vector);
+}
+
 /* Run once before constructors. On x86-64 this also precedes TLS setup,
  * so do not touch errno or call functions that depend on libc startup. */
 void nelibc_init_auxv(const nelibc_auxv_t *vector)

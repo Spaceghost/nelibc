@@ -3,12 +3,16 @@
  * Linux entry point (src/sys/start_linux_x86_64_standalone.S), which parsed
  * the ELF auxiliary vector and issued its own syscalls. */
 #include "nelibc_host.h"
+#include <string.h>
 
 #define NELIBC_HOST_EINVAL 22
 #define NELIBC_HOST_ENOMEM 12
 
 /* Declared extern by environment_adapter.c and the Linux start files. */
 char **environ;
+/* Host archives replace auxv_linux.o along with the Linux entry point. */
+char *program_invocation_name;
+char *program_invocation_short_name;
 
 static char *nelibc_host_empty_environment[1];
 static const nelibc_host *nelibc_host_table;
@@ -141,6 +145,9 @@ void nelibc_host_run(const nelibc_host *host,
     argv = no_arguments;
     argc = 0;
   }
+  program_invocation_name = argc > 0 ? argv[0] : NULL;
+  char *slash = program_invocation_name ? strrchr(program_invocation_name, '/') : NULL;
+  program_invocation_short_name = slash ? slash + 1 : program_invocation_name;
   exit(main(argc, argv, environ));
   for (;;) {
   }

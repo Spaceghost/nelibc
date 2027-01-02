@@ -1,0 +1,90 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<stdio.h>'
+
+require 'C.stdarg'
+
+local program_invocation_short_name: *[0]cchar <cimport>
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function nelibc_strerror(errnum: cint): *[0]cchar <cimport> end
+local stderr: pointer <cimport,nodecl>
+local function flockfile(stream: pointer): void <cimport,nodecl> end
+local function funlockfile(stream: pointer): void <cimport,nodecl> end
+local function fputs(text: *const [0]cchar, stream: pointer): cint <cimport,nodecl> end
+local function fputc(ch: cint, stream: pointer): cint <cimport,nodecl> end
+local function vfprintf(stream: pointer, format: *const [0]cchar, args: cvalist): cint <cimport,nodecl> end
+local function exit(status: cint): void <cimport> end
+local function pthread_setcancelstate(state: cint, old: *cint): cint <cimport> end
+
+-- Lock the entire line, even when the caller already has stderr locked.
+-- errno describes the caller's failure, even if output also fails.
+local function report(format: *const [0]cchar, args: cvalist, with_error: boolean): void
+  local slot = nelibc_errno_location()
+  local saved = slot[0]
+  local stream = stderr
+  local state: cint = 0
+  pthread_setcancelstate(1, &state) -- PTHREAD_CANCEL_DISABLE
+  flockfile(stream)
+  if program_invocation_short_name ~= nilptr then
+    fputs(program_invocation_short_name, stream)
+    fputs(': ', stream)
+  end
+  if format ~= nilptr then
+    slot[0] = saved
+    vfprintf(stream, format, args)
+    if with_error then fputs(': ', stream) end
+  end
+  if with_error then fputs(nelibc_strerror(saved), stream) end
+  fputc(10, stream)
+  funlockfile(stream)
+  pthread_setcancelstate(state, nilptr)
+  slot[0] = saved
+end
+
+local function vwarn(format: *const [0]cchar, args: cvalist): void <cexport, codename 'vwarn'>
+  report(format, args, true)
+end
+
+local function vwarnx(format: *const [0]cchar, args: cvalist): void <cexport, codename 'vwarnx'>
+  report(format, args, false)
+end
+
+local function warn(format: *const [0]cchar, ...: cvarargs): void <cexport, codename 'warn'>
+  local args: cvalist
+  C.va_start(args, format)
+  vwarn(format, args)
+  C.va_end(args)
+end
+
+local function warnx(format: *const [0]cchar, ...: cvarargs): void <cexport, codename 'warnx'>
+  local args: cvalist
+  C.va_start(args, format)
+  vwarnx(format, args)
+  C.va_end(args)
+end
+
+local function verr(status: cint, format: *const [0]cchar, args: cvalist): void <cexport, codename 'verr'>
+  vwarn(format, args)
+  exit(status)
+end
+
+local function verrx(status: cint, format: *const [0]cchar, args: cvalist): void <cexport, codename 'verrx'>
+  vwarnx(format, args)
+  exit(status)
+end
+
+local function err(status: cint, format: *const [0]cchar, ...: cvarargs): void <cexport, codename 'err'>
+  local args: cvalist
+  C.va_start(args, format)
+  vwarn(format, args)
+  C.va_end(args)
+  exit(status)
+end
+
+local function errx(status: cint, format: *const [0]cchar, ...: cvarargs): void <cexport, codename 'errx'>
+  local args: cvalist
+  C.va_start(args, format)
+  vwarnx(format, args)
+  C.va_end(args)
+  exit(status)
+end

@@ -107,7 +107,7 @@ int nelibc_boot_linux_aarch64(int argc, char **argv, char **envp) {
   struct nelibc_aarch64_tls tls;
   const Elf64_auxv_t *auxv = (const Elf64_auxv_t *)(end + 1);
 #ifdef NELIBC_STANDALONE
-  nelibc_init_auxv(auxv);
+  nelibc_init_process(auxv, argv[0]);
 #endif
   if (find_tls_template(auxv) ||
       nelibc_aarch64_allocate_tls(&tls)) return 127;

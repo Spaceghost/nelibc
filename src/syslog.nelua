@@ -1,0 +1,262 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+require 'C.stdarg'
+## cinclude '<stdio.h>'
+## cinclude '<time.h>'
+## cinclude '<stdlib.h>'
+## cinclude '<fcntl.h>'
+## cinclude '<syslog.h>'
+## cinclude '<sys/un.h>'
+## cinclude '<errno.h>'
+
+local LOG_USER: cint <const,cimport,nodecl>
+local LOG_PRIMASK: cint <const,cimport,nodecl>
+local LOG_FACMASK: cint <const,cimport,nodecl>
+local LOG_PID: cint <const,cimport,nodecl>
+local LOG_NDELAY: cint <const,cimport,nodecl>
+local LOG_CONS: cint <const,cimport,nodecl>
+local LOG_PERROR: cint <const,cimport,nodecl>
+local AF_UNIX: cint <const,cimport,nodecl>
+local SOCK_DGRAM: cint <const,cimport,nodecl>
+local SOCK_STREAM: cint <const,cimport,nodecl>
+local SOCK_CLOEXEC: cint <const,cimport,nodecl>
+local MSG_NOSIGNAL: cint <const,cimport,nodecl>
+local F_DUPFD_CLOEXEC: cint <const,cimport,nodecl>
+local O_WRONLY: cint <const,cimport,nodecl>
+local O_NOCTTY: cint <const,cimport,nodecl>
+local O_NONBLOCK: cint <const,cimport,nodecl>
+local O_CLOEXEC: cint <const,cimport,nodecl>
+local EINTR: cint <const,cimport,nodecl>
+local EPROTOTYPE: cint <const,cimport,nodecl>
+
+local Address: type <cimport,nodecl,ctypedef,codename 'sockaddr_un'> = @record{
+  sun_family: cushort, sun_path: [108]cchar
+}
+local Tm: type <cimport,nodecl,ctypedef,codename 'tm'> = @record{
+  tm_sec: cint, tm_min: cint, tm_hour: cint, tm_mday: cint, tm_mon: cint,
+  tm_year: cint, tm_wday: cint, tm_yday: cint, tm_isdst: cint, tm_gmtoff: clong, tm_zone: pointer
+}
+
+local program_invocation_short_name: *[0]cchar <cimport>
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function nelibc_atomic_load_int(word: *cint): cint <cimport> end
+local function nelibc_atomic_exchange_int(word: *cint, value: cint): cint <cimport> end
+local function pthread_setcancelstate(state: cint, old: *cint): cint <cimport> end
+local function time(timer: *clong): clong <cimport> end
+local function localtime_r(timer: *clong, result: *Tm): *Tm <cimport,nodecl> end
+local function getpid(): cint <cimport> end
+local function socket(domain: cint, kind: cint, protocol: cint): cint <cimport,nodecl> end
+local function connect(fd: cint, addr: pointer, length: cuint): cint <cimport,nodecl> end
+local function send(fd: cint, data: pointer, size: csize, flags: cint): clong <cimport,nodecl> end
+local function fcntl(fd: cint, command: cint, arg: cint): cint <cimport,nodecl> end
+local function open(path: *const [0]cchar, flags: cint): cint <cimport,nodecl> end
+local function close(fd: cint): cint <cimport> end
+local function write(fd: cint, buf: *const void, size: csize): clong <cimport> end
+local function malloc(size: csize): pointer <cimport,nodecl> end
+local function free(ptr: pointer): void <cimport,nodecl> end
+local function snprintf(buf: *[0]cchar, size: csize, format: *const [0]cchar, ...: cvarargs): cint <cimport,nodecl> end
+local function vsnprintf(buf: *[0]cchar, size: csize, format: *const [0]cchar, args: cvalist): cint <cimport,nodecl> end
+
+-- The mask can reject a message without opening a socket, formatting
+-- arguments or waiting for a writer. The other settings and the connection
+-- belong to the process. Protect them through delivery and across fork.
+local mask: cint = 255
+local facility: cint = 8 -- LOG_USER
+local options: cint = 0
+local ident: *const [0]cchar = nilptr
+local channel: cint = -1
+local stream: boolean = false
+local function log_lock(): void <cimport 'nelibc_syslog_lock'> end
+local function log_unlock(): void <cimport 'nelibc_syslog_unlock'> end
+
+local function setlogmask(value: cint): cint <cexport, codename 'setlogmask'>
+  if value == 0 then return nelibc_atomic_load_int(&mask) end
+  return nelibc_atomic_exchange_int(&mask, value)
+end
+
+local function disconnect(): void
+  if channel >= 0 then close(channel) end
+  channel = -1
+end
+
+local function open_channel(): boolean
+  if channel >= 0 then return true end
+  local address: Address = {}
+  address.sun_family = (@cushort)(AF_UNIX)
+  local path: *const [0]cchar = '/dev/log'
+  for i=0,8 do address.sun_path[i] = path[i] end
+  local kind = SOCK_DGRAM
+  while true do
+    local fd = socket(AF_UNIX, kind | SOCK_CLOEXEC, 0)
+    if fd < 0 then return false end
+    -- A daemon may start with any or all of its standard descriptors closed.
+    if fd < 3 then
+      local moved = fcntl(fd, F_DUPFD_CLOEXEC, 3)
+      close(fd)
+      if moved < 0 then return false end
+      fd = moved
+    end
+    if connect(fd, (@pointer)(&address), #Address) == 0 then
+      channel = fd
+      stream = kind == SOCK_STREAM
+      return true
+    end
+    local failure = nelibc_errno_location()[0]
+    close(fd)
+    if kind ~= SOCK_DGRAM or failure ~= EPROTOTYPE then return false end
+    kind = SOCK_STREAM
+  end
+end
+
+local function openlog(tag: *const [0]cchar, flags: cint, group: cint): void <cexport, codename 'openlog'>
+  local slot = nelibc_errno_location()
+  local saved = slot[0]
+  local state: cint = 0
+  pthread_setcancelstate(1, &state)
+  log_lock()
+  ident = tag
+  options = flags
+  if group ~= 0 and (group & ~LOG_FACMASK) == 0 then facility = group end
+  if (flags & LOG_NDELAY) ~= 0 then open_channel() end
+  log_unlock()
+  pthread_setcancelstate(state, nilptr)
+  slot[0] = saved
+end
+
+local function closelog(): void <cexport, codename 'closelog'>
+  local slot = nelibc_errno_location()
+  local saved = slot[0]
+  local state: cint = 0
+  pthread_setcancelstate(1, &state)
+  log_lock()
+  disconnect()
+  ident = nilptr
+  options = 0
+  facility = LOG_USER
+  log_unlock()
+  pthread_setcancelstate(state, nilptr)
+  slot[0] = saved
+end
+
+-- Unix stream receivers delimit records with a zero byte. Datagram
+-- receivers get the text alone. Never replay a partially written stream.
+local function deliver(data: *[0]cchar, size: csize): boolean
+  for attempt=1,2 do
+    if not open_channel() then return false end
+    local remaining = size
+    if stream then remaining = remaining + 1 end
+    local offset: csize = 0
+    while remaining > 0 do
+      local sent = send(channel, &data[offset], remaining, MSG_NOSIGNAL)
+      if sent < 0 and nelibc_errno_location()[0] == EINTR then continue end
+      if sent <= 0 then break end
+      remaining = remaining - (@csize)(sent)
+      offset = offset + (@csize)(sent)
+      if not stream then break end
+    end
+    if remaining == 0 then return true end
+    disconnect()
+    if offset ~= 0 then break end
+  end
+  return false
+end
+
+local function write_line(fd: cint, data: *[0]cchar, size: csize, console: boolean): void
+  if size > 0 and data[size-1] == 10 then size = size - 1 end
+  if console then
+    data[size] = 13
+    size = size + 1
+  end
+  data[size] = 10
+  size = size + 1
+  local offset: csize = 0
+  while offset < size do
+    local n = write(fd, &data[offset], size - offset)
+    if n < 0 and nelibc_errno_location()[0] == EINTR then continue end
+    if n <= 0 then break end
+    offset = offset + (@csize)(n)
+  end
+end
+
+-- The timestamp is the local syslog form even in non-English locales.
+local function log_record(priority: cint, stamp: *Tm, format: *const [0]cchar,
+    args: cvalist, saved: cint): void
+  if (priority & LOG_FACMASK) == 0 then priority = priority | facility end
+  local tag: *const [0]cchar = ident
+  if tag == nilptr then tag = program_invocation_short_name end
+  if tag == nilptr then tag = '' end
+  local months: *const [0]cchar = 'JanFebMarAprMayJunJulAugSepOctNovDec'
+  local small: [1024]cchar <noinit>
+  local buffer: *[0]cchar = (@*[0]cchar)(&small)
+  local capacity: csize = #small
+  local heap: pointer = nilptr
+  -- There is room for the terminator and, for the console, CRLF.
+  for attempt=1,2 do
+    local header = snprintf(buffer, capacity, '<%d>%.3s %2d %02d:%02d:%02d ',
+      priority, &months[stamp.tm_mon*3], stamp.tm_mday, stamp.tm_hour, stamp.tm_min, stamp.tm_sec)
+    if header < 0 or (@csize)(header) >= capacity then break end
+    local prefix: cint
+    local start = (@*[0]cchar)(&buffer[header])
+    if (options & LOG_PID) ~= 0 then
+      prefix = snprintf(start, capacity - (@csize)(header), '%s[%d]: ', tag, getpid())
+    else
+      prefix = snprintf(start, capacity - (@csize)(header), '%s: ', tag)
+    end
+    if prefix < 0 then break end
+    local used = (@csize)(header) + (@csize)(prefix)
+    local available: csize = 0
+    local body: *[0]cchar = nilptr
+    if used < capacity then
+      body = (@*[0]cchar)(&buffer[used])
+      available = capacity - used
+    end
+    nelibc_errno_location()[0] = saved
+    local n = vsnprintf(body, available, format, args)
+    if n < 0 then break end
+    local size = used + (@csize)(n)
+    if size + 2 <= capacity then
+      local sent = deliver(buffer, size)
+      local text_size = size - (@csize)(header)
+      if (options & LOG_PERROR) ~= 0 then write_line(2, start, text_size, false) end
+      if not sent and (options & LOG_CONS) ~= 0 then
+        local fd = open('/dev/console', O_WRONLY | O_NOCTTY | O_NONBLOCK | O_CLOEXEC)
+        if fd >= 0 then
+          write_line(fd, start, text_size, true)
+          close(fd)
+        end
+      end
+      break
+    end
+    if heap ~= nilptr then break end
+    capacity = size + 2
+    heap = malloc(capacity)
+    if heap == nilptr then break end
+    buffer = (@*[0]cchar)(heap)
+  end
+  if heap ~= nilptr then free(heap) end
+end
+
+local function vsyslog(priority: cint, format: *const [0]cchar, args: cvalist): void <cexport, codename 'vsyslog'>
+  if format == nilptr or (priority & ~(LOG_FACMASK | LOG_PRIMASK)) ~= 0 then return end
+  if (nelibc_atomic_load_int(&mask) & (1_cint << (priority & LOG_PRIMASK))) == 0 then return end
+  local slot = nelibc_errno_location()
+  local saved = slot[0]
+  local state: cint = 0
+  pthread_setcancelstate(1, &state) -- PTHREAD_CANCEL_DISABLE
+  local now = time(nilptr)
+  local stamp: Tm = {}
+  localtime_r(&now, &stamp)
+  log_lock()
+  log_record(priority, &stamp, format, args, saved)
+  log_unlock()
+  pthread_setcancelstate(state, nilptr)
+  slot[0] = saved
+end
+
+local function syslog(priority: cint, format: *const [0]cchar, ...: cvarargs): void <cexport, codename 'syslog'>
+  local args: cvalist
+  C.va_start(args, format)
+  vsyslog(priority, format, args)
+  C.va_end(args)
+end

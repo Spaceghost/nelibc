@@ -10,6 +10,7 @@ typedef Elf64_auxv_t nelibc_auxv_t;
 #endif
 
 void nelibc_init_auxv(const nelibc_auxv_t *vector);
+void nelibc_init_process(const nelibc_auxv_t *vector, char *argv0);
 const nelibc_auxv_t *nelibc_find_auxv(unsigned long type);
 
 #endif

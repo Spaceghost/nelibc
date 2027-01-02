@@ -153,7 +153,8 @@ MUSL_STDIO_WRAP_FLAGS ?= -Wl,-u,nelibc_hybrid_free -Wl,--wrap=fread -Wl,--wrap=f
 # Keep address conversion, DNS parsing and compression independently linkable.
 NETWORK_MODULES := inet dns_records dns_comp
 PATH_MODULES := glob ftw
-standalone-objs = $(addprefix $(OUT)/,$(addsuffix -standalone-$(1).o,$(NETWORK_MODULES) $(PATH_MODULES)))
+STANDALONE_MODULES := $(NETWORK_MODULES) $(PATH_MODULES) err syslog
+standalone-objs = $(addprefix $(OUT)/,$(addsuffix -standalone-$(1).o,$(STANDALONE_MODULES)))
 network-objs = $(addprefix $(OUT)/,$(addsuffix -$(1).o,$(NETWORK_MODULES)))
 GLIBC_NETWORK_FLAGS := -D NELIBC_GLIBC_ETHER=true -D NELIBC_GLIBC_RESOLV=true
 $(call network-objs,zig): $(OUT)/%-zig.o: src/%.nelua | $(OUT)
@@ -164,12 +165,17 @@ $(call network-objs,zig-musl): $(OUT)/%-zig-musl.o: src/%.nelua | $(OUT)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $@ $<
 $(call network-objs,tcc): $(OUT)/%-tcc.o: src/%.nelua | $(OUT)
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin $(GLIBC_NETWORK_FLAGS) -o $@ $<
+# These modules import the standalone stdio declarations and stderr macro.
+DIAGNOSTIC_OBJECTS := $(foreach p,standalone-gcc standalone-zig standalone-tcc aarch64-gcc,$(addprefix $(OUT)/,$(addsuffix -$(p).o,err syslog)))
+$(DIAGNOSTIC_OBJECTS): include/stdio.h include/nelibc_stdio_standalone.h
+$(DIAGNOSTIC_OBJECTS): private STANDALONE_HEADERS := -DNELIBC_STANDALONE -Iinclude
+$(OUT)/err-aarch64-gcc.o $(OUT)/syslog-aarch64-gcc.o: private AARCH64_NELUA_FLAGS += -Iinclude
 $(call standalone-objs,zig): $(OUT)/%-standalone-zig.o: src/%.nelua | $(OUT)
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $@ $<
+	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector $(STANDALONE_HEADERS)' -o $@ $<
 $(call standalone-objs,gcc): $(OUT)/%-standalone-gcc.o: src/%.nelua | $(OUT)
-	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns' -o $@ $<
+	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns $(STANDALONE_HEADERS)' -o $@ $<
 $(call standalone-objs,tcc): $(OUT)/%-standalone-tcc.o: src/%.nelua | $(OUT)
-	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $@ $<
+	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector $(STANDALONE_HEADERS)' -o $@ $<
 
 $(foreach p,standalone-gcc standalone-zig standalone-tcc aarch64-gcc,$(addprefix $(OUT)/,$(addsuffix -$(p).o,$(PATH_MODULES)))): src/fs_types.nelua src/path_buffer.nelua
 
@@ -658,7 +664,7 @@ AARCH64_STDIO_ADAPTERS := $(addprefix $(OUT)/,$(addsuffix -aarch64-gcc.o,\
 	stdio_lock_standalone stdio_startup_stub stdio_varargs))
 
 AARCH64_LIBC_NELUA_OBJECTS := $(addprefix $(OUT)/,$(addsuffix -aarch64-gcc.o,\
-	string_locale_standalone $(NETWORK_MODULES) $(PATH_MODULES) search_standalone regex_standalone pwd_standalone \
+	string_locale_standalone $(STANDALONE_MODULES) search_standalone regex_standalone pwd_standalone \
 	termios_standalone wordexp_standalone crypt_standalone extras_standalone \
 	iconv_standalone spawn_standalone))
 STANDALONE_ADAPTERS := auxv_linux netdb netdb_dns netdb_files netdb_legacy netif ifaddrs inet_globals pty_standalone
@@ -708,7 +714,11 @@ $(OUT)/uchar-aarch64-gcc: tools/uchar_smoke.c include/uchar.h include/nelibc_mbs
 $(OUT)/dirent-aarch64-gcc: tools/dirent_aarch64_smoke.c
 $(OUT)/paths-aarch64-gcc: tools/paths_smoke.c include/glob.h include/ftw.h
 $(OUT)/signal-api-aarch64-gcc: tools/signal_api_smoke.c include/signal.h
+$(OUT)/diagnostics-aarch64-gcc: tools/diagnostics_smoke.c $(DIAGNOSTIC_HEADERS)
+$(OUT)/diagnostics-aarch64-gcc: private AARCH64_NELUA_FLAGS += $(DIAGNOSTIC_WRAP)
+$(OUT)/format-bounds-aarch64-gcc: tools/format_bounds_smoke.c include/nelibc_stdio_standalone.h
 $(OUT)/binary128-stdio-aarch64-gcc: tools/binary128_stdio_smoke.c
+$(OUT)/diagnostics-aarch64-gcc $(OUT)/format-bounds-aarch64-gcc \
 $(OUT)/binary128-stdio-aarch64-gcc $(OUT)/dirent-aarch64-gcc $(OUT)/auxv-aarch64-gcc $(OUT)/paths-aarch64-gcc \
 	$(OUT)/integer-aarch64-gcc $(OUT)/dns-name-aarch64-gcc $(OUT)/dns-packet-aarch64-gcc $(OUT)/socket-aarch64-gcc \
 	$(OUT)/threads-aarch64-gcc $(OUT)/stdio-ext-aarch64-gcc $(OUT)/tmpfile-aarch64-gcc $(OUT)/signal-api-aarch64-gcc \
@@ -716,7 +726,7 @@ $(OUT)/binary128-stdio-aarch64-gcc $(OUT)/dirent-aarch64-gcc $(OUT)/auxv-aarch64
 	$(AARCH64_CC) -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -no-pie \
 		-DNELIBC_STANDALONE -Iinclude -nostdlib -static -Wl,-u,_start,-e,_start,--gc-sections $(filter %.c,$^) $(filter %.a,$^) -lgcc -o $@
 
-AARCH64_ARCHIVE_SMOKES := $(addsuffix -aarch64-gcc,auxv dirent paths signal-api threads integer dns-name dns-packet socket stdio-ext tmpfile uchar quick-exit)
+AARCH64_ARCHIVE_SMOKES := $(addsuffix -aarch64-gcc,auxv diagnostics dirent paths signal-api threads integer dns-name dns-packet socket stdio-ext format-bounds tmpfile uchar quick-exit)
 .PHONY: $(addprefix smoke-,$(AARCH64_ARCHIVE_SMOKES))
 $(addprefix smoke-,$(AARCH64_ARCHIVE_SMOKES)): smoke-%: $(OUT)/%
 	@undefined=$$($(NM) -u $<) && test -z "$$undefined"
