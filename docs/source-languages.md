@@ -85,7 +85,8 @@ with `sha256sum path/to/file`. Remove the entry when the file goes away.
 A register entry cannot authorize a C file in `src/`.
 
 The smoke matrix and Fedora CI run this check. It scans the working tree
-including untracked files under `src/` and `include/`, checks tracked
+including untracked files under `src/` and `include/`. It rejects C inputs
+and direct C emission under `examples/` and `benchmarks/`. It checks tracked
 artifact names and looks for direct C emission, foreign compiler directives,
 unreviewed ABI annotations and C source injection in Make recipes.
 It recognizes literal system includes and the two modules that construct

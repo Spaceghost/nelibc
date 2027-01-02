@@ -122,9 +122,25 @@ class RuntimeSources(unittest.TestCase):
         self.module.symlink_to("../include/main.h")
         self.assertIn("symlink", self.errors())
 
+    def test_caller_sources(self):
+        for folder in ("examples", "benchmarks/comparison"):
+            location = self.root / folder
+            location.mkdir(parents=True)
+            source = location / "main.nelua"
+            source.write_text("## cinclude '<math.h>'\n")
+            self.assertFalse(self.errors())
+            source.write_text("## cemit 'return 1;'\n")
+            self.assertIn("unreviewed compiler directive", self.errors())
+            source.unlink()
+            for ext in (".c", ".C", ".h", ".inc", ".cpp"):
+                extra = source.with_suffix(ext)
+                extra.touch()
+                self.assertIn("write the caller in Nelua", self.errors())
+                extra.unlink()
+
     def test_generated_files_do_not_belong_in_git(self):
         errors = []
-        check_paths(["src/bridge.S", "tools/consumer.c", "benchmarks/bench.S", "examples/hello.c"], errors)
+        check_paths(["src/bridge.S", "tools/consumer.c", "benchmarks/bench.S", "examples/hello.nelua"], errors)
         self.assertFalse(errors)
         check_paths(["src/bridge.c", "outside.c", "tools/__pycache__/scan.pyc", "examples/test.o"], errors)
         self.assertEqual(len(errors), 4)

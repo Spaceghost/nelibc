@@ -21,6 +21,9 @@ SYSTEM_HEADERS = {
     "errno.h", "fcntl.h", "float.h", "langinfo.h", "limits.h", "locale.h",
     "pthread.h", "stdio.h", "stdlib.h", "string.h", "sys/un.h", "syslog.h", "time.h", "wchar.h",
 }
+CALLER_HEADERS = SYSTEM_HEADERS | {
+    "dlfcn.h", "err.h", "math.h", "monetary.h", "nelibc_alloc.h", "nl_types.h", "stdint.h",
+}
 INCLUDE = re.compile(r"""##\s*cinclude\s+(['"])<([^<>]+)>\1""")
 FOREIGN = re.compile(
     r"\b(?:cinclude|cemit\w*|csource\w*|cfile\w*|cdefine\w*|linklib\w*|linkflags|"
@@ -95,7 +98,8 @@ def check_nelua(name, text, errors):
         if not FOREIGN.search(line):
             continue
         match = INCLUDE.fullmatch(line)
-        if match and match[2] in SYSTEM_HEADERS:
+        headers = CALLER_HEADERS if name.startswith(("benchmarks/", "examples/")) else SYSTEM_HEADERS
+        if match and match[2] in headers:
             continue
         if name in {"src/sys/linux_armv7.nelua", "src/sys/arm_tls.nelua"} and match and match[2] in {
             "asm/unistd.h", "asm/sockios.h"
@@ -119,8 +123,30 @@ def check_paths(names, errors):
                 errors.append(f"{name}: unexpected native source outside runtime or consumers")
 
 
+def check_callers(root, errors):
+    # Include new files and source tarballs. Historical benchmark data may
+    # contain assembly candidates, but no C inputs belong in either tree.
+    for folder in ("examples", "benchmarks"):
+        for path in sorted((root / folder).rglob("*")):
+            name = path.relative_to(root).as_posix()
+            if path.is_symlink():
+                errors.append(f"{name}: caller symlink")
+            elif path.is_file() and path.suffix.lower() in {".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".inc"}:
+                errors.append(f"{name}: write the caller in Nelua and keep compiler output under OUT")
+            elif path.suffix == ".nelua" and path.is_file():
+                try:
+                    text = path.read_text(encoding="utf-8")
+                except UnicodeDecodeError:
+                    text = "\0"
+                if "\0" in text:
+                    errors.append(f"{name}: binary data in a source file")
+                    continue
+                check_nelua(name, text, errors)
+
+
 def inspect(root):
     errors, sources = [], []
+    check_callers(root, errors)
     entries = read_register(root, errors)
     totals = {name: {"files": 0, "lines": 0} for name in TOTALS}
     for folder in ("src", "include"):
