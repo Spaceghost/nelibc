@@ -3,21 +3,15 @@
 #ifdef NELIBC_STANDALONE
 #include <sys/types.h>
 
-static inline unsigned int __nelibc_dev_major(dev_t device)
-{
-  return ((device >> 8) & 0xfffu) | ((device >> 32) & 0xfffff000u);
+#ifdef __cplusplus
+extern "C" {
+#endif
+unsigned int __nelibc_dev_major(dev_t device);
+unsigned int __nelibc_dev_minor(dev_t device);
+dev_t __nelibc_make_device(unsigned int maj, unsigned int min);
+#ifdef __cplusplus
 }
-
-static inline unsigned int __nelibc_dev_minor(dev_t device)
-{
-  return (device & 0xffu) | ((device >> 12) & 0xffffff00u);
-}
-
-static inline dev_t __nelibc_make_device(unsigned int maj, unsigned int min)
-{
-  return (min & 0xffu) | ((dev_t)(maj & 0xfffu) << 8) |
-         ((dev_t)(min & 0xffffff00u) << 12) | ((dev_t)(maj & 0xfffff000u) << 32);
-}
+#endif
 
 #define major(device) __nelibc_dev_major(device)
 #define minor(device) __nelibc_dev_minor(device)

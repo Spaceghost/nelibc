@@ -7910,3 +7910,27 @@ local function nelibc_cpowparts_l(x: clongdouble, y: clongdouble,
   local exp_imaginary = exponent_imaginary * log_real + exponent_real * log_imaginary
   nelibc_cexpl_parts(exp_real, exp_imaginary, real_out, imaginary_out)
 end
+
+-- TinyCC's comparison macros call these helpers because it lacks the
+-- unordered comparison builtins. Classify both operands before any
+-- floating-point comparison so a quiet NaN does not raise FE_INVALID.
+local function compare_f(x: cfloat, y: cfloat): cint <cexport, codename '__nelibc_comparef'>
+  if __fpclassifyf(x) == 0 or __fpclassifyf(y) == 0 then return 8 end
+  if x < y then return 1 end
+  if x > y then return 2 end
+  return 4
+end
+
+local function compare_d(x: cdouble, y: cdouble): cint <cexport, codename '__nelibc_compared'>
+  if __fpclassify(x) == 0 or __fpclassify(y) == 0 then return 8 end
+  if x < y then return 1 end
+  if x > y then return 2 end
+  return 4
+end
+
+local function compare_l(x: clongdouble, y: clongdouble): cint <cexport, codename '__nelibc_comparel'>
+  if __fpclassifyl(x) == 0 or __fpclassifyl(y) == 0 then return 8 end
+  if x < y then return 1 end
+  if x > y then return 2 end
+  return 4
+end

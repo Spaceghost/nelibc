@@ -93,6 +93,17 @@ class RuntimeSources(unittest.TestCase):
             header.write_text(source)
             self.assertIn("include/test.h", self.errors())
 
+    def test_header_helpers_are_declarations(self):
+        header = self.root / "include/macros.h"
+        header.write_text("void __nelibc_clear(void *set);\n#define CLEAR(set) __nelibc_clear(set)\n")
+        self.assertEqual("", self.errors())
+        header.write_text("#define CLEAR(set) \\\n do { (set)[0] = 0; } while (0)\n")
+        self.assertIn("statement macro", self.errors())
+        header.write_text("static inline int f(void) {return 0;}\n")
+        digest = hashlib.sha256(header.read_bytes()).hexdigest()
+        self.register.write_text(f"include/macros.h\tinline\t{digest}\tHelper\n")
+        self.assertIn("move the header function", self.errors())
+
     def test_build_recipes(self):
         recipe = self.root / "profile.mk"
         recipe.write_text("test: tools/consumer.c src/memory.nelua src/vector.S\n"

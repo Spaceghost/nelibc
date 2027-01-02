@@ -12,13 +12,15 @@
 
 #ifndef NELIBC_ASSERT_HELPER_H
 #define NELIBC_ASSERT_HELPER_H
-static inline void nelibc_assert_failure(const char *expression, const char *file,
-                                         int line, const char *function)
-{
-    fprintf(stderr, "%s:%d: %s: assertion failed: %s\n",
-            file, line, function, expression);
-    abort();
+#ifdef __cplusplus
+extern "C" {
+#endif
+void nelibc_assert_failure(const char *expression, const char *file,
+                            int line, const char *function);
+#ifdef __cplusplus
 }
+#endif
+
 #endif
 
 #define assert(...) ((void)((__VA_ARGS__) || \

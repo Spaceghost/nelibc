@@ -4,7 +4,7 @@ ARMV7_RUN ?=
 ARMV7_FLAGS := -U_FORTIFY_SOURCE -ffreestanding -fno-builtin -fno-stack-protector \
 	-fno-tree-loop-distribute-patterns -fno-pie -ffunction-sections -fdata-sections
 ARMV7_CFLAGS := -O2 -Wall -Wextra -Werror $(ARMV7_FLAGS) -DNELIBC_STANDALONE -Iinclude
-ARMV7_NELUA := $(addprefix $(OUT)/,$(addsuffix -armv7.o,memory string ctype $(NETWORK_MODULES) inet_globals auxv_linux getenv stdlib_int))
+ARMV7_NELUA := $(addprefix $(OUT)/,$(addsuffix -armv7.o,bitsets cmsg sysmacros memory string ctype $(NETWORK_MODULES) inet_globals auxv_linux getenv stdlib_int))
 ARMV7_SYSTEM := $(OUT)/boot-linux-armv7.o $(OUT)/linux-armv7.o $(OUT)/errno-armv7.o
 ARMV7_OBJS := $(OUT)/start-linux-armv7.o $(ARMV7_SYSTEM) $(ARMV7_NELUA)
 ARMV7_LIB := $(OUT)/libnelibc-standalone-armv7-gcc.a

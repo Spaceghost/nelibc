@@ -12,7 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 REGISTER = "tools/native-sources.tsv"
 LANGUAGE = {".nelua": "Nelua", ".S": "Assembly"}
-CATEGORIES = {".S": {"assembly"}, ".h": {"inline"}}
+CATEGORIES = {".S": {"assembly"}}
 # Keep the zero rows in machine-readable reports for comparisons with older trees.
 TOTALS = ("Nelua", "C", "Assembly", "Private header", "Public header")
 # Only literal system includes are allowed in the runtime. The declarations
@@ -159,16 +159,23 @@ def inspect(root):
                 declarations = re.sub(r"__attribute__\s*\(\((?:[^()]|\([^()]*\))*\)\)", "", declarations)
                 if NATIVE_INCLUDE.search(declarations):
                     errors.append(f"{name}: public header includes an implementation file")
-                if not HEADER_CODE.search(declarations):
-                    continue
+                if HEADER_CODE.search(declarations):
+                    errors.append(f"{name}: move the header function or assembly into src/")
+                # pthread_cleanup_push/pop open and close a caller-local scope.
+                # All other public macros should be declarations or expressions.
+                flat = declarations.replace("\\\n", " ")
+                for macro, body in re.findall(r"(?m)^\s*#\s*define\s+(\w+)(.*)$", flat):
+                    if macro not in {"pthread_cleanup_push", "pthread_cleanup_pop"} and re.search(
+                        r"\bdo\s*\{|\(\s*\{|\b(?:for|while)\s*\(", body
+                    ):
+                        errors.append(f"{name}: statement macro {macro} needs a Nelua implementation")
+                continue
             review = entries.pop(name, None)
             if review is None:
                 errors.append(f"{name}: missing from {REGISTER}")
                 continue
             category, digest, reason = review
             info.update(category=category, reason=reason)
-            if (category == "inline") != (folder == "include"):
-                errors.append(f"{name}: wrong header classification")
             if hashlib.sha256(raw).hexdigest() != digest:
                 errors.append(f"{name}: changed since native source review")
     for name in sorted(entries):

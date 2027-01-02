@@ -307,15 +307,10 @@ int __signbitl(long double value);
 #define signbit(value) \
   _Generic((value), float: __signbitf, long double: __signbitl, \
            default: __signbit)(value)
-#define __NELIBC_COMPARE(type, suffix, classify) \
-  static inline int __nelibc_compare##suffix(type x, type y) { \
-    if (classify(x) == FP_NAN || classify(y) == FP_NAN) return 8; \
-    return x < y ? 1 : x > y ? 2 : 4; \
-  }
-__NELIBC_COMPARE(float, f, __fpclassifyf)
-__NELIBC_COMPARE(double, d, __fpclassify)
-__NELIBC_COMPARE(long double, l, __fpclassifyl)
-#undef __NELIBC_COMPARE
+int __nelibc_comparef(float x, float y);
+int __nelibc_compared(double x, double y);
+int __nelibc_comparel(long double x, long double y);
+
 #define __nelibc_compare(x, y) \
   _Generic((x) + (y), float: __nelibc_comparef, long double: __nelibc_comparel, \
            default: __nelibc_compared)((x), (y))

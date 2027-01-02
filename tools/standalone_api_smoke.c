@@ -4,6 +4,9 @@
 #include <errno.h>
 #include <locale.h>
 #include <netinet/in.h>
+#include <sched.h>
+#include <sys/select.h>
+#include <sys/time.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/resource.h>
@@ -49,9 +52,54 @@ long __wrap_nelibc_sys3(unsigned long op, unsigned long a, unsigned long b, unsi
   return __real_nelibc_sys3(op, a, b, c);
 }
 
+static int sets_and_timers(void)
+{
+  cpu_set_t masks[2], *mask = masks;
+  size_t bit = CPU_SETSIZE - 1;
+  CPU_ZERO(mask++);
+  CHECK(mask == masks + 1 && CPU_COUNT(masks) == 0);
+  CPU_SET(bit++, masks);
+  CHECK(bit == CPU_SETSIZE && CPU_COUNT(masks) == 1);
+  CHECK(CPU_ISSET(--bit, masks) && bit == CPU_SETSIZE - 1);
+  CPU_SET(CPU_SETSIZE, masks);
+  CPU_CLR(bit, masks);
+  CHECK(!CPU_COUNT(masks));
+
+  /* Use a partial word and keep sentinels on both sides. */
+  unsigned char small[] = {0x7f, 0xff, 0xff, 0xff, 0x42};
+  size_t bytes = 2;
+  CPU_ZERO_S(++bytes, small + 1);
+  CHECK(bytes == 3 && CPU_COUNT_S(bytes, small + 1) == 0);
+  CPU_SET_S(23, bytes, small + 1);
+  CPU_SET_S(24, bytes, small + 1);
+  CHECK(CPU_ISSET_S(23, bytes, small + 1) && !CPU_ISSET_S(24, bytes, small + 1));
+  CHECK(CPU_COUNT_S(bytes, small + 1) == 1);
+  CPU_CLR_S(23, bytes, small + 1);
+  CHECK(!CPU_COUNT_S(bytes, small + 1) && small[0] == 0x7f && small[4] == 0x42);
+
+  fd_set readable[2], *set = readable;
+  int fd = FD_SETSIZE - 1;
+  FD_ZERO(set++);
+  CHECK(set == readable + 1 && !FD_ISSET(fd, readable));
+  FD_SET(fd++, readable);
+  CHECK(fd == FD_SETSIZE && FD_ISSET(--fd, readable));
+  CHECK(fd == FD_SETSIZE - 1);
+  FD_CLR(fd, readable);
+  CHECK(!FD_ISSET(fd, readable));
+
+  struct timeval times[] = {{1, 900000}, {0, 120000}};
+  struct timeval *delta = times + 1;
+  timeradd(times, delta++, times);
+  CHECK(delta == times + 2 && times[0].tv_sec == 2 && times[0].tv_usec == 20000);
+  timersub(times, times + 1, times + 1);
+  CHECK(times[1].tv_sec == 1 && times[1].tv_usec == 900000);
+  return 0;
+}
+
 int main(void)
 {
   CHECK(!predicates());
+  CHECK(!sets_and_timers());
   CHECK(getpriority(PRIO_USER, (id_t)0x80000001) == 3);
   CHECK(setpriority(PRIO_USER, (id_t)0x80000001, 3) == 0);
   struct in6_addr list[] = {IN6ADDR_ANY_INIT, IN6ADDR_LOOPBACK_INIT};

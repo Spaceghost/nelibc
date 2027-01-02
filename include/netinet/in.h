@@ -98,43 +98,18 @@ extern const struct in6_addr in6addr_loopback;
 #define IPV6_V6ONLY 26
 
 /* Inspect network-order bytes and evaluate each public argument once. */
-static inline int __nelibc_in6_prefix96_zero(const struct in6_addr *a)
-{
-  return !(a->s6_addr32[0] | a->s6_addr32[1] | a->s6_addr32[2]);
+#ifdef __cplusplus
+extern "C" {
+#endif
+int __nelibc_in6_unspecified(const struct in6_addr *a);
+int __nelibc_in6_loopback(const struct in6_addr *a);
+int __nelibc_in6_v4mapped(const struct in6_addr *a);
+int __nelibc_in6_v4compat(const struct in6_addr *a);
+int __nelibc_in6_local(const struct in6_addr *a, unsigned scope);
+int __nelibc_in6_mc(const struct in6_addr *a, unsigned scope);
+#ifdef __cplusplus
 }
-
-static inline int __nelibc_in6_unspecified(const struct in6_addr *a)
-{
-  return __nelibc_in6_prefix96_zero(a) && !a->s6_addr32[3];
-}
-
-static inline int __nelibc_in6_loopback(const struct in6_addr *a)
-{
-  return __nelibc_in6_prefix96_zero(a) && !a->s6_addr16[6] &&
-         !a->s6_addr[14] && a->s6_addr[15] == 1;
-}
-
-static inline int __nelibc_in6_v4mapped(const struct in6_addr *a)
-{
-  return !(a->s6_addr32[0] | a->s6_addr32[1] | a->s6_addr16[4]) &&
-         a->s6_addr16[5] == 0xffff;
-}
-
-static inline int __nelibc_in6_v4compat(const struct in6_addr *a)
-{
-  return __nelibc_in6_prefix96_zero(a) &&
-         (a->s6_addr16[6] || a->s6_addr[14] || a->s6_addr[15] > 1);
-}
-
-static inline int __nelibc_in6_local(const struct in6_addr *a, unsigned scope)
-{
-  return a->s6_addr[0] == 0xfe && (a->s6_addr[1] & 0xc0) == scope;
-}
-
-static inline int __nelibc_in6_mc(const struct in6_addr *a, unsigned scope)
-{
-  return a->s6_addr[0] == 0xff && (a->s6_addr[1] & 15) == scope;
-}
+#endif
 
 #define IN6_IS_ADDR_UNSPECIFIED(a) __nelibc_in6_unspecified(a)
 #define IN6_IS_ADDR_LOOPBACK(a) __nelibc_in6_loopback(a)

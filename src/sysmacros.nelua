@@ -1,0 +1,46 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- Linux device numbers interleave 12 low major bits and 8 low minor
+-- bits with the upper parts of both fields. Use a wide intermediate
+-- even on the armhf profile, where unsigned long is only 32 bits.
+local function major(device: culong): cuint <cexport, codename '__nelibc_dev_major'>
+  local value = (@uint64)(device)
+  return (@cuint)(((value >> 8) & 0xfff) | ((value >> 32) & 0xfffff000))
+end
+
+local function minor(device: culong): cuint <cexport, codename '__nelibc_dev_minor'>
+  local value = (@uint64)(device)
+  return (@cuint)((value & 0xff) | ((value >> 12) & 0xffffff00))
+end
+
+local function makedev(maj: cuint, min: cuint): culong <cexport, codename '__nelibc_make_device'>
+  local high = (@uint64)(maj)
+  local low = (@uint64)(min)
+  return (@culong)((low & 0xff) | ((high & 0xfff) << 8) |
+                   ((low & 0xffffff00) << 12) | ((high & 0xfffff000) << 32))
+end
+
+local Timeval: type = @record{sec: clong, usec: clong}
+
+local function add(a: *const Timeval, b: *const Timeval, result: *Timeval): void
+    <cexport, codename '__nelibc_timeradd'>
+  local sec = a.sec + b.sec
+  local usec = a.usec + b.usec
+  if usec >= 1000000 then
+    sec = sec + 1
+    usec = usec - 1000000
+  end
+  result.sec, result.usec = sec, usec
+end
+
+local function subtract(a: *const Timeval, b: *const Timeval, result: *Timeval): void
+    <cexport, codename '__nelibc_timersub'>
+  local sec = a.sec - b.sec
+  local usec = a.usec - b.usec
+  if usec < 0 then
+    sec = sec - 1
+    usec = usec + 1000000
+  end
+  result.sec, result.usec = sec, usec
+end

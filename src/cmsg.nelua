@@ -1,0 +1,38 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- Linux's msg_iovlen occupies one machine word. The public socklen_t
+-- fields are 32 bits on both layouts, with padding on 64-bit targets.
+local Length: type = @union{value: cuint, extent: csize}
+local Message: type = @record{
+  name: pointer, name_length: cuint, vector: pointer, count: csize,
+  control: pointer, length: Length,
+  flags: cint
+}
+local Control: type = @record{
+  length: Length,
+  level: cint, kind: cint
+}
+## static_assert(Message.value.size == (ccinfo.sizeof_long == 8 and 56 or 28), 'msghdr layout')
+## static_assert(Control.value.size == (ccinfo.sizeof_long == 8 and 16 or 12), 'cmsghdr layout')
+
+local function first(message: *const Message): pointer <cexport, codename '__nelibc_cmsg_firsthdr'>
+  if message.length.value < #Control then return nilptr end
+  return message.control
+end
+
+local function following(message: *const Message, header: *const Control): pointer
+    <cexport, codename '__nelibc_cmsg_nxthdr'>
+  local start = (@usize)(message.control)
+  local current = (@usize)(header)
+  if start == 0 or current < start then return nilptr end
+  local offset = current - start
+  if offset > message.length.value or offset % #csize ~= 0 then return nilptr end
+  local remaining: csize = message.length.value - offset
+  if remaining < #Control then return nilptr end
+  local length: csize = header.length.value
+  if length < #Control then return nilptr end
+  local aligned: csize = (length + (#csize - 1)) & ~(@csize)(#csize - 1)
+  if aligned < length or aligned > remaining or remaining - aligned < #Control then return nilptr end
+  return (@pointer)(current + aligned)
+end

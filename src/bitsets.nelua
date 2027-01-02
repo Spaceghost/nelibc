@@ -1,0 +1,42 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- The supported Linux ABIs are little-endian. Byte accesses work for
+-- unaligned masks and for CPU_*_S sizes that end in a partial word.
+local Bytes: type = @*[0]byte
+local ReadBytes: type = @*const [0]byte
+local BITS: csize <comptime> = 8
+
+local function zero(bytes: Bytes, size: csize): void <cexport, codename '__nelibc_set_zero'>
+  for i: csize = 0, <size do bytes[i] = 0 end
+end
+
+local function add(bit: csize, bytes: Bytes, size: csize): void <cexport, codename '__nelibc_set_add'>
+  local index = bit // BITS
+  if index >= size then return end
+  bytes[index] = bytes[index] | (1_byte << (bit % BITS))
+end
+
+local function remove(bit: csize, bytes: Bytes, size: csize): void <cexport, codename '__nelibc_set_remove'>
+  local index = bit // BITS
+  if index >= size then return end
+  bytes[index] = bytes[index] & ~(1_byte << (bit % BITS))
+end
+
+local function contains(bit: csize, bytes: ReadBytes, size: csize): cint <cexport, codename '__nelibc_set_contains'>
+  local index = bit // BITS
+  if index >= size then return 0 end
+  return (@cint)((bytes[index] >> (bit % BITS)) & 1_byte)
+end
+
+local function count(bytes: *const [0]byte, size: csize): cint <cexport, codename 'nelibc_cpu_count'>
+  local total: cint = 0
+  for i: csize = 0, <size do
+    local value = bytes[i]
+    while value ~= 0 do
+      value = value & (value - 1_byte)
+      total = total + 1
+    end
+  end
+  return total
+end

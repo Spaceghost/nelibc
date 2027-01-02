@@ -88,3 +88,12 @@ local function errx(status: cint, format: *const [0]cchar, ...: cvarargs): void 
   C.va_end(args)
   exit(status)
 end
+
+local function fprintf(stream: pointer, format: *const [0]cchar, ...: cvarargs): cint <cimport,nodecl> end
+local function abort(): void <cimport> end
+
+local function assert_failure(expression: *const [0]cchar, file: *const [0]cchar, line: cint,
+                              caller: *const [0]cchar): void <cexport, codename 'nelibc_assert_failure'>
+  fprintf(stderr, '%s:%d: %s: assertion failed: %s\n', file, line, caller, expression)
+  abort()
+end

@@ -20,42 +20,18 @@
 typedef struct { unsigned long __bits[CPU_SETSIZE / __NELIBC_CPU_BITS]; }
     cpu_set_t;
 
-#define CPU_ZERO(set) do { \
-  for (size_t __cpu_i = 0; __cpu_i < sizeof(*(set)) / sizeof(unsigned long); \
-       ++__cpu_i) ((unsigned long *)(set)->__bits)[__cpu_i] = 0; \
-} while (0)
-#define CPU_SET(cpu, set) do { \
-  size_t __cpu_n = (size_t)(cpu); \
-  if (__cpu_n < CPU_SETSIZE) \
-    (set)->__bits[__cpu_n / __NELIBC_CPU_BITS] |= \
-        1UL << (__cpu_n % __NELIBC_CPU_BITS); \
-} while (0)
-#define CPU_CLR(cpu, set) do { \
-  size_t __cpu_n = (size_t)(cpu); \
-  if (__cpu_n < CPU_SETSIZE) \
-    (set)->__bits[__cpu_n / __NELIBC_CPU_BITS] &= \
-        ~(1UL << (__cpu_n % __NELIBC_CPU_BITS)); \
-} while (0)
-#define CPU_ISSET(cpu, set) \
-  ((size_t)(cpu) < CPU_SETSIZE && \
-   (((set)->__bits[(size_t)(cpu) / __NELIBC_CPU_BITS] >> \
-     ((size_t)(cpu) % __NELIBC_CPU_BITS)) & 1UL) != 0)
-
-static inline int nelibc_cpu_count(const void *set, size_t size) {
-  const unsigned char *bytes = (const unsigned char *)set;
-  int count = 0;
-  size_t index;
-  for (index = 0; index < size; index++) {
-    unsigned char byte = bytes[index];
-    while (byte != 0) {
-      count += byte & 1;
-      byte >>= 1;
-    }
-  }
-  return count;
-}
-#define CPU_COUNT(set) nelibc_cpu_count((set), sizeof(*(set)))
+#include <nelibc_sets.h>
+#define CPU_ZERO_S(size, set) __nelibc_set_zero((set), (size))
+#define CPU_SET_S(cpu, size, set) __nelibc_set_add((size_t)(cpu), (set), (size))
+#define CPU_CLR_S(cpu, size, set) __nelibc_set_remove((size_t)(cpu), (set), (size))
+#define CPU_ISSET_S(cpu, size, set) __nelibc_set_contains((size_t)(cpu), (set), (size))
 #define CPU_COUNT_S(size, set) nelibc_cpu_count((set), (size))
+
+#define CPU_ZERO(set) CPU_ZERO_S(sizeof(cpu_set_t), (set))
+#define CPU_SET(cpu, set) CPU_SET_S((cpu), sizeof(cpu_set_t), (set))
+#define CPU_CLR(cpu, set) CPU_CLR_S((cpu), sizeof(cpu_set_t), (set))
+#define CPU_ISSET(cpu, set) CPU_ISSET_S((cpu), sizeof(cpu_set_t), (set))
+#define CPU_COUNT(set) CPU_COUNT_S(sizeof(cpu_set_t), (set))
 
 int sched_yield(void);
 int sched_getcpu(void);

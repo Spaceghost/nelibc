@@ -161,9 +161,9 @@ NETWORK_MODULES := inet dns_name dns_records dns_comp
 SHARED_MODULES := $(NETWORK_MODULES) netif ifaddrs pty_standalone fcntl mqueue
 PATH_MODULES := glob ftw catalog
 NETDB_MODULES := netdb netdb_dns netdb_files netdb_legacy
-STANDALONE_MODULES := $(SHARED_MODULES) $(PATH_MODULES) $(NETDB_MODULES) err syslog monetary auxv_linux inet_globals ipc exec semaphore popen mntent syscall stdio_startup_stub stdio_lock
+STANDALONE_MODULES := bitsets cmsg sysmacros $(SHARED_MODULES) $(PATH_MODULES) $(NETDB_MODULES) err syslog monetary auxv_linux inet_globals ipc exec semaphore popen mntent syscall stdio_startup_stub stdio_lock
 # The direct syscall smoke also links these members without building the archive.
-syscall-smoke-objs = $(addprefix $(OUT)/,$(addsuffix -standalone-$(1).o,auxv_linux inet_globals dl_standalone dns_name exec ipc fcntl popen mntent syscall stdio_startup_stub stdio_lock))
+syscall-smoke-objs = $(addprefix $(OUT)/,$(addsuffix -standalone-$(1).o,bitsets cmsg sysmacros auxv_linux inet_globals dl_standalone dns_name exec ipc fcntl popen mntent syscall stdio_startup_stub stdio_lock))
 standalone-objs = $(addprefix $(OUT)/,$(addsuffix -standalone-$(1).o,$(STANDALONE_MODULES)))
 shared-objs = $(addprefix $(OUT)/,$(addsuffix -$(1).o,$(SHARED_MODULES) sem_clockwait_hybrid))
 GLIBC_SHARED_FLAGS := -D NELIBC_GLIBC_ETHER=true -D NELIBC_GLIBC_RESOLV=true -D NELIBC_GLIBC_PTY=true
@@ -518,7 +518,7 @@ $(OUT)/linux-aarch64-ops.o: src/sys/linux_aarch64_ops.nelua src/sys/linux_number
 
 $(OUT)/freestanding-aarch64-tls-gcc: private ARM_STARTUP_FIXTURE = -DNELIBC_ARM_TEST_TLS
 
-$(OUT)/freestanding-aarch64-gcc $(OUT)/freestanding-aarch64-tls-gcc: tools/freestanding_aarch64_smoke.c $(OUT)/start-linux-aarch64.o $(OUT)/boot-linux-aarch64.o $(OUT)/clone-linux-aarch64.o $(OUT)/linux-aarch64-raw-syscall.o $(OUT)/linux-aarch64-ops.o include/nelibc_sys.h tools/thread_linux_aarch64.h include/sys/stat.h include/sys/epoll.h include/sys/select.h include/sys/time.h
+$(OUT)/freestanding-aarch64-gcc $(OUT)/freestanding-aarch64-tls-gcc: tools/freestanding_aarch64_smoke.c $(OUT)/bitsets-aarch64-gcc.o $(OUT)/start-linux-aarch64.o $(OUT)/boot-linux-aarch64.o $(OUT)/clone-linux-aarch64.o $(OUT)/linux-aarch64-raw-syscall.o $(OUT)/linux-aarch64-ops.o include/nelibc_sys.h tools/thread_linux_aarch64.h include/sys/stat.h include/sys/epoll.h include/sys/select.h include/sys/time.h
 	$(AARCH64_CC) -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector \
 		-fno-pie -no-pie -ftls-model=local-exec -DNELIBC_STANDALONE -Iinclude -nostdlib -static -Wl,-e,_start \
 		$(ARM_STARTUP_FIXTURE) $(filter-out %.h,$^) -o $@

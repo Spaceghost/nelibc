@@ -26,6 +26,9 @@ string_locale src/string_locale_standalone.nelua
 string src/string.nelua
 inet src/inet.nelua
 inet_globals src/inet_globals.nelua
+bitsets src/bitsets.nelua
+cmsg src/cmsg.nelua
+sysmacros src/sysmacros.nelua
 netif src/netif.nelua
 ifaddrs src/ifaddrs.nelua
 netdb src/netdb.nelua

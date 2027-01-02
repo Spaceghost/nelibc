@@ -14,21 +14,11 @@ typedef struct {
 #include <stddef.h>
 #include <sys/time.h>
 
-#define FD_ZERO(set) do { \
-  unsigned long *__fd_bits = (unsigned long *)(set); \
-  for (size_t __fd_index = 0; \
-       __fd_index < FD_SETSIZE / (8 * sizeof(unsigned long)); ++__fd_index) \
-    __fd_bits[__fd_index] = 0; \
-} while (0)
-#define FD_SET(fd, set) \
-  (((unsigned long *)(set))[(fd) / (8 * sizeof(unsigned long))] |= \
-   1UL << ((fd) % (8 * sizeof(unsigned long))))
-#define FD_CLR(fd, set) \
-  (((unsigned long *)(set))[(fd) / (8 * sizeof(unsigned long))] &= \
-   ~(1UL << ((fd) % (8 * sizeof(unsigned long)))))
-#define FD_ISSET(fd, set) \
-  ((((const unsigned long *)(set))[(fd) / (8 * sizeof(unsigned long))] & \
-    (1UL << ((fd) % (8 * sizeof(unsigned long))))) != 0)
+#include <nelibc_sets.h>
+#define FD_ZERO(set) __nelibc_set_zero((set), sizeof(fd_set))
+#define FD_SET(fd, set) __nelibc_set_add((size_t)(fd), (set), sizeof(fd_set))
+#define FD_CLR(fd, set) __nelibc_set_remove((size_t)(fd), (set), sizeof(fd_set))
+#define FD_ISSET(fd, set) __nelibc_set_contains((size_t)(fd), (set), sizeof(fd_set))
 
 #else
 

@@ -1,10 +1,4 @@
 # path	category	SHA-256	review notes
-include/assert.h	inline	a9006d30b66e4f499e4dd277fd670abf114edeed3f9f7f42516e14af5085bae3	Assertion macro handler
-include/math.h	inline	9a6056ff932417ab37a33ea82c090fd9fcdf1f21b134ae2bd05ecbfecffefead	Type-specific floating-point comparison helpers
-include/netinet/in.h	inline	c59ce52ae3ad2f5bd2ae99845c04804d4cdf457f5a9dccec4e09bf2975128e91	IPv6 predicates used by IN6 macros
-include/sched.h	inline	a94b6daad7aacc392d7a17e97aa69e6bbb1cb02ba140cc2d359e8c89c1e08437	CPU mask population count
-include/sys/socket.h	inline	c9c6c1aebab876f8ebf6eef7b643328214ea8a05b75566a2ecf36bda54f9c2e5	Ancillary message traversal for CMSG macros
-include/sys/sysmacros.h	inline	f6f2a84ff30a85e295b148cd14185e7313cd0802918fea9578542547fb9a845c	Device number encoding for major, minor and makedev
 src/host/context_x86_64.S	assembly	0028cd4322510a62ed11353912127654900df797ec62675731b4df5374b4a4a1	Switch lane stacks and invoke a callback on the alternate signal stack
 src/math_core_x86_64.S	assembly	f216a6e5439210f5304a5a35fe7a35ca00a8240c57f8401021901177fc29a253	x87 and SSE math primitives
 src/math_registers_aarch64.S	assembly	f45790b7beaa27cc556397feefca455a2ada307e2510c3b00da57df6c7ca6513	AArch64 FPCR and FPSR access and hardware floating-point instructions

@@ -124,26 +124,14 @@ struct linger {
 #define CMSG_FIRSTHDR(message) __nelibc_cmsg_firsthdr(message)
 #define CMSG_NXTHDR(message, header) __nelibc_cmsg_nxthdr((message), (header))
 
-static inline struct cmsghdr *__nelibc_cmsg_firsthdr(const struct msghdr *message)
-{
-  if (message->msg_controllen < sizeof(struct cmsghdr)) return NULL;
-  return (struct cmsghdr *)message->msg_control;
+#ifdef __cplusplus
+extern "C" {
+#endif
+struct cmsghdr *__nelibc_cmsg_firsthdr(const struct msghdr *message);
+struct cmsghdr *__nelibc_cmsg_nxthdr(const struct msghdr *message, const struct cmsghdr *header);
+#ifdef __cplusplus
 }
-
-static inline struct cmsghdr *__nelibc_cmsg_nxthdr(const struct msghdr *message,
-                                                  const struct cmsghdr *header)
-{
-  uintptr_t start = (uintptr_t)message->msg_control;
-  uintptr_t current = (uintptr_t)header;
-  if (!start || current < start || current - start > message->msg_controllen) return NULL;
-  size_t remaining = message->msg_controllen - (current - start);
-  if ((current - start) % sizeof(size_t) || remaining < sizeof(struct cmsghdr) ||
-      header->cmsg_len < CMSG_LEN(0)) return NULL;
-  size_t length = CMSG_ALIGN(header->cmsg_len);
-  if (length < header->cmsg_len || length > remaining ||
-      remaining - length < sizeof(struct cmsghdr)) return NULL;
-  return (struct cmsghdr *)((unsigned char *)message->msg_control + (current - start) + length);
-}
+#endif
 
 #include <asm/socket.h>
 #include <sys/uio.h>
