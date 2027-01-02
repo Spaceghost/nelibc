@@ -24,6 +24,50 @@ local function shmat(id: cint, addr: pointer, flags: cint): pointer <cimport> en
 local function shmctl(id: cint, op: cint, data: pointer): cint <cimport> end
 local function shmdt(addr: pointer): cint <cimport> end
 
+local Sigval: type = @union{number: cint, data: pointer}
+local Notify: type = @record{
+  value: Sigval, signo: cint, kind: cint, callback: function(Sigval): void,
+  attributes: pointer, padding: [32]byte
+}
+local function getpid(): cint <cimport> end
+local function snprintf(s: *cchar, size: csize, format: Text, ...: cvarargs): cint <cimport> end
+local function mq_open(name: *cchar, flags: cint, ...: cvarargs): cint <cimport> end
+local function mq_unlink(name: *cchar): cint <cimport> end
+local function mq_close(fd: cint): cint <cimport> end
+local function mq_notify(fd: cint, event: *Notify): cint <cimport> end
+local function nelibc_errno_location(): *[0]cint <cimport> end
+
+local function unexpected(value: Sigval): void
+  _exit(58)
+end
+
+local function queues(): cint
+  local name: [48]cchar
+  local n = snprintf(&name[0], #name, '/nelibc-args-%d', getpid())
+  if n < 0 or n >= #name then return 50 end
+  local attrs: [8]clong = {0, 1, 128}
+  local fd = mq_open(&name[0], 0xc2, 0x180_cuint, &attrs) -- O_RDWR | O_CREAT | O_EXCL
+  if fd < 0 then return 51 end
+  defer mq_close(fd) end
+  local other = mq_open(&name[0], 2)
+  if mq_unlink(&name[0]) ~= 0 or other < 0 then return 52 end
+  defer mq_close(other) end
+
+  -- Reserve the notification, then try to replace it with a thread.
+  -- Failed registrations must leave the original one in place.
+  local event: Notify = {kind = 1} -- SIGEV_NONE
+  if mq_notify(fd, &event) ~= 0 then return 53 end
+  event.kind = 2 -- SIGEV_THREAD
+  if mq_notify(other, &event) ~= -1 or nelibc_errno_location()[0] ~= 22 then return 54 end
+  event.callback = unexpected
+  for i: cint = 0, < 4 do
+    if mq_notify(other, &event) ~= -1 or nelibc_errno_location()[0] ~= 16 then return 55 end -- EBUSY
+  end
+  if mq_notify(fd, nilptr) ~= 0 then return 56 end
+  if mq_notify(other, &event) ~= 0 or mq_notify(other, nilptr) ~= 0 then return 57 end
+  return 0
+end
+
 local function ipc(): cint
   local private: cint <comptime> = 0
   local create: cint <comptime> = 0x380 -- IPC_CREAT | 0600
@@ -95,5 +139,5 @@ local function main(argc: cint, argv: Vector): cint <cexport, codename 'main'>
     if waitpid(pid, &status, 0) ~= pid then return 31 end
     if status ~= 0 then return 32 + i end
   end
-  return 0
+  return queues()
 end

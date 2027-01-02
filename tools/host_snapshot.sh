@@ -62,6 +62,7 @@ thread src/thread.nelua
 alloc src/alloc.nelua
 spawn src/spawn_standalone.nelua
 popen src/popen.nelua
+mqueue src/mqueue.nelua
 mntent src/mntent.nelua
 unistd src/unistd.nelua
 stdio src/stdio.nelua
@@ -76,7 +77,7 @@ echo "$MODULES" | while read -r name source; do
 done
 
 for c in credential_adapter stdio_lock_standalone \
-    stdio_startup_stub environment_adapter mqueue_adapter \
+    stdio_startup_stub environment_adapter \
     complex_abi netdb netdb_dns netdb_files netdb_legacy ifaddrs; do
   cp "src/$c.c" "$OUT/src/$c.c"
 done

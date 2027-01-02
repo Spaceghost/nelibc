@@ -1,0 +1,163 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<pthread.h>'
+require 'C.stdarg'
+
+-- Keep the pthread types opaque. Standalone, glibc and musl use different
+-- layouts and each supplies its own declarations.
+local Attr: type <cimport,nodecl,codename 'pthread_attr_t'> = @record{}
+local Thread: type <cimport,nodecl,codename 'pthread_t'> = @record{}
+local Mutex: type <cimport,nodecl,codename 'pthread_mutex_t'> = @record{}
+local Scheduler: type <cimport,nodecl,ctypedef,codename 'sched_param'> = @record{sched_priority: cint}
+local Sigval: type = @union{number: cint, data: pointer}
+local Callback: type = @function(Sigval): void
+local Event: type = @record{
+  value: Sigval, signo: cint, notify: cint, callback: Callback, attributes: *Attr, padding: [32]byte
+}
+-- Reserve the largest native mutex, with a generated layout assertion
+-- for each target. Only pthread routines access the mutex itself.
+local Gate: type = @union{mutex: Mutex, storage: [8]culong}
+local Dispatch: type = @record{gate: Gate, fd: cint, callback: Callback, value: Sigval}
+local SIGEV_THREAD: cint <comptime> = 2
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function mq_open_impl(name: pointer, flags: cint, mode: cuint, attr: pointer): cint
+    <cimport '__nelibc_mq_open_impl'> end
+local function notify_impl(fd: cint, event: *const Event): cint <cimport '__nelibc_mq_notify_syscall'> end
+local function socket(family: cint, kind: cint, protocol: cint): cint <cimport> end
+local function recv(fd: cint, data: pointer, bytes: csize, flags: cint): clong <cimport> end
+local function close(fd: cint): cint <cimport> end
+local function malloc(size: csize): pointer <cimport> end
+local function free(p: pointer): void <cimport> end
+local function pthread_attr_init(attr: *Attr): cint <cimport,nodecl> end
+local function pthread_attr_destroy(attr: *Attr): cint <cimport,nodecl> end
+local function pthread_attr_setdetachstate(attr: *Attr, value: cint): cint <cimport,nodecl> end
+local function pthread_attr_getstack(attr: *Attr, address: *pointer, size: *csize): cint <cimport,nodecl> end
+local function pthread_attr_setstack(attr: *Attr, address: pointer, size: csize): cint <cimport,nodecl> end
+local function pthread_attr_getstacksize(attr: *Attr, size: *csize): cint <cimport,nodecl> end
+local function pthread_attr_setstacksize(attr: *Attr, size: csize): cint <cimport,nodecl> end
+local function pthread_attr_getguardsize(attr: *Attr, size: *csize): cint <cimport,nodecl> end
+local function pthread_attr_setguardsize(attr: *Attr, size: csize): cint <cimport,nodecl> end
+local function pthread_attr_getscope(attr: *Attr, scope: *cint): cint <cimport,nodecl> end
+local function pthread_attr_setscope(attr: *Attr, scope: cint): cint <cimport,nodecl> end
+local function pthread_attr_getinheritsched(attr: *Attr, inherit: *cint): cint <cimport,nodecl> end
+local function pthread_attr_setinheritsched(attr: *Attr, inherit: cint): cint <cimport,nodecl> end
+local function pthread_attr_getschedpolicy(attr: *Attr, policy: *cint): cint <cimport,nodecl> end
+local function pthread_attr_setschedpolicy(attr: *Attr, policy: cint): cint <cimport,nodecl> end
+local function pthread_attr_getschedparam(attr: *Attr, param: *Scheduler): cint <cimport,nodecl> end
+local function pthread_attr_setschedparam(attr: *Attr, param: *Scheduler): cint <cimport,nodecl> end
+local function pthread_mutex_init(m: *Mutex, attr: pointer): cint <cimport,nodecl> end
+local function pthread_mutex_destroy(m: *Mutex): cint <cimport,nodecl> end
+local function pthread_mutex_lock(m: *Mutex): cint <cimport,nodecl> end
+local function pthread_mutex_unlock(m: *Mutex): cint <cimport,nodecl> end
+local function pthread_create(id: *Thread, attr: *Attr, worker: function(pointer): pointer,
+    data: pointer): cint <cimport,nodecl> end
+
+local function mq_open(name: *const [0]cchar, flags: cint, ...: cvarargs): cint <cexport, codename 'mq_open'>
+  local mode: cuint = 0
+  local attr: pointer
+  if (flags & 64) ~= 0 then -- O_CREAT
+    local args: cvalist <noinit>
+    C.va_start(args, flags)
+    mode = C.va_arg(&args, cuint)
+    attr = C.va_arg(&args, pointer)
+    C.va_end(args)
+  end
+  return mq_open_impl((@pointer)(name), flags, mode, attr)
+end
+
+local function copy_attributes(dst: *Attr, src: *Attr): cint
+  local size: csize
+  local reported: csize
+  local address: pointer
+  local err = pthread_attr_getstacksize(src, &size)
+  if err ~= 0 then return err end
+  err = pthread_attr_getstack(src, &address, &reported)
+  if err ~= 0 and err ~= 22 then return err end
+  -- glibc can report -stacksize for a stack without an explicit address.
+  if err == 0 and address ~= nilptr and (@usize)(address) + size ~= 0 then
+    err = pthread_attr_setstack(dst, address, size)
+  else
+    err = pthread_attr_setstacksize(dst, size)
+  end
+  local value: cint
+  local param: Scheduler
+  if err == 0 then err = pthread_attr_getguardsize(src, &size) end
+  if err == 0 then err = pthread_attr_setguardsize(dst, size) end
+  if err == 0 then err = pthread_attr_getscope(src, &value) end
+  if err == 0 then err = pthread_attr_setscope(dst, value) end
+  if err == 0 then err = pthread_attr_getinheritsched(src, &value) end
+  if err == 0 then err = pthread_attr_setinheritsched(dst, value) end
+  if err == 0 then err = pthread_attr_getschedpolicy(src, &value) end
+  if err == 0 then err = pthread_attr_setschedpolicy(dst, value) end
+  if err == 0 then err = pthread_attr_getschedparam(src, &param) end
+  if err == 0 then err = pthread_attr_setschedparam(dst, &param) end
+  return err
+end
+
+local function listen(data: pointer): pointer
+  local job = (@*Dispatch)(data)
+  pthread_mutex_lock(&job.gate.mutex)
+  local fd, callback, value = job.fd, job.callback, job.value
+  pthread_mutex_unlock(&job.gate.mutex)
+  pthread_mutex_destroy(&job.gate.mutex)
+  free(job)
+  if fd < 0 then return nilptr end
+  local message: [32]byte
+  local size = recv(fd, &message, #message, 0x4100) -- MSG_NOSIGNAL | MSG_WAITALL
+  close(fd)
+  if size == #message and message[31] == 1 then callback(value) end
+  return nilptr
+end
+
+local function start(job: *Dispatch, requested: *Attr): cint
+  local attr: Attr <noinit>
+  local err = pthread_attr_init(&attr)
+  if err ~= 0 then return err end
+  defer pthread_attr_destroy(&attr) end
+  if requested ~= nilptr then err = copy_attributes(&attr, requested) end
+  if err == 0 then err = pthread_attr_setdetachstate(&attr, 1) end
+  if err ~= 0 then return err end
+  err = pthread_mutex_init(&job.gate.mutex, nilptr)
+  if err ~= 0 then return err end
+  err = pthread_mutex_lock(&job.gate.mutex)
+  if err == 0 then
+    local id: Thread <noinit>
+    err = pthread_create(&id, &attr, listen, job)
+    if err == 0 then return 0 end
+    pthread_mutex_unlock(&job.gate.mutex)
+  end
+  pthread_mutex_destroy(&job.gate.mutex)
+  return err
+end
+
+local function mq_notify(fd: cint, event: *const Event): cint <cexport, codename 'mq_notify'>
+  if event == nilptr or event.notify ~= SIGEV_THREAD then return notify_impl(fd, event) end
+  if event.callback == nilptr then nelibc_errno_location()[0] = 22; return -1 end
+  local sock = socket(16, 3 | 0x80000, 0) -- AF_NETLINK, SOCK_RAW | SOCK_CLOEXEC
+  if sock < 0 then return -1 end
+  local job = (@*Dispatch)(malloc(#Dispatch))
+  if job == nilptr then close(sock); nelibc_errno_location()[0] = 12; return -1 end
+  job.fd, job.callback, job.value = sock, event.callback, event.value
+  local err = start(job, event.attributes)
+  if err ~= 0 then
+    free(job)
+    close(sock)
+    nelibc_errno_location()[0] = err
+    return -1
+  end
+
+  -- The detached worker owns the job. It cannot use the socket until
+  -- registration succeeds. On failure it exits without touching a closed
+  -- descriptor, even if another thread has already reused that number.
+  local payload: [32]byte = {}
+  local kernel: Event
+  kernel.notify, kernel.signo, kernel.value.data = SIGEV_THREAD, sock, &payload
+  local rc = notify_impl(fd, &kernel)
+  if rc < 0 then
+    err = nelibc_errno_location()[0]
+    job.fd = -1
+  end
+  pthread_mutex_unlock(&job.gate.mutex)
+  if rc < 0 then close(sock); nelibc_errno_location()[0] = err end
+  return rc
+end

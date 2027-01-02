@@ -1,0 +1,66 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- Hybrid semaphore storage is opaque. Ask the linked libc to acquire it.
+local Timespec: type = @record{sec: clong, nsec: clong}
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function sem_trywait(sem: pointer): cint <cimport> end
+local function fail(err: cint): cint <inline>
+  nelibc_errno_location()[0] = err
+  return -1
+end
+
+## if NELIBC_MUSL then
+local function sem_timedwait(sem: pointer, deadline: *const Timespec): cint <cimport> end
+local function clock_gettime(id: cint, ts: *Timespec): cint <cimport> end
+local function nanosleep(request: *Timespec, left: *Timespec): cint <cimport> end
+## else
+local Wait: type = @function(pointer, cint, *const Timespec): cint
+local function pthread_once(control: *cint, init: function(): void): cint <cimport> end
+local function dlvsym(handle: pointer, name: cstring, version: cstring): pointer <cimport> end
+local once: cint
+local host: Wait
+local function resolve(): void
+  host = (@Wait)(dlvsym((@pointer)(~0_usize), 'sem_clockwait', 'GLIBC_2.30')) -- RTLD_NEXT
+end
+## end
+
+local function sem_clockwait(sem: pointer, id: cint, deadline: *const Timespec): cint
+    <cexport, codename 'sem_clockwait'>
+  if id ~= 0 and id ~= 1 then return fail(22) end -- CLOCK_REALTIME or CLOCK_MONOTONIC
+  ## if NELIBC_MUSL then
+  if id == 0 then return sem_timedwait(sem, deadline) end
+  ## end
+  -- Immediate acquisition does not need a valid deadline.
+  if sem_trywait(sem) == 0 then return 0 end
+  if nelibc_errno_location()[0] ~= 11 then return -1 end -- EAGAIN
+
+  ## if NELIBC_MUSL then
+  if deadline == nilptr or deadline.nsec < 0 or deadline.nsec >= 1000000000 then return fail(22) end
+  -- Older musl releases only offer realtime waits. Bound the monotonic
+  -- poll interval at one millisecond and preserve a cancellation point.
+  while true do
+    local now: Timespec
+    if clock_gettime(id, &now) ~= 0 then return -1 end
+    if now.sec > deadline.sec or (now.sec == deadline.sec and now.nsec >= deadline.nsec) then
+      if sem_trywait(sem) == 0 then return 0 end
+      if nelibc_errno_location()[0] ~= 11 then return -1 end
+      return fail(110) -- ETIMEDOUT
+    end
+    local pause: Timespec = {0, 1000000}
+    if deadline.sec == now.sec or deadline.sec == now.sec + 1 then
+      local left = deadline.nsec - now.nsec
+      if deadline.sec ~= now.sec then left = left + 1000000000 end
+      if left < pause.nsec then pause.nsec = left end
+    end
+    if nanosleep(&pause, nilptr) ~= 0 then return -1 end
+    if sem_trywait(sem) == 0 then return 0 end
+    if nelibc_errno_location()[0] ~= 11 then return -1 end
+  end
+  ## else
+  local err = pthread_once(&once, resolve)
+  if err ~= 0 then return fail(err) end
+  if host == nilptr then return fail(38) end -- ENOSYS
+  return host(sem, id, deadline)
+  ## end
+end
