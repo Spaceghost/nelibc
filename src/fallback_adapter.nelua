@@ -1,0 +1,25 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- These archives share the target runtime's errno slot. In particular
+-- Cosmopolitan doesn't provide the glibc __errno_location interface.
+## local target = require('nelua.ccompiler').get_cc_defines()
+## if NELIBC_FTLC then
+## assert(target.__FTLC__ and target.__x86_64__ and target.__linux__, 'libnelibc-ftlc requires FTLC targeting x86-64 Linux')
+## else
+## assert(target.__COSMOPOLITAN__, 'libnelibc-cosmo requires Cosmopolitan')
+## end
+## cinclude '<errno.h>'
+local errno: cint <cimport,nodecl>
+
+local function errno_location(): *[0]cint <cexport, codename 'nelibc_errno_location'>
+  return (@*[0]cint)(&errno)
+end
+
+local function radix(): cint <cexport, codename 'nelibc_radix_character'>
+  return 46 -- '.'
+end
+
+-- Only byte collation and per-thread string storage are needed.
+require './string_locale_freestanding.nelua'
+require './string_locale_lock.nelua'

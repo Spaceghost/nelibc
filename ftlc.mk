@@ -28,9 +28,8 @@ $(OUT)/ftlc/memory.o: src/memory.nelua src/memory_x86_64.S ftlc.mk | $(OUT)/ftlc
 	$(FTLC) $(FTLCFLAGS) -DNDEBUG -c $(OUT)/ftlc/memory-x86.c -o $@
 
 $(OUT)/ftlc/inet.o: src/dns_fields.nelua
-
-$(OUT)/ftlc/fallback_adapter.o: src/fallback_adapter.c ftlc.mk | $(OUT)/ftlc
-	$(FTLC) $(FTLCFLAGS) -DNELIBC_FTLC -c $< -o $@
+$(OUT)/ftlc/fallback_adapter.o: private NELUA_COMMAND += -D NELIBC_FALLBACK=true -D NELIBC_FTLC=true
+$(OUT)/ftlc/fallback_adapter.o: src/string_locale_freestanding.nelua src/string_locale_lock.nelua
 
 $(FTLC_LIB): $(FTLC_OBJECTS)
 	rm -f $@

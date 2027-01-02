@@ -8,7 +8,6 @@ include/sys/sysmacros.h	inline	f6f2a84ff30a85e295b148cd14185e7313cd0802918fea957
 src/complex_abi.c	abi	c4f29a4ddb8b65e8c4259151ba6a22267efa5741170213cd1749c9807d0fccc7	Native complex calling convention and arithmetic helpers
 src/credential_adapter.c	compatibility	6c9f205d219dd68802050509c8ca36feeedb9b9f1210677d1ab3454c2b2e966c	Host-wide credential synchronization and standalone dispatch
 src/environment_adapter.c	pending	a5a785624d3f60e9704f76304d66aa97860ac517cd38bebe2d9bc3b3ffcfdcb3	Environment, TLS, process and thread primitives
-src/fallback_adapter.c	compatibility	7fd9159d89c5240b678dd89cd0a8b0b4118fc0e671fd3dedab5ac3b7f54457bf	Cosmopolitan and FTLC errno, TLS and C locale
 src/host/context_x86_64.S	assembly	0028cd4322510a62ed11353912127654900df797ec62675731b4df5374b4a4a1	Switch lane stacks and invoke a callback on the alternate signal stack
 src/math_core_x86_64.S	assembly	f216a6e5439210f5304a5a35fe7a35ca00a8240c57f8401021901177fc29a253	x87 and SSE math primitives
 src/math_registers_aarch64.S	assembly	f45790b7beaa27cc556397feefca455a2ada307e2510c3b00da57df6c7ca6513	AArch64 FPCR and FPSR access and hardware floating-point instructions
