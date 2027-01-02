@@ -1,0 +1,53 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- One caller, two link steps. Compare both the public speed fields and
+-- kernel selector bits, including rates that have no traditional selector.
+local Terminal: type = @record{
+  input: cuint, output: cuint, control: cuint, mode: cuint,
+  line: byte, cc: [32]byte, inrate: cuint, outrate: cuint
+}
+local function printf(fmt: cstring, ...: cvarargs): cint <cimport> end
+local function posix_openpt(flags: cint): cint <cimport> end
+local function close(fd: cint): cint <cimport> end
+local function tcgetattr(fd: cint, state: *Terminal): cint <cimport> end
+local function tcsetattr(fd: cint, action: cint, state: *Terminal): cint <cimport> end
+local function cfsetispeed(state: *Terminal, speed: cuint): cint <cimport> end
+local function cfsetospeed(state: *Terminal, speed: cuint): cint <cimport> end
+local function cfsetspeed(state: *Terminal, speed: cuint): cint <cimport> end
+local function cfgetispeed(state: *Terminal): cuint <cimport> end
+local function cfgetospeed(state: *Terminal): cuint <cimport> end
+
+local function report(stage: cstring, rc: cint, t: *Terminal): void
+  printf('%s,%d,%u,%u,%u,%u,%u,%u\n', stage, rc, t.input, t.control,
+         cfgetispeed(t), cfgetospeed(t), t.inrate, t.outrate)
+end
+
+local function main(): cint <cexport, codename 'main'>
+  local fd = posix_openpt(0x102) -- O_RDWR | O_NOCTTY
+  if fd < 0 then return 1 end
+  local t: Terminal
+  if tcgetattr(fd, &t) ~= 0 then return 2 end
+  local speeds: [42]cuint = {
+    0, 50, 75, 110, 134, 150, 200, 300, 600, 1200, 1800, 2400, 4800, 9600, 19200, 38400,
+    57600, 115200, 230400, 460800, 500000, 576000, 921600, 1000000, 1152000, 1500000,
+    2000000, 2500000, 3000000, 3500000, 4000000, 5000000, 12345, 614400, 1, 13, 15,
+    0x1000, 0x1001, 0x1002, 0x100f, 0xffffffff
+  }
+  for i = 0, < #speeds do
+    local rate = speeds[i]
+    report('input', cfsetispeed(&t, rate), &t)
+    report('output', cfsetospeed(&t, rate), &t)
+    report('both', cfsetspeed(&t, rate), &t)
+  end
+  if tcgetattr(fd, &t) ~= 0 then return 3 end
+  if cfsetospeed(&t, 12345) == 0 then
+    if cfsetispeed(&t, 250000) ~= 0 then return 4 end
+    if tcsetattr(fd, 0, &t) ~= 0 or tcgetattr(fd, &t) ~= 0 then return 5 end
+    report('custom', 0, &t)
+    if cfsetispeed(&t, 0) ~= 0 then return 6 end
+    if tcsetattr(fd, 0, &t) ~= 0 or tcgetattr(fd, &t) ~= 0 then return 7 end
+    report('follow', 0, &t)
+  end
+  return close(fd)
+end

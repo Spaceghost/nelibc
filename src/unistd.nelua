@@ -5854,10 +5854,11 @@ local TermiosHelper: type = @record{
 }
 ## static_assert(TermiosHelper.value.size == 60, 'struct termios must be 60 bytes')
 
--- glibc's user struct termios translates the 36-byte kernel layout; musl and
--- Nelibc standalone let TCGETS and TCSETS access the leading fields directly.
-## local termios_defines = require('nelua.ccompiler').get_cc_defines('<features.h>')
-## local glibc_termios = termios_defines.__GLIBC__ ~= nil and not NELIBC_STANDALONE
+-- Select by the target header, including when cross-compiling. The
+-- standalone and musl ABI continues to expose encoded speed values.
+## local termios_defines = not NELIBC_STANDALONE and require('nelua.ccompiler').get_cc_defines('<termios.h>')
+## local glibc_termios = NELIBC_GLIBC_TERMIOS or (termios_defines and termios_defines.__GLIBC__ ~= nil)
+## local numeric_termios = NELIBC_NUMERIC_TERMIOS or (glibc_termios and tostring(termios_defines.B9600):match('^9600[uU]?$'))
 local TERM_CBAUD: cuint <comptime> = 0x100F
 local TERM_IBAUD0: cuint <comptime> = 0x80000000
 local KernelTermios: type = @record{
@@ -5866,18 +5867,54 @@ local KernelTermios: type = @record{
 }
 ## static_assert(KernelTermios.value.size == 36, 'Linux termios ioctl layout must be 36 bytes')
 
+-- Linux stores traditional baud selectors in c_cflag. Recent glibc headers
+-- expose decimal rates and keep input and output independent. Other rates
+-- use BOTHER plus the explicit speed in the kernel termios2 layout.
+## if glibc_termios then
+local rates: [32]cuint <const> = {
+  0, 50, 75, 110, 134, 150, 200, 300, 600, 1200, 1800, 2400, 4800, 9600, 19200, 38400,
+  0, 57600, 115200, 230400, 460800, 500000, 576000, 921600, 1000000, 1152000, 1500000,
+  2000000, 2500000, 3000000, 3500000, 4000000
+}
+local function speed_bits(rate: cuint): cuint
+  for i: cuint = 0, < 16 do
+    if rates[i] == rate then return i end
+  end
+  for i: cuint = 1, < 16 do
+    if rates[16 + i] == rate then return 0x1000_cuint | i end
+  end
+  return 0x1000 -- BOTHER
+end
+## end
+## if numeric_termios then
+local KernelTermios2: type = @record{base: KernelTermios, input: cuint, output: cuint}
+## static_assert(KernelTermios2.value.size == 44, 'Linux termios2 ioctl layout must be 44 bytes')
+## end
+
 local function cfgetospeed(t: *const TermiosHelper): cuint <cexport, codename 'cfgetospeed'>
+  ## if numeric_termios then
+  return t.c_ospeed
+  ## else
   return t.c_cflag & TERM_CBAUD
+  ## end
 end
 
 local function cfgetispeed(t: *const TermiosHelper): cuint <cexport, codename 'cfgetispeed'>
-  ## if glibc_termios then
+  ## if numeric_termios then
+  return t.c_ispeed
+  ## else
+    ## if glibc_termios then
   if t.c_iflag & TERM_IBAUD0 ~= 0 then return 0 end
-  ## end
+    ## end
   return t.c_cflag & TERM_CBAUD
+  ## end
 end
 
 local function cfsetospeed(t: *TermiosHelper, speed: cuint): cint <cexport, codename 'cfsetospeed'>
+  ## if numeric_termios then
+  t.c_ospeed = speed
+  t.c_cflag = (t.c_cflag & ~TERM_CBAUD) | speed_bits(speed)
+  ## else
   if speed & ~TERM_CBAUD ~= 0 then
     nelibc_errno_location()[0] = 22_cint
     return -1
@@ -5886,10 +5923,15 @@ local function cfsetospeed(t: *TermiosHelper, speed: cuint): cint <cexport, code
   t.c_ospeed = speed
   ## end
   t.c_cflag = (t.c_cflag & ~TERM_CBAUD) | speed
+  ## end
   return 0
 end
 
 local function cfsetispeed(t: *TermiosHelper, speed: cuint): cint <cexport, codename 'cfsetispeed'>
+  ## if numeric_termios then
+  t.c_ispeed = speed
+  t.c_cflag = (t.c_cflag & ~(TERM_CBAUD << 16)) | (speed_bits(speed) << 16)
+  ## else
   if speed & ~TERM_CBAUD ~= 0 then
     nelibc_errno_location()[0] = 22_cint
     return -1
@@ -5905,10 +5947,20 @@ local function cfsetispeed(t: *TermiosHelper, speed: cuint): cint <cexport, code
   if speed == 0 then return 0 end
   ## end
   t.c_cflag = (t.c_cflag & ~TERM_CBAUD) | speed
+  ## end
   return 0
 end
 
 local function cfsetspeed(t: *TermiosHelper, speed: cuint): cint <cexport, codename 'cfsetspeed'>
+  ## if glibc_termios and not numeric_termios then
+  -- Legacy glibc also accepts a decimal rate here when it has a named
+  -- selector. BOTHER alone has no speed for this interface to store.
+  if speed & ~TERM_CBAUD ~= 0 then speed = speed_bits(speed) end
+  if speed == 0x1000 then
+    nelibc_errno_location()[0] = 22
+    return -1
+  end
+  ## end
   if cfsetospeed(t, speed) ~= 0 then return -1 end
   ## if glibc_termios then
   return cfsetispeed(t, speed)
@@ -5919,15 +5971,27 @@ end
 
 local function tcgetattr(fd: cint, t: *TermiosHelper): cint <cexport, codename 'tcgetattr'>
   ## if glibc_termios then
+    ## if numeric_termios then
+  local extended: KernelTermios2
+  if ioctl(fd, 0x802c542a_culong, &extended) ~= 0 then return -1 end -- TCGETS2
+  local kernel = extended.base
+    ## else
   local kernel: KernelTermios
   if ioctl(fd, 0x5401_culong, &kernel) ~= 0 then return -1 end
+    ## end
   t.c_iflag = kernel.c_iflag; t.c_oflag = kernel.c_oflag
   t.c_cflag = kernel.c_cflag; t.c_lflag = kernel.c_lflag
   t.c_line = kernel.c_line
   for i = 0, < 19 do t.c_cc[i] = kernel.c_cc[i] end
   for i = 19, < 32 do t.c_cc[i] = 0 end
+    ## if numeric_termios then
+  t.c_ispeed = extended.input
+  t.c_ospeed = extended.output
+  t.c_cflag = (t.c_cflag & ~(TERM_CBAUD << 16)) | (speed_bits(t.c_ispeed) << 16)
+    ## else
   t.c_ispeed = kernel.c_cflag & TERM_CBAUD
   t.c_ospeed = kernel.c_cflag & TERM_CBAUD
+    ## end
   return 0
   ## else
   return ioctl(fd, 0x5401_culong, t)
@@ -5941,11 +6005,20 @@ local function tcsetattr(fd: cint, action: cint, t: *const TermiosHelper): cint 
   end
   ## if glibc_termios then
   local kernel: KernelTermios
+    ## if numeric_termios then
+  kernel.c_iflag = t.c_iflag
+    ## else
   kernel.c_iflag = t.c_iflag & ~TERM_IBAUD0
+    ## end
   kernel.c_oflag = t.c_oflag; kernel.c_cflag = t.c_cflag
   kernel.c_lflag = t.c_lflag; kernel.c_line = t.c_line
   for i = 0, < 19 do kernel.c_cc[i] = t.c_cc[i] end
+    ## if numeric_termios then
+  local extended: KernelTermios2 = {kernel, t.c_ispeed, t.c_ospeed}
+  return ioctl(fd, 0x402c542b_culong + (@culong)(action), &extended) -- TCSETS2, TCSETSW2, TCSETSF2
+    ## else
   return ioctl(fd, 0x5402_culong + (@culong)(action), &kernel)
+    ## end
   ## else
   return ioctl(fd, 0x5402_culong + (@culong)(action), (@pointer)(t))
   ## end

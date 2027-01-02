@@ -817,6 +817,12 @@ PROFILE_CC_gcc = gcc
 PROFILE_CC_zig = $(ZIG) cc $(ZIGFLAGS)
 PROFILE_CC_zig-musl = $(PROFILE_CC_zig)
 PROFILE_CC_tcc = $(TCC)
+
+# TinyCC's preprocessor lists the target header macros, but Nelua's
+# get_cc_defines sees only its builtins. Probe only the hybrid profile.
+TCC_TERMIOS = $(shell $(TCC) -E -dM -include termios.h - </dev/null | awk \
+	'$$2 == "__GLIBC__" { print "-D NELIBC_GLIBC_TERMIOS=true" } \
+	 $$2 == "B9600" && $$3 ~ /^9600[uU]?$$/ { print "-D NELIBC_NUMERIC_TERMIOS=true" }')
 STDIO_TARGET_zig-musl = -target x86_64-linux-musl
 STDIO_NELUA = $(NELUA) -B -r --cc '$(PROFILE_CC_$*)' --cflags='$(strip $(STDIO_TARGET_$*) -fno-builtin)'
 
@@ -982,7 +988,7 @@ $(OUT)/libnelibc-tcc.a: Makefile tcc $(call shared-objs,tcc) $(OUT)/search-linea
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/open-memstream-hybrid-tcc.o src/open_memstream_hybrid.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/fmemopen-hybrid-tcc.o src/fmemopen_hybrid.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/fopen-hybrid-tcc.o src/fopen_hybrid.nelua
-	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/unistd-tcc.o src/unistd.nelua
+	$(NELUA) $(TCC_TERMIOS) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/unistd-tcc.o src/unistd.nelua
 	$(OBJCOPY) $(HYBRID_HOST_SYMBOLS) $(OUT)/unistd-tcc.o $(OUT)/unistd-tcc.o.host && mv $(OUT)/unistd-tcc.o.host $(OUT)/unistd-tcc.o
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/stdio-hybrid-tcc.o src/stdio_hybrid.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/fclose-hybrid-tcc.o src/fclose_hybrid.nelua
@@ -3215,9 +3221,9 @@ smoke-syscall-zig-musl: syscall-zig-musl
 syscall-tcc: tcc $(OUT)/memory-x86_64-simd.o $(OUT)/fcntl-tcc.o
 	@$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/sys-linux-x86_64-tcc.o src/sys/linux_x86_64.nelua
 	@$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/alloc-tcc.o src/alloc.nelua
-	@$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/unistd-tcc.o src/unistd.nelua
+	@$(NELUA) $(TCC_TERMIOS) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/unistd-tcc.o src/unistd.nelua
 	$(OBJCOPY) $(HYBRID_HOST_SYMBOLS) $(OUT)/unistd-tcc.o $(OUT)/unistd-tcc.o.host && mv $(OUT)/unistd-tcc.o.host $(OUT)/unistd-tcc.o
-	@$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -D NELIBC_TESTING=true -o $(OUT)/unistd-smoke-tcc.o src/unistd.nelua
+	@$(NELUA) $(TCC_TERMIOS) -B -r --cc '$(TCC)' --cflags=-fno-builtin -D NELIBC_TESTING=true -o $(OUT)/unistd-smoke-tcc.o src/unistd.nelua
 	$(OBJCOPY) $(HYBRID_HOST_SYMBOLS) $(OUT)/unistd-smoke-tcc.o $(OUT)/unistd-smoke-tcc.o.host && mv $(OUT)/unistd-smoke-tcc.o.host $(OUT)/unistd-smoke-tcc.o
 	@$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/open-memstream-hybrid-tcc.o src/open_memstream_hybrid.nelua
 	@$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/fmemopen-hybrid-tcc.o src/fmemopen_hybrid.nelua
@@ -3790,6 +3796,22 @@ clean:
 .PHONY: memory-size-shootout-matrix memcmp-size-shootout-matrix
 
 # Compare shared termios attributes with each host ABI and standalone's musl ABI.
+# Link the same Nelua consumer with the system libc and each glibc hybrid.
+.PHONY: termios-speed-diff
+termios-speed-diff: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig.a $(OUT)/libnelibc-tcc.a tools/termios_speed_probe.nelua
+	$(NELUA) -B -r --cc gcc --cflags=-fno-builtin -o $(OUT)/termios-speed.o tools/termios_speed_probe.nelua
+	gcc $(OUT)/termios-speed.o -o $(OUT)/termios-speed-host
+	$(OUT)/termios-speed-host > $(OUT)/termios-speed-host.csv
+	gcc -pthread $(OUT)/termios-speed.o $(OUT)/libnelibc-gcc.a -ldl -o $(OUT)/termios-speed-gcc
+	$(ZIG) cc $(ZIGFLAGS) -pthread $(OUT)/termios-speed.o $(OUT)/libnelibc-zig.a -ldl -o $(OUT)/termios-speed-zig
+	$(ZIG) cc $(ZIGFLAGS) -pthread $(OUT)/termios-speed.o $(OUT)/libnelibc-tcc.a $(TCC_LIBTCC1) -ldl -o $(OUT)/termios-speed-tcc
+	@set -e; for cc in gcc zig tcc; do \
+		$(OUT)/termios-speed-$$cc > $(OUT)/termios-speed-$$cc.csv; \
+		diff -u $(OUT)/termios-speed-host.csv $(OUT)/termios-speed-$$cc.csv; \
+	done
+
+smoke-matrix: termios-speed-diff
+
 .PHONY: termios-attr-diff
 termios-attr-diff: $(OUT)/libnelibc-gcc.a $(OUT)/libnelibc-zig-musl.a $(OUT)/libnelibc-standalone-gcc.a $(OUT)/libnelibc-standalone-zig.a tools/termios_attr_probe.c
 	gcc -O2 -fno-builtin tools/termios_attr_probe.c -o $(OUT)/termios-attr-host-gcc

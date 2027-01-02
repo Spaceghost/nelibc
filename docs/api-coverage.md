@@ -140,6 +140,16 @@ shared terminal functions in `src/unistd.nelua`. Their GCC/glibc and Zig/musl
 comparison probes cover baud-rate edge cases, user/kernel layout differences,
 raw-mode fields, invalid descriptors, and a pseudo-terminal. The standalone
 GCC and Zig profiles match musl in the termios attribute probe.
+
+The glibc hybrids read the target header's definition of `B9600`. With
+numeric speeds, the input and output fields can differ and Linux
+`TCGETS2` and `TCSETS2` carry custom rates. With encoded speeds, only
+`cfsetspeed` accepts a decimal equivalent of a named speed in addition
+to its selector. Run `make termios-speed-diff` to compare one Nelua
+caller against glibc and the GCC, Zig and TinyCC hybrid archives.
+The caller checks 42 rates and takes a custom rate through a pseudo-terminal
+when the host supports one.
+
 The pinned CPU measurements and raw samples for the seven new functions are
 in `docs/termios-attr-shootout-20261211.md` and its companion CSV.
 
