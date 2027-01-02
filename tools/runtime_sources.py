@@ -60,6 +60,10 @@ def check_nelua(name, text, errors):
         match = INCLUDE.fullmatch(line)
         if match and match[2] in SYSTEM_HEADERS:
             continue
+        if name in {"src/sys/linux_armv7.nelua", "src/sys/arm_tls.nelua"} and match and match[2] in {
+            "asm/unistd.h", "asm/sockios.h"
+        }:
+            continue
         if name == "src/host/host_types.nelua" and match and match[2] == "nelibc_host.h":
             continue
         if name == "src/string_locale.nelua" and line == "## pragmas.cflags = '-D_GNU_SOURCE'":

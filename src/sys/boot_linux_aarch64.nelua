@@ -1,0 +1,62 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+require './arm_tls.nelua'
+
+local function thread_slots(tp: pointer): *[0]pointer <cexport, codename 'nelibc_aarch64_thread_slots'>
+  return (@*[0]pointer)((@culong)(tp) - THREAD_PREFIX)
+end
+
+local function allocate_tls(result: *ArmTls): clong <cexport, codename 'nelibc_aarch64_allocate_tls'>
+  return arm_allocate_tls(result)
+end
+
+local function nelibc_aarch64_set_tp(tp: pointer): void <cimport> end
+local Init: type = @function(cint, ArmVector, ArmVector): void
+local pre_begin: [0]Init <cimport '__preinit_array_start', cattribute 'weak'>
+local pre_end: [0]Init <cimport '__preinit_array_end', cattribute 'weak'>
+local init_begin: [0]Init <cimport '__init_array_start', cattribute 'weak'>
+local init_end: [0]Init <cimport '__init_array_end', cattribute 'weak'>
+
+local function run_initializers(first: *[0]Init, last: *[0]Init, argc: cint, argv: ArmVector, envp: ArmVector)
+  local i: csize = 0
+  while &first[i] ~= (@*Init)(last) do
+    first[i](argc, argv, envp)
+    i = i + 1
+  end
+end
+
+## if NELIBC_STANDALONE then
+local Fini: type = @function(): void
+local fini_begin: [0]Fini <cimport '__fini_array_start', cattribute 'weak'>
+local fini_end: [0]Fini <cimport '__fini_array_end', cattribute 'weak'>
+local nelibc_exit_fini_hook: Fini <cimport>
+local function nelibc_stdio_init(): void <cimport> end
+local function exit(status: cint): void <cimport> end
+
+local function run_finalizers(): void
+  local i: csize = ((@csize)(&fini_end) - (@csize)(&fini_begin)) // #Fini
+  while i > 0 do
+    i = i - 1
+    fini_begin[i]()
+  end
+end
+## end
+
+local function boot(argc: cint, argv: ArmVector, envp: ArmVector): cint
+    <cexport, codename 'nelibc_boot_linux_aarch64'>
+  local tls: ArmTls
+  if not arm_startup(argv, envp) or arm_allocate_tls(&tls) ~= 0 then return 127 end
+  nelibc_aarch64_set_tp(tls.tp)
+  ## if NELIBC_STANDALONE then
+  nelibc_stdio_init()
+  nelibc_exit_fini_hook = run_finalizers
+  ## end
+  run_initializers(&pre_begin, &pre_end, argc, argv, envp)
+  run_initializers(&init_begin, &init_end, argc, argv, envp)
+  local status = run_main(argc, argv, envp)
+  ## if NELIBC_STANDALONE then
+  exit(status)
+  ## end
+  return status
+end

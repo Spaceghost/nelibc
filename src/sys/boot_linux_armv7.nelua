@@ -1,0 +1,22 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+## local defines = require('nelua.ccompiler').get_cc_defines()
+## assert(defines.__ARM_EABI__ and defines.__ARM_PCS_VFP and defines.__ARM_ARCH >= 7, 'ARMv7-A hard-float EABI required')
+
+require './arm_tls.nelua'
+local SET_TLS: culong <cimport '__ARM_NR_set_tls', const, nodecl>
+
+-- Static executables have one TLS module. General-dynamic references may
+-- survive the linker even though the process has a single thread.
+local function tls_address(index: *const [0]culong): pointer <cexport, codename '__tls_get_addr'>
+  return &tls_image[index[1]]
+end
+
+local function boot(argc: cint, argv: ArmVector, envp: ArmVector): cint
+    <cexport, codename 'nelibc_boot_linux_armv7'>
+  local tls: ArmTls
+  if not arm_startup(argv, envp) or arm_allocate_tls(&tls) ~= 0 then return 127 end
+  if arm_syscall(SET_TLS, (@culong)(tls.tp), 0, 0, 0, 0, 0) ~= 0 then return 127 end
+  return run_main(argc, argv, envp)
+end

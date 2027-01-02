@@ -17,4 +17,12 @@ _start:
   brk #0
 .size _start, .-_start
 
+/* The caller has copied the ELF TLS template and aligned its TCB. */
+.globl nelibc_aarch64_set_tp
+.type nelibc_aarch64_set_tp, %function
+nelibc_aarch64_set_tp:
+  msr tpidr_el0, x0
+  ret
+.size nelibc_aarch64_set_tp, .-nelibc_aarch64_set_tp
+
 .section .note.GNU-stack,"",%progbits

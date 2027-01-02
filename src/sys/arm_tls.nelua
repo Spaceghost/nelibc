@@ -1,0 +1,116 @@
+-- ELF variant I for a statically linked ARM executable. The two program
+-- headers differ in the position of p_flags as well as the word width.
+## cinclude '<asm/unistd.h>'
+## if ccinfo.is_arm64 then
+local Phdr: type = @record{
+  kind: cuint, flags: cuint, offset: culong, address: culong, physical: culong,
+  initialized: culong, total: culong, alignment: culong
+}
+## static_assert(Phdr.value.size == 56, 'AArch64 ELF program header')
+global arm_pagesize: culong <cexport, codename 'nelibc_aarch64_pagesize'> = 4096
+global THREAD_PREFIX: culong <comptime> = 5 * 8
+local NR_MMAP: culong <cimport '__NR_mmap', const, nodecl>
+## else
+local Phdr: type = @record{
+  kind: cuint, offset: culong, address: culong, physical: culong,
+  initialized: culong, total: culong, flags: cuint, alignment: culong
+}
+## static_assert(Phdr.value.size == 32, 'ARM EABI ELF program header')
+global THREAD_PREFIX: culong <comptime> = 0
+local NR_MMAP: culong <cimport '__NR_mmap2', const, nodecl>
+## end
+local TCB_SIZE: culong <comptime> = 2 * #culong
+local PT_TLS: cuint <comptime> = 7
+local MAX_WORD: culong <comptime> = ~0_culong
+local template: *const Phdr
+## if not ccinfo.is_arm64 then
+global tls_image: *[0]byte
+## end
+global ArmTls: type = @record{mapping: pointer, length: culong, tp: pointer}
+global ArmVector: type = @*[0]*[0]cchar
+global ArmAuxv: type = @*const [0]culong
+global arm_environ: ArmVector <cexport, codename 'environ'>
+
+global function arm_syscall(nr: culong, a: culong, b: culong, c: culong, d: culong, e: culong,
+                            f: culong): clong <cimport 'nelibc_raw_syscall6'> end
+global function run_main(argc: cint, argv: ArmVector, envp: ArmVector): cint <cimport 'main'> end
+local function nelibc_init_process(vector: ArmAuxv, arg0: *[0]cchar): void <cimport> end
+
+global function arm_startup(argv: ArmVector, envp: ArmVector): boolean
+  arm_environ = envp
+  local i: culong = 0
+  while envp[i] ~= nilptr do i = i + 1 end
+  local auxv = (@ArmAuxv)(&envp[i+1])
+  ## if NELIBC_STANDALONE then
+  nelibc_init_process(auxv, argv[0])
+  ## end
+  local headers: *const [0]Phdr
+  local count: culong = 0
+  local stride: culong = 0
+  i = 0
+  while auxv[i] ~= 0 do
+    local value = auxv[i+1]
+    switch auxv[i]
+    case 3 then headers = (@*const [0]Phdr)(value) -- AT_PHDR
+    case 4 then stride = value -- AT_PHENT
+    case 5 then count = value -- AT_PHNUM
+    case 6 then -- AT_PAGESZ
+      if value < 4096 or (value & (value - 1)) ~= 0 then return false end
+      ## if ccinfo.is_arm64 then
+      arm_pagesize = value
+      ## end
+    end
+    i = i + 2
+  end
+  if headers == nilptr or stride ~= #Phdr or count == 0 then return false end
+  if count > (MAX_WORD - (@culong)(headers)) // #Phdr then return false end
+  local tls: *const Phdr
+  for j: culong = 0, < count do
+    if headers[j].kind == PT_TLS then
+      if tls ~= nilptr then return false end
+      tls = &headers[j]
+    end
+  end
+  template = tls
+  return true
+end
+
+-- The thread pointer precedes a two-word TCB and the aligned TLS image.
+-- Keep the template's address residue even for over-aligned initial data.
+global function arm_allocate_tls(result: *ArmTls): clong
+  if result == nilptr then return -22 end
+  local alignment: culong = 1
+  local total: culong = 0
+  local initialized: culong = 0
+  local address: culong = 0
+  if template ~= nilptr then
+    if template.alignment ~= 0 then alignment = template.alignment end
+    total = template.total
+    initialized = template.initialized
+    address = template.address
+  end
+  if (alignment & (alignment - 1)) ~= 0 or initialized > total or initialized > MAX_WORD - address then
+    return -22 -- EINVAL
+  end
+  local padding: culong = (address - TCB_SIZE) & (alignment - 1)
+  if alignment < TCB_SIZE then alignment = TCB_SIZE end
+  local extra: culong = THREAD_PREFIX + TCB_SIZE + padding
+  if extra > MAX_WORD - (alignment - 1) then return -12 end
+  extra = extra + (alignment - 1)
+  if total > MAX_WORD - extra then return -12 end -- ENOMEM
+  local bytes: culong = extra + total
+  local mapping: culong = (@culong)(arm_syscall(NR_MMAP, 0, bytes, 3, 0x22, MAX_WORD, 0))
+  if mapping >= (@culong)(-4095_clong) then return (@clong)(mapping) end
+  local tp: culong = (mapping + THREAD_PREFIX + alignment - 1) & ~(alignment - 1)
+  local image = (@*[0]byte)(tp + TCB_SIZE + padding)
+  local data = (@*const [0]byte)(address)
+  -- The anonymous mapping supplies zeros for the TCB and .tbss.
+  for j: culong = 0, < initialized do image[j] = data[j] end
+  result.mapping = (@pointer)(mapping)
+  result.length = bytes
+  result.tp = (@pointer)(tp)
+  ## if not ccinfo.is_arm64 then
+  tls_image = image
+  ## end
+  return 0
+end

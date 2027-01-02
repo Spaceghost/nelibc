@@ -1,0 +1,189 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<asm/unistd.h>'
+## cinclude '<asm/sockios.h>'
+
+-- ARM EABI puts the system call number in r7. The assembly entry takes
+-- six machine words. Linux uses 32-bit time here, including recvmmsg.
+local Time32: type = @record{seconds: clong, nanos: clong}
+## static_assert(Time32.value.size == 8, 'ARMv7 time32 ABI')
+local function nelibc_raw_syscall6(nr: culong, a: culong, b: culong, c: culong, d: culong,
+                                   e: culong, f: culong): clong <cimport> end
+local function nelibc_errno_location(): *cint <cimport> end
+local environ: *[0]*[0]cchar <cimport>
+local SIOCATMARK: culong <const, cimport, nodecl>
+local __NR_read: culong <const, cimport, nodecl>
+local __NR_write: culong <const, cimport, nodecl>
+local __NR_close: culong <const, cimport, nodecl>
+local __NR_socket: culong <const, cimport, nodecl>
+local __NR_socketpair: culong <const, cimport, nodecl>
+local __NR_bind: culong <const, cimport, nodecl>
+local __NR_listen: culong <const, cimport, nodecl>
+local __NR_accept: culong <const, cimport, nodecl>
+local __NR_accept4: culong <const, cimport, nodecl>
+local __NR_connect: culong <const, cimport, nodecl>
+local __NR_send: culong <const, cimport, nodecl>
+local __NR_recv: culong <const, cimport, nodecl>
+local __NR_sendto: culong <const, cimport, nodecl>
+local __NR_recvfrom: culong <const, cimport, nodecl>
+local __NR_sendmsg: culong <const, cimport, nodecl>
+local __NR_recvmsg: culong <const, cimport, nodecl>
+local __NR_sendmmsg: culong <const, cimport, nodecl>
+local __NR_recvmmsg: culong <const, cimport, nodecl>
+local __NR_shutdown: culong <const, cimport, nodecl>
+local __NR_getsockname: culong <const, cimport, nodecl>
+local __NR_getpeername: culong <const, cimport, nodecl>
+local __NR_setsockopt: culong <const, cimport, nodecl>
+local __NR_getsockopt: culong <const, cimport, nodecl>
+local __NR_clock_gettime: culong <const, cimport, nodecl>
+local __NR_ioctl: culong <const, cimport, nodecl>
+local __NR_getpid: culong <const, cimport, nodecl>
+local __NR_kill: culong <const, cimport, nodecl>
+
+local function checked(nr: culong, a: culong, b: culong, c: culong, d: culong, e: culong,
+                       f: culong): clong <inline>
+  local result = nelibc_raw_syscall6(nr, a, b, c, d, e, f)
+  if result < 0 and result >= -4095 then
+    local slot = nelibc_errno_location()
+    $slot = (@cint)(-result)
+    return -1
+  end
+  return result
+end
+
+local function read(fd: cint, buf: pointer, n: csize): clong
+    <cexport, codename 'read'>
+  return checked(__NR_read, (@culong)(fd), (@culong)(buf), n, 0, 0, 0)
+end
+
+local function write(fd: cint, buf: *const void, n: csize): clong
+    <cexport, codename 'write'>
+  return checked(__NR_write, (@culong)(fd), (@culong)(buf), n, 0, 0, 0)
+end
+
+local function close(fd: cint): cint
+    <cexport, codename 'close'>
+  return (@cint)(checked(__NR_close, (@culong)(fd), 0, 0, 0, 0, 0))
+end
+
+local function socket(domain: cint, kind: cint, protocol: cint): cint
+    <cexport, codename 'socket'>
+  return (@cint)(checked(__NR_socket, (@culong)(domain), (@culong)(kind), (@culong)(protocol), 0, 0, 0))
+end
+
+local function socketpair(domain: cint, kind: cint, protocol: cint, sockets: *cint): cint
+    <cexport, codename 'socketpair'>
+  return (@cint)(checked(__NR_socketpair, (@culong)(domain), (@culong)(kind), (@culong)(protocol), (@culong)(sockets), 0, 0))
+end
+
+local function bind(fd: cint, address: *const void, length: cuint): cint
+    <cexport, codename 'bind'>
+  return (@cint)(checked(__NR_bind, (@culong)(fd), (@culong)(address), length, 0, 0, 0))
+end
+
+local function listen(fd: cint, backlog: cint): cint
+    <cexport, codename 'listen'>
+  return (@cint)(checked(__NR_listen, (@culong)(fd), (@culong)(backlog), 0, 0, 0, 0))
+end
+
+local function accept(fd: cint, address: pointer, length: *cuint): cint
+    <cexport, codename 'accept'>
+  return (@cint)(checked(__NR_accept, (@culong)(fd), (@culong)(address), (@culong)(length), 0, 0, 0))
+end
+
+local function accept4(fd: cint, address: pointer, length: *cuint, flags: cint): cint
+    <cexport, codename 'accept4'>
+  return (@cint)(checked(__NR_accept4, (@culong)(fd), (@culong)(address), (@culong)(length), (@culong)(flags), 0, 0))
+end
+
+local function connect(fd: cint, address: *const void, length: cuint): cint
+    <cexport, codename 'connect'>
+  return (@cint)(checked(__NR_connect, (@culong)(fd), (@culong)(address), length, 0, 0, 0))
+end
+
+local function send(fd: cint, buf: *const void, n: csize, flags: cint): clong
+    <cexport, codename 'send'>
+  return checked(__NR_send, (@culong)(fd), (@culong)(buf), n, (@culong)(flags), 0, 0)
+end
+
+local function recv(fd: cint, buf: pointer, n: csize, flags: cint): clong
+    <cexport, codename 'recv'>
+  return checked(__NR_recv, (@culong)(fd), (@culong)(buf), n, (@culong)(flags), 0, 0)
+end
+
+local function sendto(fd: cint, buf: *const void, n: csize, flags: cint, address: *const void, length: cuint): clong
+    <cexport, codename 'sendto'>
+  return checked(__NR_sendto, (@culong)(fd), (@culong)(buf), n, (@culong)(flags), (@culong)(address), length)
+end
+
+local function recvfrom(fd: cint, buf: pointer, n: csize, flags: cint, address: pointer, length: *cuint): clong
+    <cexport, codename 'recvfrom'>
+  return checked(__NR_recvfrom, (@culong)(fd), (@culong)(buf), n, (@culong)(flags), (@culong)(address), (@culong)(length))
+end
+
+local function sendmsg(fd: cint, message: *const void, flags: cint): clong
+    <cexport, codename 'sendmsg'>
+  return checked(__NR_sendmsg, (@culong)(fd), (@culong)(message), (@culong)(flags), 0, 0, 0)
+end
+
+local function recvmsg(fd: cint, message: pointer, flags: cint): clong
+    <cexport, codename 'recvmsg'>
+  return checked(__NR_recvmsg, (@culong)(fd), (@culong)(message), (@culong)(flags), 0, 0, 0)
+end
+
+local function sendmmsg(fd: cint, messages: pointer, count: cuint, flags: cint): cint
+    <cexport, codename 'sendmmsg'>
+  return (@cint)(checked(__NR_sendmmsg, (@culong)(fd), (@culong)(messages), count, (@culong)(flags), 0, 0))
+end
+
+local function recvmmsg(fd: cint, messages: pointer, count: cuint, flags: cint, timeout: *Time32): cint
+    <cexport, codename 'recvmmsg'>
+  return (@cint)(checked(__NR_recvmmsg, (@culong)(fd), (@culong)(messages), count, (@culong)(flags), (@culong)(timeout), 0))
+end
+
+local function shutdown(fd: cint, how: cint): cint
+    <cexport, codename 'shutdown'>
+  return (@cint)(checked(__NR_shutdown, (@culong)(fd), (@culong)(how), 0, 0, 0, 0))
+end
+
+local function getsockname(fd: cint, address: pointer, length: *cuint): cint
+    <cexport, codename 'getsockname'>
+  return (@cint)(checked(__NR_getsockname, (@culong)(fd), (@culong)(address), (@culong)(length), 0, 0, 0))
+end
+
+local function getpeername(fd: cint, address: pointer, length: *cuint): cint
+    <cexport, codename 'getpeername'>
+  return (@cint)(checked(__NR_getpeername, (@culong)(fd), (@culong)(address), (@culong)(length), 0, 0, 0))
+end
+
+local function setsockopt(fd: cint, level: cint, option: cint, value: *const void, length: cuint): cint
+    <cexport, codename 'setsockopt'>
+  return (@cint)(checked(__NR_setsockopt, (@culong)(fd), (@culong)(level), (@culong)(option), (@culong)(value), length, 0))
+end
+
+local function getsockopt(fd: cint, level: cint, option: cint, value: pointer, length: *cuint): cint
+    <cexport, codename 'getsockopt'>
+  return (@cint)(checked(__NR_getsockopt, (@culong)(fd), (@culong)(level), (@culong)(option), (@culong)(value), (@culong)(length), 0))
+end
+
+local function clock_gettime(clock: cint, result: *Time32): cint
+    <cexport, codename 'clock_gettime'>
+  return (@cint)(checked(__NR_clock_gettime, (@culong)(clock), (@culong)(result), 0, 0, 0, 0))
+end
+
+local function sockatmark(fd: cint): cint <cexport, codename 'sockatmark'>
+  local mark: cint = 0
+  if checked(__NR_ioctl, (@culong)(fd), SIOCATMARK, (@culong)(&mark), 0, 0, 0) < 0 then return -1 end
+  return mark
+end
+
+-- GCC's division helper calls raise(SIGFPE) on a zero divisor.
+local function raise(sig: cint): cint <cexport, codename 'raise'>
+  local pid = checked(__NR_getpid, 0, 0, 0, 0, 0, 0)
+  if pid <= 0 then return -1 end
+  return (@cint)(checked(__NR_kill, (@culong)(pid), (@culong)(sig), 0, 0, 0, 0))
+end
+
+local function environment_vector(): *[0]*[0]cchar <cexport, codename 'nelibc_environment_vector'>
+  return environ
+end

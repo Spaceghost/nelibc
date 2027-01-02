@@ -5,8 +5,8 @@ ARMV7_FLAGS := -U_FORTIFY_SOURCE -ffreestanding -fno-builtin -fno-stack-protecto
 	-fno-tree-loop-distribute-patterns -fno-pie -ffunction-sections -fdata-sections
 ARMV7_CFLAGS := -O2 -Wall -Wextra -Werror $(ARMV7_FLAGS) -DNELIBC_STANDALONE -Iinclude
 ARMV7_NELUA := $(addprefix $(OUT)/,$(addsuffix -armv7.o,memory string ctype $(NETWORK_MODULES) inet_globals auxv_linux getenv stdlib_int))
-ARMV7_C := $(addprefix $(OUT)/,$(addsuffix -armv7.o,boot-linux linux))
-ARMV7_OBJS := $(OUT)/start-linux-armv7.o $(ARMV7_C) $(ARMV7_NELUA)
+ARMV7_SYSTEM := $(OUT)/boot-linux-armv7.o $(OUT)/linux-armv7.o $(OUT)/errno-armv7.o
+ARMV7_OBJS := $(OUT)/start-linux-armv7.o $(ARMV7_SYSTEM) $(ARMV7_NELUA)
 ARMV7_LIB := $(OUT)/libnelibc-standalone-armv7-gcc.a
 
 .PHONY: lib-standalone-armv7-gcc smoke-standalone-armv7-gcc
@@ -15,10 +15,11 @@ lib-standalone-armv7-gcc: $(ARMV7_LIB)
 $(OUT)/start-linux-armv7.o: src/sys/start_linux_armv7.S armv7.mk | $(OUT)
 	$(ARMV7_CC) -c $< -o $@
 
-$(OUT)/boot-linux-armv7.o: src/sys/boot_linux_armv7.c
-$(OUT)/linux-armv7.o: src/sys/linux_armv7.c
-$(ARMV7_C): armv7.mk | $(OUT)
-	$(ARMV7_CC) $(ARMV7_CFLAGS) -MMD -MP -c $(filter %.c,$^) -o $@
+$(OUT)/boot-linux-armv7.o: src/sys/boot_linux_armv7.nelua src/sys/arm_tls.nelua
+$(OUT)/linux-armv7.o: src/sys/linux_armv7.nelua
+$(OUT)/errno-armv7.o: src/errno/standalone.nelua
+$(ARMV7_SYSTEM): armv7.mk | $(OUT)
+	$(NELUA) -B -r -D NELIBC_STANDALONE=true --cc '$(ARMV7_CC)' --cflags='$(ARMV7_FLAGS) -ftls-model=local-exec' -o $@ $(firstword $(filter %.nelua,$^))
 
 $(ARMV7_NELUA): $(OUT)/%-armv7.o: src/%.nelua armv7.mk | $(OUT)
 	$(NELUA) -B -r --cc '$(ARMV7_CC)' --cflags='$(ARMV7_FLAGS)' -o $@ $<
@@ -45,4 +46,4 @@ smoke-standalone-armv7-gcc: $(ARMV7_SMOKES)
 		echo "Running $$exe"; NELIBC_ARMV7_PROBE=visible $(ARMV7_RUN) "$$exe" probe; \
 	done
 
--include $(ARMV7_C:.o=.d) $(addsuffix .d,$(ARMV7_SMOKES))
+-include $(addsuffix .d,$(ARMV7_SMOKES))

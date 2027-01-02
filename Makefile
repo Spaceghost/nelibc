@@ -504,11 +504,10 @@ $(OUT)/linux-aarch64-raw-syscall.o: src/sys/linux_aarch64.S | $(OUT)
 $(OUT)/start-linux-aarch64.o: src/sys/start_linux_aarch64.S | $(OUT)
 	$(AARCH64_CC) -c $< -o $@
 
-$(OUT)/boot-linux-aarch64-standalone.o: private ARM_BOOT_FLAGS = -DNELIBC_STANDALONE
+$(OUT)/boot-linux-aarch64-standalone.o: private ARM_BOOT_FLAGS = -D NELIBC_STANDALONE=true
 
-$(OUT)/boot-linux-aarch64.o $(OUT)/boot-linux-aarch64-standalone.o: src/sys/boot_linux_aarch64.c src/sys/thread_linux_aarch64.h src/sys/auxv_linux.h | $(OUT)
-	$(AARCH64_CC) -O2 -Wall -Wextra -Werror -ffreestanding -fno-builtin -fno-stack-protector \
-		-fno-tree-loop-distribute-patterns -fno-pie $(ARM_BOOT_FLAGS) -c $< -o $@
+$(OUT)/boot-linux-aarch64.o $(OUT)/boot-linux-aarch64-standalone.o: src/sys/boot_linux_aarch64.nelua src/sys/arm_tls.nelua Makefile | $(OUT)
+	$(NELUA) -B -r $(ARM_BOOT_FLAGS) --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS)' -o $@ $<
 
 $(OUT)/clone-linux-aarch64.o: src/sys/clone_linux_aarch64.S | $(OUT)
 	$(AARCH64_CC) -c $< -o $@
