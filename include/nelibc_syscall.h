@@ -514,7 +514,6 @@ int access(const char *pathname, int mode);
 int eaccess(const char *pathname, int mode);
 int euidaccess(const char *pathname, int mode);
 int isatty(int fd);
-int tcdrain(int fd);
 #ifdef NELIBC_STANDALONE
 /* src/exec.nelua and src/syscall.nelua (standalone only). */
 int execl(const char *path, const char *arg, ...);
@@ -524,10 +523,11 @@ pid_t vfork(void);
 int daemon(int nochdir, int noclose);
 long syscall(long number, ...);
 #endif
-/* src/unistd.nelua: TIOCGPGRP and TIOCSPGRP. */
+/* Terminal control calls shared with termios.h and unistd.h. */
 #ifdef __cplusplus
 extern "C" {
 #endif
+int tcdrain(int fd);
 pid_t tcgetpgrp(int fd);
 int tcsetpgrp(int fd, pid_t pgrp);
 #ifdef __cplusplus
@@ -556,7 +556,7 @@ char *getcwd(char *buf, size_t size);
 #if defined(_GNU_SOURCE) || defined(NELIBC_STANDALONE)
 char *get_current_dir_name(void);
 #endif
-void swab(const void *restrict from, void *restrict to, ssize_t count);
+void swab(const void *__restrict from, void *__restrict to, ssize_t count);
 int chdir(const char *pathname);
 int fchdir(int fd);
 uid_t getuid(void);

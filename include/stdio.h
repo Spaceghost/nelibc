@@ -14,11 +14,11 @@ off_t ftello(FILE *stream);
 
 /* GNU/BSD stdio extensions provided by the hybrid Nelibc archives. */
 #if defined(_DEFAULT_SOURCE) || defined(_GNU_SOURCE)
-char *fgets_unlocked(char *restrict buffer, int count, FILE *restrict stream);
-int fputs_unlocked(const char *restrict string, FILE *restrict stream);
+char *fgets_unlocked(char *__restrict buffer, int count, FILE *__restrict stream);
+int fputs_unlocked(const char *__restrict string, FILE *__restrict stream);
 int getchar_unlocked(void);
 int putchar_unlocked(int character);
-void setbuffer(FILE *restrict stream, char *restrict buffer, size_t size);
+void setbuffer(FILE *__restrict stream, char *__restrict buffer, size_t size);
 void setlinebuf(FILE *stream);
 #endif
 #endif

@@ -29,14 +29,14 @@ typedef struct {
 
 #endif
 
-int posix_spawn(pid_t *restrict pid, const char *restrict path,
+int posix_spawn(pid_t *__restrict pid, const char *__restrict path,
                 const posix_spawn_file_actions_t *file_actions,
-                const posix_spawnattr_t *restrict attr,
-                char *const argv[restrict], char *const envp[restrict]);
-int posix_spawnp(pid_t *restrict pid, const char *restrict file,
+                const posix_spawnattr_t *__restrict attr,
+                char *const *__restrict argv, char *const *__restrict envp);
+int posix_spawnp(pid_t *__restrict pid, const char *__restrict file,
                  const posix_spawn_file_actions_t *file_actions,
-                 const posix_spawnattr_t *restrict attr,
-                 char *const argv[restrict], char *const envp[restrict]);
+                 const posix_spawnattr_t *__restrict attr,
+                 char *const *__restrict argv, char *const *__restrict envp);
 
 #ifdef NELIBC_STANDALONE
 int posix_spawn_file_actions_init(posix_spawn_file_actions_t *actions);
@@ -56,27 +56,27 @@ int posix_spawn_file_actions_addfchdir_np(posix_spawn_file_actions_t *actions,
 #endif
 int posix_spawnattr_init(posix_spawnattr_t *attributes);
 int posix_spawnattr_destroy(posix_spawnattr_t *attributes);
-int posix_spawnattr_getflags(const posix_spawnattr_t *restrict attributes,
-                             short *restrict flags);
+int posix_spawnattr_getflags(const posix_spawnattr_t *__restrict attributes,
+                             short *__restrict flags);
 int posix_spawnattr_setflags(posix_spawnattr_t *attributes, short flags);
-int posix_spawnattr_getpgroup(const posix_spawnattr_t *restrict attributes,
-                              pid_t *restrict pgroup);
+int posix_spawnattr_getpgroup(const posix_spawnattr_t *__restrict attributes,
+                              pid_t *__restrict pgroup);
 int posix_spawnattr_setpgroup(posix_spawnattr_t *attributes, pid_t pgroup);
-int posix_spawnattr_getsigdefault(const posix_spawnattr_t *restrict attributes,
-                                  sigset_t *restrict signals);
-int posix_spawnattr_setsigdefault(posix_spawnattr_t *restrict attributes,
-                                  const sigset_t *restrict signals);
-int posix_spawnattr_getsigmask(const posix_spawnattr_t *restrict attributes,
-                               sigset_t *restrict signals);
-int posix_spawnattr_setsigmask(posix_spawnattr_t *restrict attributes,
-                               const sigset_t *restrict signals);
-int posix_spawnattr_getschedpolicy(const posix_spawnattr_t *restrict attributes,
-                                   int *restrict policy);
+int posix_spawnattr_getsigdefault(const posix_spawnattr_t *__restrict attributes,
+                                  sigset_t *__restrict signals);
+int posix_spawnattr_setsigdefault(posix_spawnattr_t *__restrict attributes,
+                                  const sigset_t *__restrict signals);
+int posix_spawnattr_getsigmask(const posix_spawnattr_t *__restrict attributes,
+                               sigset_t *__restrict signals);
+int posix_spawnattr_setsigmask(posix_spawnattr_t *__restrict attributes,
+                               const sigset_t *__restrict signals);
+int posix_spawnattr_getschedpolicy(const posix_spawnattr_t *__restrict attributes,
+                                   int *__restrict policy);
 int posix_spawnattr_setschedpolicy(posix_spawnattr_t *attributes, int policy);
-int posix_spawnattr_getschedparam(const posix_spawnattr_t *restrict attributes,
-                                  struct sched_param *restrict parameter);
-int posix_spawnattr_setschedparam(posix_spawnattr_t *restrict attributes,
-                                  const struct sched_param *restrict parameter);
+int posix_spawnattr_getschedparam(const posix_spawnattr_t *__restrict attributes,
+                                  struct sched_param *__restrict parameter);
+int posix_spawnattr_setschedparam(posix_spawnattr_t *__restrict attributes,
+                                  const struct sched_param *__restrict parameter);
 #endif
 
 #endif

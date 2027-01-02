@@ -19,7 +19,7 @@ the JSON report and on the project page.
 | Nelua under `src/` | 138 | 58,620 |
 | Assembly under `src/` | 13 | 5,892 |
 | C sources and private headers under `src/` | 0 | 0 |
-| Public C headers under `include/` | 125 | 10,093 |
+| Public C headers under `include/` | 125 | 10,095 |
 
 The assembly supplies processor instructions for startup, context switches,
 system calls, floating-point operations and optimized memory routines.
@@ -63,6 +63,15 @@ the checks. For every file and its classification, run
   declarations are private to those callers. Build
   tools, benchmark reports and compiler output are outside the runtime
   counts.
+
+## Check the caller interface
+
+`make standalone-headers-check` parses each header separately in C11 and
+C++17 modes with `NELIBC_STANDALONE` defined. This catches missing types,
+reserved words and conflicting declarations when a header comes first.
+It checks syntax only. Test the specific functions a caller links against
+when checking ABI compatibility. The regular smoke matrix runs the C11
+half and exercises C callers without requiring a C++ compiler.
 
 ## Reviewing changes
 

@@ -381,6 +381,18 @@ complex-math-smoke-matrix: complex-math-smoke-zig complex-math-smoke-gcc complex
 .PHONY: complex-math-smoke-zig complex-math-smoke-gcc complex-math-smoke-zig-musl complex-math-smoke-tcc complex-math-smoke-standalone-zig complex-math-smoke-standalone-gcc complex-math-smoke-standalone-tcc complex-math-smoke-matrix
 
 # Check C assertion semantics and the path limit used by LuaFileSystem.
+# Treat every header as a separate translation unit. The C++ syntax check
+# is opt-in so a C-only toolchain can still run the regular smoke matrix.
+STANDALONE_API_HEADERS = $(shell find include -type f -name '*.h' | LC_ALL=C sort)
+.PHONY: standalone-headers-c standalone-headers-cxx standalone-headers-check
+standalone-headers-c:
+	$(CC) -std=c11 -DNELIBC_STANDALONE -Iinclude -Werror -fsyntax-only -x c $(STANDALONE_API_HEADERS)
+
+standalone-headers-cxx:
+	$(CXX) -std=c++17 -DNELIBC_STANDALONE -Iinclude -Werror -fsyntax-only -x c++ $(STANDALONE_API_HEADERS)
+
+standalone-headers-check: standalone-headers-c standalone-headers-cxx
+
 .PHONY: assert-header-smoke-zig
 assert-header-smoke-zig: $(OUT)/libnelibc-standalone-zig.a tools/assert_header_smoke.c include/assert.h include/sys/param.h
 	$(ZIG) cc $(ZIGFLAGS) -std=c11 -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--whole-archive $(OUT)/libnelibc-standalone-zig.a -Wl,--no-whole-archive -Iinclude tools/assert_header_smoke.c -o $(OUT)/assert-header-smoke-zig
@@ -3303,7 +3315,7 @@ smoke-syscall-tls-gcc: syscall-tls-gcc
 	NELIBC_GETENV_PROBE=visible $(OUT)/syscall-smoke-tls-gcc
 	$(OUT)/errno-tls-smoke-gcc
 
-smoke-matrix: unistd-header-smoke smoke-netdb-standalone-gcc smoke-netdb-standalone-zig smoke-netdb-standalone-tcc assert-header-smoke-zig smoke-zig smoke-gcc smoke-zig-musl smoke-tcc float-diff-matrix int-diff-matrix collation-diff-matrix smoke-syscall-zig smoke-syscall-gcc smoke-syscall-zig-musl smoke-syscall-tcc smoke-syscall-tls-gcc smoke-freestanding-zig smoke-freestanding-gcc smoke-standalone-zig smoke-standalone-gcc smoke-standalone-tcc spawn-smoke-standalone-matrix exit-smoke-standalone-matrix abort-smoke-matrix lib-smoke-matrix smoke-lib-standalone-matrix lib-consumer-matrix lib-stdio-smoke-matrix atexit-hybrid-smoke-matrix stdio-format-diff-matrix unistd-cancel-matrix unistd-cancel-standalone-matrix lib-consumer-standalone-matrix math-core-diff-matrix math-core-standalone-matrix complex-math-smoke-matrix termios-attr-diff inotify-epoll-diff statfs-sysinfo-diff cpu-info-diff process-vm-diff search-linear-diff nameser-integer-diff ether-text-diff netif-name-diff ifaddrs-diff if-nameindex-diff pty-helper-diff pty-bridge-diff
+smoke-matrix: standalone-headers-c unistd-header-smoke smoke-netdb-standalone-gcc smoke-netdb-standalone-zig smoke-netdb-standalone-tcc assert-header-smoke-zig smoke-zig smoke-gcc smoke-zig-musl smoke-tcc float-diff-matrix int-diff-matrix collation-diff-matrix smoke-syscall-zig smoke-syscall-gcc smoke-syscall-zig-musl smoke-syscall-tcc smoke-syscall-tls-gcc smoke-freestanding-zig smoke-freestanding-gcc smoke-standalone-zig smoke-standalone-gcc smoke-standalone-tcc spawn-smoke-standalone-matrix exit-smoke-standalone-matrix abort-smoke-matrix lib-smoke-matrix smoke-lib-standalone-matrix lib-consumer-matrix lib-stdio-smoke-matrix atexit-hybrid-smoke-matrix stdio-format-diff-matrix unistd-cancel-matrix unistd-cancel-standalone-matrix lib-consumer-standalone-matrix math-core-diff-matrix math-core-standalone-matrix complex-math-smoke-matrix termios-attr-diff inotify-epoll-diff statfs-sysinfo-diff cpu-info-diff process-vm-diff search-linear-diff nameser-integer-diff ether-text-diff netif-name-diff ifaddrs-diff if-nameindex-diff pty-helper-diff pty-bridge-diff
 
 errno-tls-zig-musl: $(OUT)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin -ftls-model=initial-exec' -o $(OUT)/errno-tls-zig-musl.o src/errno/standalone.nelua

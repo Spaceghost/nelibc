@@ -13,7 +13,7 @@ int putchar(int character);
 int getchar(void);
 int puts(const char *string);
 int fputc(int character, FILE *stream);
-int fputs(const char *restrict string, FILE *restrict stream);
+int fputs(const char *__restrict string, FILE *__restrict stream);
 void perror(const char *string);
 
 #endif

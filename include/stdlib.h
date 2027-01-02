@@ -66,10 +66,10 @@ void *valloc(size_t size);
 /* C23 integer conversion entry points used by GNU/C23-mode headers. */
 #if defined(_GNU_SOURCE) || defined(NELIBC_STANDALONE) || \
     (defined(__STDC_VERSION__) && __STDC_VERSION__ >= 202311L)
-long __isoc23_strtol(const char *restrict, char **restrict, int);
-long long __isoc23_strtoll(const char *restrict, char **restrict, int);
-unsigned long __isoc23_strtoul(const char *restrict, char **restrict, int);
-unsigned long long __isoc23_strtoull(const char *restrict, char **restrict, int);
+long __isoc23_strtol(const char *__restrict, char **__restrict, int);
+long long __isoc23_strtoll(const char *__restrict, char **__restrict, int);
+unsigned long __isoc23_strtoul(const char *__restrict, char **__restrict, int);
+unsigned long long __isoc23_strtoull(const char *__restrict, char **__restrict, int);
 #endif
 
 #endif

@@ -1,6 +1,8 @@
 #ifndef NELIBC_PTHREAD_TYPES_H
 #define NELIBC_PTHREAD_TYPES_H
 
+#include <sys/types.h>
+
 /* Shared by standalone sys/types.h, pthread.h and sched.h. */
 struct sched_param {
   int sched_priority;

@@ -36,7 +36,7 @@ struct timezone {
 #include <sys/types.h>
 #include <time.h>
 
-int gettimeofday(struct timeval *restrict tv, void *restrict timezone);
+int gettimeofday(struct timeval *__restrict tv, void *__restrict timezone);
 int getitimer(int which, struct itimerval *current_value);
 int setitimer(int which, const struct itimerval *new_value,
               struct itimerval *old_value);
