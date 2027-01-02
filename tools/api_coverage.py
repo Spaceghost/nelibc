@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import csv
 import glob
+import json
 import re
 import shlex
 import subprocess
@@ -293,16 +294,26 @@ def wrapped_exports(profile: str, symbols: set[str]) -> set[str]:
     return {name for name in MUSL_WRAPPERS if "__wrap_" + name in symbols} - symbols
 
 
-def source_names(text: str, suffix: str) -> set[str]:
-    """Scan each source once, then intersect with the public name set."""
+NELUA_EXPORT = re.compile(r"""<cexport,\s*codename\s+['"]([A-Za-z_]\w*)['"]""")
+ASM_LABEL = re.compile(r"(?m)^[ \t]*([A-Za-z_]\w*):")
+
+
+def source_locations(text: str, suffix: str):
+    """Yield export names and 1-based lines, preserving comment line breaks."""
     if suffix == ".nelua":
-        text = re.sub(r"--\[\[.*?\]\]|--[^\n]*", " ", text, flags=re.S)
-        present = set(re.findall(r"""codename\s+['"]([A-Za-z_]\w*)['"]""", text))
+        comments = r"--\[(=*)\[.*?\]\1\]|--[^\n]*"
+        pattern = NELUA_EXPORT
     elif suffix == ".S":
-        present = set(re.findall(r"(?m)^\s*([A-Za-z_]\w*):", remove_comments(text)))
+        comments = r"/\*.*?\*/|//[^\n]*"
+        pattern = ASM_LABEL
     else:
-        return set()
-    return {name.removeprefix("__wrap_") for name in present}
+        return
+    text = re.sub(comments, lambda m: " " + "\n" * m[0].count("\n"), text, flags=re.S)
+    line, pos = 1, 0
+    for match in pattern.finditer(text):
+        line += text.count("\n", pos, match.start(1))
+        pos = match.start(1)
+        yield match[1].removeprefix("__wrap_"), line
 
 
 def implementation_sources(names: set[str]) -> dict[str, set[str]]:
@@ -310,9 +321,39 @@ def implementation_sources(names: set[str]) -> dict[str, set[str]]:
     for pattern in ("src/**/*.nelua", "src/**/*.S"):
         for filename in glob.glob(pattern, root_dir=ROOT, recursive=True):
             path = ROOT / filename
-            for name in names & source_names(path.read_text(errors="replace"), path.suffix):
-                found[name].add(filename)
+            for name, line in source_locations(path.read_text(errors="replace"), path.suffix):
+                if name in names:
+                    found[name].add(f"{filename}#L{line}")
     return found
+
+
+def source_revision() -> str | None:
+    """Avoid pinning uncommitted source lines or an enclosing project's HEAD."""
+    if not (ROOT / ".git").exists():
+        return None
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=ROOT, text=True,
+                                       stderr=subprocess.DEVNULL).strip()
+
+    try:
+        if git("status", "--porcelain", "--", "src", "include"):
+            return None
+        return git("rev-parse", "HEAD")
+    except (OSError, subprocess.CalledProcessError):
+        return None
+
+
+def source_map(sources: dict[str, set[str]], exported: set[str], revision: str | None):
+    """Include all variants, with a module link for names generated at build time."""
+    files = {}
+    for name in sorted(sources.keys() & exported):
+        if not is_public_api_name(name) or not sources[name]:
+            continue
+        paths = sources[name]
+        anchored = {path.partition("#")[0] for path in paths if "#" in path}
+        files[name] = sorted(paths - anchored)
+    return {"revision": revision, "files": files}
 
 
 def smoke_references(names: set[str]) -> dict[str, list[str]]:
@@ -354,6 +395,7 @@ def main() -> int:
         help="archive profile in NAME=ARCHIVE form; may be repeated",
     )
     parser.add_argument("--output", default="build/api-coverage.csv")
+    parser.add_argument("--source-map", help="also write a JSON index of public definitions")
     args = parser.parse_args()
 
     profiles = dict(args.profile or [])
@@ -402,7 +444,7 @@ def main() -> int:
         writer.writeheader()
         for name in sorted(symbols):
             header_list = sorted(declarations.get(name, set()))
-            implementations = sorted(sources.get(name, []))
+            implementations = sorted({path.partition("#")[0] for path in sources[name]})
             present = {profile: name in exports[profile] for profile in profile_names}
             declared_count += bool(header_list)
             for profile, is_exported in present.items():
@@ -438,6 +480,13 @@ def main() -> int:
             }
             row.update({profile: "yes" if value else "no" for profile, value in present.items()})
             writer.writerow(row)
+
+    if args.source_map:
+        index = source_map(sources, set().union(*exports.values()), source_revision())
+        target = ROOT / args.source_map
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(index, separators=(",", ":")) + "\n")
+        print(f"Mapped exports: {len(index['files'])} -> {target}")
 
     print(f"Declared API names: {declared_count}")
     for profile in profile_names:

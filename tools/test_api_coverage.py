@@ -4,7 +4,9 @@ import os
 import re
 import unittest
 
-from api_coverage import MUSL_WRAPPERS, declaration_names, nm_functions, source_names, wrapped_exports
+from api_coverage import (
+    MUSL_WRAPPERS, declaration_names, nm_functions, source_locations, source_map, wrapped_exports,
+)
 
 
 class CoverageTests(unittest.TestCase):
@@ -31,10 +33,30 @@ int tail(void) __attribute__((aligned(16)));
         self.assertEqual(declarations, {"location", "spawn", "tail"})
 
     def test_sources(self):
-        self.assertEqual(source_names("int stray(void) {return 1;}", ".c"), set())
-        self.assertEqual(source_names("-- codename 'unused'\n", ".nelua"), set())
-        self.assertIn("entry", source_names("entry:\n ret", ".S"))
-        self.assertIn("fread", source_names("codename '__wrap_fread'", ".nelua"))
+        self.assertEqual(list(source_locations("int stray(void) {return 1;}", ".c")), [])
+        nelua = """-- <cexport, codename 'unused'>
+--[=[ <cexport, codename 'also_unused'>
+]=]
+<cimport, codename 'foreign'>
+<cexport, codename '__wrap_fread'>
+<cexport,
+    codename "strtol">
+"""
+        self.assertEqual(list(source_locations(nelua, ".nelua")), [("fread", 5), ("strtol", 7)])
+        asm = "/*\nunused:\n*/\nentry:\n ret\n\n  next:"
+        self.assertEqual(list(source_locations(asm, ".S")), [("entry", 4), ("next", 7)])
+
+    def test_source_map_only_links_public_definitions(self):
+        sources = {
+            "malloc": {"src/b.nelua", "src/a.nelua#L1", "src/a.nelua"},
+            "nelibc_private": {"src/a.nelua#L2"},
+            "declared_only": {"src/c.nelua#L3"},
+            "unknown": set(),
+        }
+        data = source_map(sources, {"malloc", "nelibc_private", "unknown"}, None)
+        self.assertEqual(data, {"revision": None, "files": {"malloc": [
+            "src/a.nelua#L1", "src/b.nelua",
+        ]}})
 
     def test_nested_attributes(self):
         self.assertEqual(declaration_names("""

@@ -1086,7 +1086,7 @@ api-coverage: api-scanner-check $(OUT)/libnelibc-zig.a $(OUT)/libnelibc-gcc.a \
 	$(OUT)/libnelibc-standalone-zig.a $(OUT)/libnelibc-standalone-gcc.a \
 	$(OUT)/libnelibc-standalone-tcc.a lib-private-test-symbols \
 	lib-private-test-symbols-tcc lib-private-test-symbols-standalone
-	python3 tools/api_coverage.py --nm '$(NM)' --output $(OUT)/api-coverage.csv \
+	python3 tools/api_coverage.py --nm '$(NM)' --output $(OUT)/api-coverage.csv --source-map $(OUT)/api-sources.json \
 		--profile zig_glibc=$(OUT)/libnelibc-zig.a \
 		--profile gcc_glibc=$(OUT)/libnelibc-gcc.a \
 		--profile zig_musl=$(OUT)/libnelibc-zig-musl.a \
