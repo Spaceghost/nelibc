@@ -10,6 +10,22 @@ libc. A function becomes eligible for replacement when its implementation,
 edge cases, ABI, and cross-libc behavior are established. Keep the compiler
 runtime and platform syscall layer separate from the public libc surface.
 
+## Calling standalone header helpers
+
+Link the standalone archive from the same checkout as the headers.
+Assertions, TinyCC math comparisons, IPv6 address predicates, CPU counts,
+ancillary message traversal and device number conversion now call Nelua
+code from the headers. The headers retain the C types, constants and macro
+spellings. [The source inventory](source-languages.md) explains what the
+build checks.
+
+[Descriptor and CPU sets](../src/bitsets.nelua) share byte-wise operations.
+The `CPU_*_S` forms take their length in bytes. A three-byte mask can hold
+CPUs 0 through 23 without touching a fourth byte. An out-of-range index
+leaves the mask unchanged and tests false.
+[Timer arithmetic](../src/sysmacros.nelua) reads both inputs before writing
+the result, so a caller can use `timeradd(&total, &delta, &total)`.
+
 ## Linux startup and environment
 
 The Linux x86-64, AArch64 and ARMv7 startup code initializes the auxiliary

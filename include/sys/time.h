@@ -46,8 +46,14 @@ int setitimer(int which, const struct itimerval *new_value,
 #define timercmp(a, b, CMP) \
   ((a)->tv_sec == (b)->tv_sec ? (a)->tv_usec CMP (b)->tv_usec : \
                                (a)->tv_sec CMP (b)->tv_sec)
+#ifdef __cplusplus
+extern "C" {
+#endif
 void __nelibc_timeradd(const struct timeval *a, const struct timeval *b, struct timeval *result);
 void __nelibc_timersub(const struct timeval *a, const struct timeval *b, struct timeval *result);
+#ifdef __cplusplus
+}
+#endif
 #define timeradd(a, b, result) __nelibc_timeradd((a), (b), (result))
 #define timersub(a, b, result) __nelibc_timersub((a), (b), (result))
 

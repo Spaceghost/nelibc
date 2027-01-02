@@ -44,6 +44,22 @@ locations come from Nelua symbols and assembly labels. The archive symbol
 table determines whether each name is present, including functions whose
 names are generated at compile time.
 
+## Find the implementation
+
+The full target also writes `build/api-sources.json`. Look up a name in
+`files` to find its export sites across the tree. For example, `strtol`
+points to its Nelua export and `memcpy` has both Nelua and assembly entries.
+The CSV keeps plain filenames. Use its profile columns to check availability.
+An index entry alone does not say which variant a particular binary uses.
+
+The scanner keeps the line of each literal Nelua export and assembly label.
+For generated complex functions, credential adapters and weak allocator
+aliases it reads the defining archive member from `nm` and links the entire
+module. It omits compiler helpers without a Nelibc definition, such as
+TinyCC's `alloca.o`. The revision is null outside a Git checkout or when
+`src/` or `include/` has uncommitted changes. For reproducible links,
+build fresh archives in a clean checkout.
+
 ## Pinned musl API comparison
 
 `docs/musl-1.2.5-api-coverage.csv` is a checked-in comparison against musl

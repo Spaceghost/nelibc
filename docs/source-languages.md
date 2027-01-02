@@ -4,8 +4,9 @@ Nelibc implements a C library in [Nelua](https://github.com/Spaceghost/nelua).
 Every file under [`src/`](../src/) is a Nelua module or a reviewed
 assembly file. There are no handwritten C files, private headers or
 embedded C function bodies in the runtime. The
-[review register](../tools/native-sources.tsv) covers the assembly and
-the inline helpers in public C headers.
+[review register](../tools/native-sources.tsv) lists every assembly file.
+Public headers contain declarations and macros. The source check rejects
+inline C function bodies there too.
 
 ## Read the source check
 
@@ -15,10 +16,10 @@ the JSON report and on the project page.
 
 | Scope | Files | Physical lines |
 | --- | ---: | ---: |
-| Nelua under `src/` | 135 | 58,426 |
+| Nelua under `src/` | 138 | 58,620 |
 | Assembly under `src/` | 13 | 5,892 |
 | C sources and private headers under `src/` | 0 | 0 |
-| Public C headers under `include/` | 124 | 10,161 |
+| Public C headers under `include/` | 125 | 10,093 |
 
 The assembly supplies processor instructions for startup, context switches,
 system calls, floating-point operations and optimized memory routines.
@@ -52,8 +53,10 @@ the checks. For every file and its classification, run
   subset. Lines include comments and blank lines. These numbers say
   nothing about API coverage or how much time a program spends in a file.
 - **Public headers** in `include/` describe the ABI a C compiler sees.
-  Six contain inline functions for assertions, math comparisons, IPv6
-  predicates, CPU counts, message traversal and device numbers.
+  Macros such as `CPU_COUNT_S`, `CMSG_NXTHDR` and `IN6_IS_ADDR_LOOPBACK`
+  call [bitset](../src/bitsets.nelua), [control message](../src/cmsg.nelua)
+  and [address](../src/inet_globals.nelua) helpers in the standalone archive.
+  Use the headers and archive from the same checkout.
 - **Consumers** in `tools/`, `examples/` and `benchmarks/` exercise C
   calling conventions, compare results and measure performance. The
   [auxiliary vector](../tools/auxv_linux.h) and [AArch64 TLS](../tools/thread_linux_aarch64.h)
@@ -63,8 +66,8 @@ the checks. For every file and its classification, run
 
 ## Reviewing changes
 
-Write library behavior in Nelua. When assembly or an inline header helper
-changes, inspect its callers and update the reviewed SHA-256 in the register
+Write library behavior in Nelua. When assembly changes, inspect its
+callers and update the reviewed SHA-256 in the register
 with `sha256sum path/to/file`. Remove the entry when the file goes away.
 A register entry cannot authorize a C file in `src/`.
 
