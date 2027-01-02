@@ -10,14 +10,23 @@ extern int signgam;
 #define HUGE_VALF (__builtin_huge_valf())
 #define HUGE_VAL (__builtin_huge_val())
 #define HUGE_VALL (__builtin_huge_vall())
+/* C23 <float.h> may already provide both floating-point constants. */
+#ifndef INFINITY
 #define INFINITY (__builtin_inff())
+#endif
+#ifndef NAN
 #define NAN (__builtin_nanf(""))
+#endif
 #else
 #define HUGE_VALF (1e10000f)
 #define HUGE_VAL (1e10000)
 #define HUGE_VALL (1e10000L)
+#ifndef INFINITY
 #define INFINITY HUGE_VALF
+#endif
+#ifndef NAN
 #define NAN (0.0f / 0.0f)
+#endif
 #endif
 
 float fabsf(float value);

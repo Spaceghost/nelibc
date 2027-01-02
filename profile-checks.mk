@@ -10,6 +10,15 @@ CHECK_STANDALONE := -DNELIBC_STANDALONE -ffreestanding -fno-stack-protector \
 CHECK_ZIG = $(ZIG) cc $(ZIGFLAGS)
 CHECK_MUSL = $(CHECK_ZIG) -target x86_64-linux-musl -static
 
+.PHONY: math-header-smoke
+math-header-smoke: tools/math_header_smoke.c include/math.h include/tgmath.h | $(CHECK_DIR)
+	@set -e; for std in c11 c2x; do \
+		gcc -std=$$std -Iinclude -DNELIBC_STANDALONE -ffreestanding -Werror -c $< -o $(CHECK_DIR)/math-header-gcc-$$std.o; \
+		$(CHECK_ZIG) -std=$$std -Iinclude -DNELIBC_STANDALONE -ffreestanding -Werror -c $< -o $(CHECK_DIR)/math-header-zig-$$std.o; \
+	done
+
+smoke-matrix: math-header-smoke
+
 $(CHECK_DIR):
 	mkdir -p $@
 

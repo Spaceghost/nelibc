@@ -58,9 +58,9 @@ jobs:
           gcc --version
           "$BEND" version
 
-      - name: Check platform operations and the API scanner
+      - name: Check platform operations, the API scanner and standalone math headers
         id: consistency
-        run: make sys-ops-check api-scanner-check
+        run: make sys-ops-check api-scanner-check math-header-smoke
 
       - name: Build, link and test the host archive with Zig
         id: host
@@ -113,7 +113,7 @@ jobs:
           | --- | --- |
           | Checkout | ${{ steps.checkout.outcome }} |
           | Runner and toolchains | ${{ steps.environment.outcome }} |
-          | Platform operations and API scanner | ${{ steps.consistency.outcome }} |
+          | Platform operations, API scanner and math headers | ${{ steps.consistency.outcome }} |
           | Host archive and linking | ${{ steps.host.outcome }} |
           | Bend output and parallel workers | ${{ steps.bend.outcome }} |
           | Standalone and freestanding builds | ${{ steps.runtime.outcome }} |

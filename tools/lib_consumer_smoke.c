@@ -2270,6 +2270,27 @@ static int wordexp_probe(void) {
       wordexp_check("${X-\"$\"{A}B}", WRDE_NOCMD, WRDE_BADCHAR, "") ||
       wordexp_check("$(case a in a) echo x;; esac)", 0, 0, "x|") ||
       wordexp_check("$( (case a in (a) echo $'y\\'z';; esac) )", 0, 0, "y'z|")) return 8;
+  /* A closing quote separates a literal dollar from the following name. */
+  if (wordexp_check("\"${WEXP_UNSET_PROBE-\"$\"WEXP_PROBE}\"", WRDE_NOCMD, 0, "$WEXP_PROBE|") ||
+      wordexp_check("\"${WEXP_UNSET_PROBE-\"$\"WEXP_UNSET_PROBE}\"", WRDE_NOCMD | WRDE_UNDEF, 0, "$WEXP_UNSET_PROBE|") ||
+      wordexp_check("\"price $\" \"\\$\"", WRDE_NOCMD, 0, "price $|$|") ||
+      wordexp_check("$((((2+3)*4))) $(((((7-2))*(3+1))))", WRDE_NOCMD, 0, "20|20|")) return 9;
+  if (wordexp("\"$$\"", &we, WRDE_NOCMD) != 0) return 9;
+  int valid_pid = we.we_wordc == 1 && we.we_wordv[0][0] &&
+                  strspn(we.we_wordv[0], "0123456789") == strlen(we.we_wordv[0]);
+  wordfree(&we);
+  if (!valid_pid) return 9;
+  /* The outer pairs can be folded, but (7-2) must stay together. */
+  enum { depth = 300 };
+  char nested[sizeof "x$(((7-2)*4))y" + 2 * depth] = "x$((";
+  char *p = nested + strlen(nested);
+  memset(p, '(', depth);
+  p += depth;
+  memcpy(p, "(7-2)*4", 7);
+  p += 7;
+  memset(p, ')', depth);
+  strcpy(p + depth, "))y");
+  if (wordexp_check(nested, WRDE_NOCMD, 0, "x20y|")) return 9;
 #endif
   return 0;
 }

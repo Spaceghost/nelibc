@@ -25,6 +25,11 @@ with `_GNU_SOURCE`. These checks cover declarations only. The
 runtime tests. New failures stop the gate. Per-file diagnostics are under
 `build/libc-test-api-<cc>/src/api/`.
 
+`make math-header-smoke` also checks `<float.h>`, `<math.h>` and `<tgmath.h>`
+together in C11 and C2x modes with GCC and Zig. GCC 16 supplies `INFINITY`
+and `NAN` in its C23 `<float.h>`. The standalone wrapper preserves those
+definitions and provides its own when the compiler omits them.
+
 | Standalone run | GCC API files | Zig API files | Isolated headers per compiler |
 | --- | ---: | ---: | ---: |
 | [December 27](integration-gate-20261227.md) | 67 / 78 | 63 / 78 | 103 / 103 |
@@ -677,6 +682,14 @@ arithmetic recursively, is not covered), and the words travel as one `sh -c`
 argument, so a string over Linux's 128 KiB argument limit is `WRDE_NOSPACE`
 (as in musl).
 
+When `/bin/sh` is Bash, the quotes around a literal dollar in a parameter
+default can disappear before expansion. The lexer escapes a dollar at the
+end of a double-quoted string and keeps `$$` together as the shell PID.
+With `WRDE_NOCMD`, it also folds consecutive redundant parentheses around
+an entire arithmetic expression. This keeps Bash from exhausting the
+libc-test runner's 100 KiB stack on 300 nested pairs. Parentheses around a
+subexpression still determine the order of operations.
+
 `functional/wordexp` passes in both standalone runs (failing tests: gcc 8 to
 7, zig 7 to 6, all expected). Of its 314 table
 cases, 306 give the primary expected result and 8 an accepted alternative,
@@ -686,7 +699,7 @@ entry requires it), `${X=2} $((${X-))}+1))` and `${X=2} $((${X-')'}+1))`
 (each also inside double quotes), and `WRDE_BADCHAR` for
 `${X=2} $((${X-$((}))}+1))` (and its quoted twin). The hybrid runs still
 fail it with glibc's `wordexp`. `wordexp_probe` in
-`tools/lib_consumer_smoke.c` (exit 791 to 798) checks plain words, quoting,
+`tools/lib_consumer_smoke.c` (exit 791 to 799) checks plain words, quoting,
 parameters, arithmetic, command substitution, the three error codes and the
 `WRDE_DOOFFS`/`WRDE_APPEND`/`WRDE_REUSE` layouts in every consumer build;
 `WRDE_UNDEF`, `${x#pattern}` and the `$( (` rule where glibc agrees; and

@@ -162,6 +162,7 @@ local WordexpFrame: type = @record{
   kind: cint,
   word_start: boolean,  -- top/command: a # here starts a comment
   depth: csize,         -- arith/command: open parentheses
+  enclosing: csize,     -- arith: leading pairs still enclosing the entire expression
   cases: csize,         -- command: open case ... esac
   pattern: boolean,     -- command: a case pattern (ended by ")") is next
   in_word: boolean,     -- brace: past the name and operator
@@ -197,6 +198,7 @@ local function lex_push(lexer: *WordexpLexer, kind: cint): *WordexpFrame
   frame.kind = kind
   frame.word_start = false
   frame.depth = 0
+  frame.enclosing = 0
   frame.cases = 0
   frame.pattern = false
   frame.in_word = false
@@ -605,7 +607,19 @@ local function lex_dquote(lexer: *WordexpLexer): cint
     return 0
   end
   if c == CH_BACKQUOTE then return lex_backquote(lexer) end
-  if c == CH_DOLLAR then return lex_dollar(lexer, true, false, DOLLAR_SINGLE_LITERAL) end
+  if c == CH_DOLLAR then
+    -- In a quoted parameter default Bash can remove inner quotes before
+    -- expansion. Preserve a literal dollar at the end of the inner string,
+    -- without treating the second byte of the PID parameter as a literal.
+    local next = s[lexer.index + 1]
+    if next == CH_DOLLAR then
+      buffer_put_span(out, (@*[0]cchar)(&s[lexer.index]), 2)
+      lexer.index = lexer.index + 2
+      return 0
+    end
+    if next == CH_DQUOTE then buffer_put(out, CH_BACKSLASH) end
+    return lex_dollar(lexer, true, false, DOLLAR_SINGLE_LITERAL)
+  end
   buffer_put(out, c)
   lexer.index = lexer.index + 1
   return 0
@@ -663,7 +677,14 @@ local function lex_arith(lexer: *WordexpLexer, frame: *WordexpFrame): cint
   local out = lexer.out
   local c: cchar = s[lexer.index]
   if c == 0 then return WRDE_SYNTAX end
+  -- A pair closed before another token groups just a subexpression.
+  if c ~= CH_RPAREN and frame.depth < frame.enclosing then
+    frame.enclosing = frame.depth
+  end
   if c == CH_LPAREN then
+    if lexer.index == frame.restart + 1 + frame.depth then
+      frame.enclosing = frame.enclosing + 1
+    end
     frame.depth = frame.depth + 1
     buffer_put(out, c)
     lexer.index = lexer.index + 1
@@ -677,6 +698,17 @@ local function lex_arith(lexer: *WordexpLexer, frame: *WordexpFrame): cint
       return 0
     end
     if s[lexer.index + 1] == CH_RPAREN then
+      -- Bash uses stack space per group. In the restricted arithmetic
+      -- grammar keep one outer pair and blank the redundant ones in
+      -- place, preserving all token boundaries and inner precedence.
+      if lexer.nocmd and frame.enclosing > 1 then
+        local i: csize = 0
+        while i < frame.enclosing - 1 do
+          out.data[frame.out_length + 3 + i] = CH_SPACE
+          out.data[out.length - 1 - i] = CH_SPACE
+          i = i + 1
+        end
+      end
       buffer_put_span(out, (@*[0]cchar)(&s[lexer.index]), 2)
       lexer.index = lexer.index + 2
       lexer.count = lexer.count - 1
