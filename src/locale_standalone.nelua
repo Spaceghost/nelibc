@@ -10,7 +10,7 @@ local function nelibc_standalone_numeric_is_de(): cint <cimport> end
 -- A handle is an address in a static table. Its index uses the category
 -- masks from <locale.h>. Bit 0 selects C.UTF-8 for CTYPE, bits 1..4 select
 -- German data, and MESSAGES is C (0), German (32) or C.UTF-8 (64).
--- The C adapter shares this encoding for the fast numeric and time paths.
+-- env/locale.nelua shares this encoding for the fast numeric and time paths.
 local nelibc_standalone_locale_mask: cint <cimport>
 local function nelibc_standalone_locale_state(): cint <cimport> end
 local locale_tokens: [96]byte

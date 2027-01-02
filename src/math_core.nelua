@@ -6953,7 +6953,7 @@ local function ynf(n: cint, value: cfloat): cfloat <cexport, codename 'ynf'>
   return (@cfloat)(yn(n, (@cdouble)(value)))
 end
 
--- C complex ABI adaptation is in complex_abi.c; keep the scalar calculation
+-- The complex ABI lives in complex_abi.nelua. Keep the scalar calculation
 -- here so cexp composes only Nelibc's real exp and trigonometric functions.
 local function nelibc_cexpf_parts(x: cfloat, y: cfloat,
     real_out: *[0]cfloat, imaginary_out: *[0]cfloat): void

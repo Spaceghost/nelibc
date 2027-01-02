@@ -16,9 +16,10 @@ Keep your C source and change what it links to. Try Nelibc's
 Or build a static Linux executable with Nelibc's own startup code, allocator,
 threads and I/O.
 
-Most library code lives in Nelua. [See the source inventory](docs/source-languages.md)
-for what still uses C or assembly and how to check a checkout with
-`make source-check`.
+The runtime in [`src/`](src/) consists of Nelua and reviewed assembly.
+Nelua generates C at build time. C callers use the public headers in
+[`include/`](include/). Run `make source-check` to verify a checkout or
+[follow a call into the library](docs/source-languages.md).
 
 > [!NOTE]
 > **Experimental.** Linux x86-64 has the widest coverage. AArch64 and ARMv7

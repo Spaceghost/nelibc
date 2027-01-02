@@ -127,11 +127,17 @@ ftlc -march=x86-64 app.c build/x86/libnelibc-ftlc.a -o app
 ./app
 ```
 
-The baseline build passed under QEMU's Nehalem CPU model. Nelibc's
-memory code selects SSE2 or AVX2 at runtime. This profile omits AVX-512
-because FTLC 0.4.26 rejected the EVEX instructions. The Makefile embeds
-the preprocessed assembly in the memory translation unit so precompiled
-callers can pull the helpers from the archive.
+The baseline build passed under QEMU's Nehalem CPU model. The FTLC target
+omits AVX-512. With FTLC 0.6.2 the Makefile compiles
+[the x86-64 routines](../src/memory_x86_64.S) as a separate archive
+member. The archive reader checks the assembly source and a vector symbol
+before excluding this member from the public Nelua export count.
+
+FTLC 0.4.26 cannot resolve a separate assembly member when the caller
+is already a `.o` file. For the 0.4 series the build selects the portable
+Nelua memory and string paths instead. Earlier measurements that embedded
+the assembly in a generated C unit describe the older build. When changing
+compiler versions use a new `OUT` directory to avoid reusing objects.
 
 Keep the same flags when you run the benchmarks. This command builds
 both the FTLC-only program and the Nelibc program for baseline x86-64.

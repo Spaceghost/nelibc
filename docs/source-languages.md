@@ -1,9 +1,30 @@
 # Where the implementation lives
 
 Nelibc implements a C library in [Nelua](https://github.com/Spaceghost/nelua).
-Some runtime code still lives in C and assembly. The
-[review register](../tools/native-sources.tsv) gives each file a role and
-records the exact version reviewed.
+Every file under [`src/`](../src/) is a Nelua module or a reviewed
+assembly file. There are no handwritten C files, private headers or
+embedded C function bodies in the runtime. The
+[review register](../tools/native-sources.tsv) covers the assembly and
+the inline helpers in public C headers.
+
+## Read the source check
+
+`make source-check` reports the following inventory for the January 2
+runtime migration. A zero is an explicit count, so it stays visible in
+the JSON report and on the project page.
+
+| Scope | Files | Physical lines |
+| --- | ---: | ---: |
+| Nelua under `src/` | 135 | 58,426 |
+| Assembly under `src/` | 13 | 5,892 |
+| C sources and private headers under `src/` | 0 | 0 |
+| Public C headers under `include/` | 124 | 10,161 |
+
+The assembly supplies processor instructions for startup, context switches,
+system calls, floating-point operations and optimized memory routines.
+For example, [the thread implementation](../src/thread.nelua) decides
+when a detached thread can release its stack. [The x86-64 exit sequence](../src/sys/linux_x86_64.S)
+releases it and exits without touching that stack again.
 
 ## Follow a call
 
@@ -27,28 +48,33 @@ the checks. For every file and its classification, run
 `python3 -B tools/runtime_sources.py --json`.
 
 - **Runtime** covers the complete `src/` tree across all architectures
-  and profiles, including private headers. A single executable uses a
+  and profiles. A single executable uses a
   subset. Lines include comments and blank lines. These numbers say
   nothing about API coverage or how much time a program spends in a file.
 - **Public headers** in `include/` describe the ABI a C compiler sees.
-  The register includes headers with inline helpers such as IPv6 predicates.
+  Six contain inline functions for assertions, math comparisons, IPv6
+  predicates, CPU counts, message traversal and device numbers.
 - **Consumers** in `tools/`, `examples/` and `benchmarks/` exercise C
-  calling conventions, compare results and measure performance. Build
+  calling conventions, compare results and measure performance. The
+  [auxiliary vector](../tools/auxv_linux.h) and [AArch64 TLS](../tools/thread_linux_aarch64.h)
+  declarations are private to those callers. Build
   tools, benchmark reports and compiler output are outside the runtime
   counts.
 
 ## Reviewing changes
 
-Write new library behavior in Nelua. For an existing exception, inspect
-the actual change and its callers. If it still needs native code, update
-the matching SHA-256 in the register with `sha256sum path/to/file` and
-keep the reason current. Remove the entry when the file goes away. The
-`pending` category identifies ordinary implementation work still in C.
+Write library behavior in Nelua. When assembly or an inline header helper
+changes, inspect its callers and update the reviewed SHA-256 in the register
+with `sha256sum path/to/file`. Remove the entry when the file goes away.
+A register entry cannot authorize a C file in `src/`.
 
-The check runs in the smoke matrix and Fedora CI. It rejects unlisted
-native files, unreviewed changes, stale entries, source symlinks, unexpected
-build artifacts in Git and direct C emission in runtime modules. It also
-checks the small set of allowed compiler directives and literal includes.
+The smoke matrix and Fedora CI run this check. It scans the working tree
+including untracked files under `src/` and `include/`, checks tracked
+artifact names and looks for direct C emission, foreign compiler directives,
+unreviewed ABI annotations and C source injection in Make recipes.
+It recognizes literal system includes and the two modules that construct
+families of ABI names for credentials and complex arithmetic.
+
 This is a source review aid. It cannot prove what arbitrary metaprogramming,
 external headers or a compiler will emit. The link, symbol and behavior
 tests cover those boundaries separately.
