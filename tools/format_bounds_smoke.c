@@ -58,6 +58,51 @@ static int utf8(void)
   return 0;
 }
 
+/* Precision limits encoded bytes for snprintf and characters for swprintf.
+ * Use known boundaries for one-, two-, three- and four-byte characters. */
+static int fields(void)
+{
+  static const wchar_t text[] = { 'Q', 0xe9, 0x4e16, 0x1f333, 0 };
+  static const char bytes[] = "Q\xc3\xa9\xe4\xb8\x96\xf0\x9f\x8c\xb3";
+  static const int ends[] = { 1, 3, 6, 10 };
+  for (int width = -19; width <= 19; width++) {
+    int column = width < 0 ? -width : width;
+    for (int precision = -1; precision <= 13; precision++) {
+      int length = 0;
+      for (int i = 0; i < 4; i++) {
+        if (precision < 0 || ends[i] <= precision) length = ends[i];
+      }
+      int size = column > length ? column : length;
+      char expected[32], out[32];
+      memset(expected, ' ', size);
+      memcpy(expected + (width > 0 ? size - length : 0), bytes, length);
+      for (int cap = 0; cap <= 28; cap++) {
+        int seen = -1;
+        memset(out, '!', sizeof out);
+        CHECK(snprintf(out, cap, "%*.*ls%n", width, precision, text, &seen) == size);
+        CHECK(seen == size && out[cap] == '!');
+        if (!cap) continue;
+        int used = size < cap ? size : cap - 1;
+        CHECK(!memcmp(out, expected, used) && out[used] == 0);
+      }
+
+      int chars = precision < 0 || precision > 4 ? 4 : precision;
+      size = column > chars ? column : chars;
+      wchar_t want[32], wide[32];
+      for (int i = 0; i < size; i++) want[i] = ' ';
+      for (int i = 0; i < chars; i++) want[(width > 0 ? size - chars : 0) + i] = text[i];
+      want[size] = 0;
+      int seen = -1;
+      CHECK(swprintf(wide, 32, L"%*.*ls%n", width, precision, text, &seen) == size);
+      CHECK(seen == size && !wcscmp(wide, want));
+      seen = -1;
+      CHECK(swprintf(wide, 32, L"%*.*s%n", width, precision, bytes, &seen) == size);
+      CHECK(seen == size && !wcscmp(wide, want));
+    }
+  }
+  return 0;
+}
+
 static int bounded(void)
 {
   size_t page = getpagesize();
@@ -92,6 +137,7 @@ static int bounded(void)
 int main(void)
 {
   CHECK(!utf8());
+  CHECK(!fields());
   CHECK(!bounded());
   /* Count discarded padding without spending time proportional to width. */
   char buf[4];

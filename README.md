@@ -154,18 +154,19 @@ make smoke-standalone-armv7-gcc ARMV7_RUN=qemu-arm-static
 | Task | Start here |
 | --- | --- |
 | Search a source tree without a shell | [Match names with `glob` and visit files with `nftw`](docs/quickstart.md#find-source-files-without-starting-a-shell) |
+| Show a warning in the user's language | [Run the same program with and without a message catalog](docs/quickstart.md#print-a-message-in-another-language) · [C source](examples/report.c) |
 | Start a child process and receive a signal payload | [Launch with `posix_spawnp`](docs/quickstart.md#start-a-child-with-posix_spawnp) · [Send and receive a queued value](docs/quickstart.md#send-a-queued-signal-with-a-value) |
 | Write a network client | [Resolve a hostname](docs/quickstart.md#resolve-a-hostname-with-standalone-nelibc) · [Parse a DNS reply](docs/quickstart.md#read-an-existing-dns-reply) |
 | Run a threaded runtime on your own kernel | [Provide memory, clock and console callbacks](docs/host-profile.md) · [Inspect the C interface](include/nelibc_host.h) |
 
 The host profile runs [Bend](https://github.com/bendlang/bend) workers as
-cooperative lanes on one hardware thread. The [integration run](docs/integration-gate-20261231.md#host-profile-and-compiler-compatibility)
+cooperative lanes on one hardware thread. The [integration run](docs/integration-gate-20270102.md#host-profile-and-compiler-compatibility)
 checks both console output and parallel work.
 
 <details>
 <summary><strong>Bootstrap Nelua</strong> · Rebuild Nelibc with a compiler running on Nelibc</summary>
 
-The [December 31 bootstrap](docs/integration-gate-20261231.md#nelua-bootstrap)
+The [January 2 bootstrap](docs/integration-gate-20270102.md#nelua-bootstrap)
 linked Nelua's Lua interpreter against standalone Nelibc, used that interpreter
 to rebuild the archive, then linked a second interpreter. The two interpreter
 files were byte-identical after stripping debug information.
@@ -189,24 +190,25 @@ interpreter supports statically registered modules and Lua's POSIX facilities.
 
 ## Coverage
 
-**Linux x86-64 · [December 31, 2026](docs/integration-gate-20261231.md)**
+**Linux x86-64 · [January 2, 2027](docs/integration-gate-20270102.md)** · [Explore the functions](https://nelua.tech/nelibc/#coverage)
 
 | Standalone check | Result | What it measures |
 | --- | ---: | --- |
-| [Function names](docs/musl-1.2.5-api-coverage.csv) | **1,378 / 1,502** | Symbols from the musl 1.2.5 reference inventory |
+| [Function names](docs/musl-1.2.5-api-coverage.csv) | **1,394 / 1,502** | Symbols from the musl 1.2.5 reference inventory |
 | [Runtime tests](docs/libc-test.md#current-results) | **339 / 343** | Functional, regression and math cases with each of GCC and Zig |
-| [Header probes](docs/libc-test.md#current-results) | **71 / 78** GCC · **70 / 78** Zig | Whether programs using each API compile |
+| [Header probes](docs/libc-test.md#current-results) | **73 / 78** GCC · **72 / 78** Zig | Whether programs using each API compile |
+| Public headers | **109 / 109** | Whether GCC and Zig accept each header in isolation |
 
 The four remaining runtime cases require dynamic loading. A symbol count
 alone cannot tell you how a function behaves. ARM results are
-[reported separately under QEMU](docs/integration-gate-20261231.md#arm-targets).
+[reported separately under QEMU](docs/integration-gate-20270102.md#arm-targets).
 
 <details>
 <summary><strong>Compare builds</strong> · Which function names does Nelibc supply?</summary>
 
 | Profile | Direct exports | Linker wrappers | Total of 1,502 |
 | --- | ---: | ---: | ---: |
-| Standalone GCC, Zig or TinyCC | 1,378 | 0 | 1,378 |
+| Standalone GCC, Zig or TinyCC | 1,394 | 0 | 1,394 |
 | GCC, Zig or TinyCC with glibc | 925 | 0 | 925 |
 | Zig with static musl | 899 | 26 | 925 |
 | Cosmopolitan | 420 | 0 | 420 |
@@ -219,6 +221,22 @@ archive member. [How we count functions](docs/api-coverage.md)
 </details>
 
 ## Benchmarks
+
+How much work does `snprintf` do when only part of the output fits?
+On the standalone GCC build, formatting `request 007` fell from **110.92
+to 51.15 ns** per call. Padding `ok` to 1,024 bytes in an eight-byte
+buffer fell from **1,899.22 to 29.53 ns**. The formatter writes the
+spaces that fit and counts the rest.
+
+These are medians from 15 alternating samples per revision on CPU 0
+of the Intel Core i5-10400 in `nelibc-writ` on bak, January 2, 2027.
+[See the chart](https://nelua.tech/nelibc/#formatting)
+· [Raw samples and reproduction](benchmarks/results/2027-01-02-bak/README.md)
+· [Compare runtime pairs](https://nelua.tech/nelibc/#performance)
+· [libcBench by CPU](https://nelua.tech/nelibc/performance/)
+
+<details>
+<summary>Directory traversal and sorting on December 31</summary>
 
 How much does sorting cost when matching files? The [directory fixture](tools/paths_bench.c)
 returns 64 C filenames across eight directories. Skipping the sort saves work
@@ -234,6 +252,8 @@ Intel Core i5-10400 in the `nelibc-writ` guest on bak, December 31, 2026.
 [Raw samples and reproduction](benchmarks/results/2026-12-31-bak/README.md#directory-operations)
 · [Signals and UDP](benchmarks/results/2026-12-31-bak/README.md#signals)
 · [Earlier compiler comparisons](benchmarks/results/2026-12-27-bak/README.md)
+
+</details>
 
 ## Contributing
 

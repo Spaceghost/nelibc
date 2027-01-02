@@ -89,6 +89,12 @@ The [December 31 run](integration-gate-20261231.md) adds `glob`, `globfree`,
 `ftw`, `nftw` and the twelve remaining `signal.h` names to each standalone
 archive. The hybrid profiles continue to use their host for these names.
 
+The [January 2 run](integration-gate-20270102.md) adds eight functions
+from `<err.h>`, five from `<syslog.h>` and three from `<nl_types.h>`.
+These 16 additions bring the standalone total to **92.8%**.
+See [the working example](quickstart.md#print-a-message-in-another-language)
+and the [interactive inventory](https://nelua.tech/nelibc/#coverage).
+
 | Profile | Direct exports | Linker wrappers | Total of 1,502 |
 | --- | ---: | ---: | ---: |
 | Cosmopolitan | 420 | 0 | 420 |
@@ -96,26 +102,27 @@ archive. The hybrid profiles continue to use their host for these names.
 | GCC/glibc | 925 | 0 | 925 |
 | TinyCC/glibc | 925 | 0 | 925 |
 | Zig/musl | 899 | 26 | 925 |
-| Zig standalone | 1,378 | 0 | 1,378 |
-| GCC standalone | 1,378 | 0 | 1,378 |
-| TinyCC standalone | 1,378 | 0 | 1,378 |
+| Zig standalone | 1,394 | 0 | 1,394 |
+| GCC standalone | 1,394 | 0 | 1,394 |
+| TinyCC standalone | 1,394 | 0 | 1,394 |
 
 `nelibc_exports` lists direct definitions. `nelibc_wrappers` records the
 static musl linker routes and `host_delegated` lists intentional host choices
 by profile. These columns can overlap on the same row across profiles.
 `status` groups the baseline into 925 functions supplied in at least one
-hybrid profile (`implemented`), 453 additional standalone functions
-(`standalone-only`) and 124 undeclared names (`not-declared`).
+hybrid profile (`implemented`), 469 additional standalone functions
+(`standalone-only`) and 108 undeclared names (`not-declared`).
 For example, standalone `fork` and `pthread_atfork` are implemented in Nelibc,
 while the glibc and musl hybrids use their host's fork handlers.
 
 The separate `build/api-coverage.csv` includes names outside the pinned
-baseline. Of its 1,462 rows, one is an internal export (`__execvpe`).
-All 1,461 declarations have standalone exports. There are still 132 rows
+baseline. Of its 1,478 rows, one is an internal export (`__execvpe`).
+All 1,477 declarations have standalone exports. There are still 132 rows
 with a hybrid omission that has no recorded delegation in at least one
 profile. They remain visible for review. The largest undeclared groups
 in the musl comparison are `unistd.h` (12), `libintl.h` (9) and
-`shadow.h` (9). All pinned names from `signal.h`, `glob.h`, `ftw.h`,
+`shadow.h` (9). All pinned names from `err.h`, `syslog.h`, `nl_types.h`,
+`signal.h`, `glob.h`, `ftw.h`,
 `netdb.h` and real-valued `math.h` have standalone exports.
 
 ## Consumer checks and earlier measurements

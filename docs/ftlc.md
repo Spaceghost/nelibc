@@ -7,7 +7,7 @@ functions in an FTLC program. FTLC still supplies startup, the heap,
 streams, threads, the resolver and math.
 
 This is an optional **x86-64 Linux hybrid**. The default build stays
-Cosmopolitan. The [27 December run](../benchmarks/results/2026-12-27-ftlc/README.md)
+Cosmopolitan. The [January 2 run](integration-gate-20270102.md#paired-runtime-tests)
 used [Spaceghost's Nelua fork](https://github.com/Spaceghost/nelua/commit/3c6ac0956149655597f67ecad17348a1ae6a1618)
 and FTLC 0.4.26. That compiler targets Haswell by default. See
 [older CPUs](#older-cpus) if your processor lacks AVX2.
@@ -112,7 +112,7 @@ make shootout-ftlc OUT=build/x86 FTLCFLAGS="-O3 -march=x86-64"
 
 ## Coverage
 
-The [measured archive](../benchmarks/results/2026-12-27-ftlc/coverage.json)
+The [measured archive](https://nelua.tech/assets/ftlc-20270102/coverage.json)
 supplied 145 of the 1,502 names in the musl 1.2.5 reference list. The
 [reader](../benchmarks/comparison/ftlc.py) checks both a `NELUA_CEXPORT`
 declaration in the embedded C and a matching definition in the same
@@ -137,10 +137,16 @@ census go in `build/ftlc/comparison/`. Set `FTLC_BENCH_CPU` to pin the
 two suites to another allowed CPU. FTLC keeps its builtins enabled, so
 the results apply to the two complete programs.
 
+On January 2, 2027, both FTLC builds passed 290 of 343 libc-test cases
+on bak. Every case that passed on the reference also passed with the
+archive. See the [test outcomes](https://nelua.tech/assets/ftlc-20270102/conformance.json)
+and [paired measurements](https://nelua.tech/nelibc/#ftlc).
+
 ## Compiler builds
 
-The [build comparison](../benchmarks/results/2026-12-27-ftlc/README.md#compiler-builds)
+The [build comparison](https://nelua.tech/nelibc/#ftlc)
 measures how long it takes to compile and link the same C program with
 six prebuilt archives. The [reproduction commands](../benchmarks/comparison/README.md#ftlc-and-compiler-builds)
 also cover the paired libc-test run and checking the archive without
-collecting timings.
+collecting timings. The [December 27 measurements](../benchmarks/results/2026-12-27-ftlc/README.md#compiler-builds)
+remain available for comparison.

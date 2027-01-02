@@ -12,8 +12,8 @@ runtime and platform syscall layer separate from the public libc surface.
 
 ## Linux startup and environment
 
-The Linux x86-64, AArch64 and ARMv7 startup code calls `nelibc_init_auxv`
-in `src/auxv_linux.c` before user code. It indexes common keys through
+The Linux x86-64, AArch64 and ARMv7 startup code initializes the auxiliary
+vector in `src/auxv_linux.c` before user code. It indexes common keys through
 `AT_EXECFN` and retains the initial auxiliary vector for higher keys.
 `getauxval` distinguishes a present zero from a missing entry by setting
 `errno` to `ENOENT` only for the latter. Callers that need to tell them
@@ -66,7 +66,9 @@ The callback-based host profile has no queued-signal backend and returns
 `sigrelse`, `sigignore` and `sigpause` support the XSI interfaces.
 `psignal` and `psiginfo` use the signal description and preserve the
 orientation of `stderr`. The hybrid profiles keep their host implementations
-of these extensions and their own realtime range.
+of these extensions and their own realtime range. The static Zig/musl
+hybrid reserves signal 34 as well as 32 and 33. Its masks, signal actions
+and descriptions use 35 as the first application realtime signal.
 
 `make smoke-signal-api` and `make smoke-signal-api-aarch64-gcc` check
 delivery via a handler, synchronous waits and `signalfd`. They also check
@@ -74,6 +76,57 @@ real saved registers and masks, pending delivery after a disposition
 change, and errors writing to a closed descriptor. See the
 [shootouts](../benchmarks/results/2026-12-31-bak/README.md) for the cost of
 mask operations and a queue/wait round trip.
+
+## Diagnostics and message catalogs
+
+The full Linux standalone archives for x86-64 and AArch64 provide these
+interfaces. The hybrid builds leave them to the linked runtime.
+
+- [`<err.h>`](../src/err.nelua) supplies `warn`, `warnx`, `err`, `errx`
+  and their `va_list` forms. Each call locks `stderr` for one complete line.
+  The non-`x` forms append the message for the caller's `errno`. The exit
+  forms run normal exit handlers. Linux startup sets the long and short
+  program names from the argument vector.
+- [`<syslog.h>`](../src/syslog.nelua) filters by priority before formatting.
+  `%m` uses the saved error number. Keep the string passed to `openlog`
+  alive while in use. `LOG_NDELAY` connects early, `LOG_PID` includes the
+  current PID and `LOG_PERROR` copies the message to standard error.
+  The logger tries a Unix datagram socket at `/dev/log` and supports a
+  stream receiver with NUL-terminated records. `LOG_CONS` tries
+  `/dev/console` if delivery fails. The tests intercept both destinations
+  locally so they can check the actual bytes, reconnection and fork behavior.
+- [`<nl_types.h>`](../src/catalog.nelua) reads little-endian GNU `gencat`
+  files. An open descriptor owns an in-memory copy, so replacing the file
+  cannot invalidate a message returned by `catgets`. Threads may read one
+  catalog concurrently. Finish all readers before `catclose`. A missing
+  message returns the supplied string with `ENOMSG`. The failed-open
+  descriptor `(nl_catd)-1` returns the same string with `EBADF`.
+
+Pass a name containing a slash to [`catopen`](https://man7.org/linux/man-pages/man3/catopen.3p.html)
+to select an exact file. Otherwise the reader searches the colon-separated
+`NLSPATH` templates, then `/usr/share/locale/%L/LC_MESSAGES/%N` and
+`/usr/share/locale/%L/%N.cat`. The templates accept `%N` for the catalog
+name, `%L` for the locale, `%l`, `%t` and `%c` for the language, territory and
+codeset, and `%%` for a percent sign. A flag of zero uses `LANG`.
+`NL_CAT_LOCALE` uses `LC_MESSAGES`, which currently returns `C`. Linux
+secure execution ignores the two environment overrides. The callback
+host supplies its own environment. Catalogs do not perform character
+conversion or implement GNU gettext.
+
+The [example](quickstart.md#print-a-message-in-another-language) uses
+an explicit path. Run `make smoke-diagnostics smoke-catalog` for the
+self-contained checks. `make smoke-catalog-gnu` also builds a fixture with
+GNU `gencat` and reads it with glibc and each standalone archive.
+
+## Bounded formatting
+
+The [narrow formatter](../src/stdio.nelua) converts `%lc` and `%ls` to
+multibyte output. Precision on `%ls` limits bytes and never splits an
+encoded character. An invalid character produces `EILSEQ`. For
+`snprintf`, padding that cannot fit still contributes to the return
+value, with `EOVERFLOW` for a result greater than `INT_MAX`.
+`make smoke-format-bounds` checks protected page boundaries, UTF-8,
+truncation and large widths across seven x86-64 archives.
 
 ## DNS names and records
 

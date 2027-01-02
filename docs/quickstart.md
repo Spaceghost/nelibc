@@ -230,6 +230,42 @@ In a multithreaded program, arrange for every thread to block the signal
 before using a dedicated waiter. See [signal delivery](implementation-catalog.md#signal-delivery)
 for the Linux profiles and the callback-based host limitation.
 
+### Print a message in another language
+
+[report.c](../examples/report.c) prints a warning on standard error. Run it
+once with the built-in English message and once with a German translation.
+Use Linux x86-64 with Nelua and GCC. Only the second run needs a catalog,
+which you can make with GNU `gencat`.
+
+```sh
+make lib-standalone-gcc
+gcc -O2 -DNELIBC_STANDALONE -Iinclude -ffreestanding -fno-builtin \
+  -fno-stack-protector -fno-pie -nostdlib -static -no-pie \
+  -Wl,-e,_start,-z,noexecstack examples/report.c \
+  build/libnelibc-standalone-gcc.a -o build/report
+./build/report
+printf '1 Keine Eingabedateien\n' | gencat --new build/de.cat -
+./build/report ./build/de.cat
+```
+
+Both commands exit successfully. The output is
+
+```text
+report: No input files
+report: Keine Eingabedateien
+```
+
+`catopen` opens the file named on the command line. `catgets` looks up
+message 1 in the default set. It returns the English fallback if the
+catalog couldn't be opened or the message is missing. `warnx("%s", text)`
+adds the program name and a newline, treating the translation as plain
+text. Print or copy the message before calling `catclose`.
+
+For file errors, use `warn("open %s", path)` to include the reason from
+`errno`, or `err(1, "open %s", path)` to exit after printing it. See
+[diagnostics and message catalogs](implementation-catalog.md#diagnostics-and-message-catalogs)
+for system logging, catalog lookup by name and the supported file format.
+
 ### Start a child with `posix_spawnp`
 
 The standalone Nelibc implementation supports direct execution and PATH search.

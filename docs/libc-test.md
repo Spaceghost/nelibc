@@ -25,16 +25,20 @@ with `_GNU_SOURCE`. These checks cover declarations only. The
 runtime tests. New failures stop the gate. Per-file diagnostics are under
 `build/libc-test-api-<cc>/src/api/`.
 
-GCC compiles 71 files and Zig compiles 70. Both accept all 105 public
-headers in isolation. The [December 31 run](integration-gate-20261231.md)
-cleared `ftw`, `glob`, `signal` and `sys_socket` for both compilers. File type and wait
-status predicates now produce integer constant expressions, which also
-cleared `stdlib`, `sys_stat` and `sys_wait` with Zig. Zig still rejects
-the boolean switch in `iso646` with `-Wswitch-bool`.
+| Standalone run | GCC API files | Zig API files | Isolated headers per compiler |
+| --- | ---: | ---: | ---: |
+| [December 27](integration-gate-20261227.md) | 67 / 78 | 63 / 78 | 103 / 103 |
+| [December 31](integration-gate-20261231.md) | 71 / 78 | 70 / 78 | 105 / 105 |
+| [January 2](integration-gate-20270102.md) | 73 / 78 | 72 / 78 | 109 / 109 |
 
-The shared gaps are `aio`, `monetary`, `nl_types`, `syslog`, `utmpx`,
-POSIX options in `unistd` and
-the legacy `gets`, `tmpnam` and `tempnam` declarations in `stdio`.
+Both compilers now accept `syslog` and `nl_types` in addition to `ftw`,
+`glob`, `signal` and `sys_socket`. The shared gaps are `aio`, `monetary`,
+`utmpx`, POSIX options in `unistd` and the legacy `gets`, `tmpnam` and
+`tempnam` declarations in `stdio`. Zig also rejects the boolean switch
+in `iso646` with `-Wswitch-bool`.
+
+`make smoke-diagnostics smoke-format-bounds smoke-catalog-gnu` checks
+message delivery, bounded formatting and GNU message catalogs.
 `make smoke-standalone-api smoke-paths smoke-path-errors smoke-signal-api smoke-socket`
 checks behavior in all three x86-64 standalone archives. This includes
 all 65,536 low wait-status words, file type tests with side effects,
