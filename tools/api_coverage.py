@@ -162,6 +162,32 @@ def remove_comments(text: str) -> str:
     return re.sub(r"//[^\n]*", " ", text)
 
 
+C_ATTRIBUTE = re.compile(r"\b__attribute__\s*\(")
+C_LITERAL = re.compile(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'')
+
+
+def remove_attributes(text: str) -> str:
+    """Skip balanced GNU attributes in C text stripped of comments and literals."""
+    parts = []
+    start = 0
+    while match := C_ATTRIBUTE.search(text, start):
+        # An argument can be an expression such as aligned(sizeof(size_t)).
+        depth = 1
+        pos = match.end()
+        while depth and pos < len(text):
+            if text[pos] == "(":
+                depth += 1
+            elif text[pos] == ")":
+                depth -= 1
+            pos += 1
+        if depth:
+            break
+        parts.append(text[start:match.start()])
+        start = pos
+    parts.append(text[start:])
+    return " ".join(parts)
+
+
 def declaration_names(text: str) -> set[str]:
     """Extract external function declarators from the project's C headers.
 
@@ -175,11 +201,11 @@ def declaration_names(text: str) -> set[str]:
     # its now-empty braces look like a struct body and hide every prototype.
     text = re.sub(r'\bextern\s+"C"\s*\{', " ", text)
     text = re.sub(r"^[ \t]*#.*$", " ", text, flags=re.M)
-    text = re.sub(r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', " ", text)
+    text = C_LITERAL.sub(" ", text)
 
     # Neither a struct attribute nor a helper-instantiation macro is a
     # function declarator. Both may precede a real declaration in a chunk.
-    text = re.sub(r"\b__attribute__\s*\(\((?:[^()]|\([^()]*\))*\)\)", " ", text)
+    text = remove_attributes(text)
     text = re.sub(r"(?m)^[ \t]*(?:__NELIBC_COMPARE|__ISREL_DEF)\([^\n]*$", "", text)
 
     output: list[str] = []
@@ -252,6 +278,7 @@ def source_names(text: str, suffix: str) -> set[str]:
     else:
         text = remove_comments(text).replace("\\\n", " ")
         text = re.sub(r"^[ \t]*#.*$", " ", text, flags=re.M)
+        text = remove_attributes(C_LITERAL.sub(" ", text))
         present = set(C_FUNCTION.findall(text))
         present.update(re.findall(r"(?m)^\s*DEFINE_[A-Z0-9_]+\(\s*(\w+)\s*,", text))
     return {name.removeprefix("__wrap_") for name in present}

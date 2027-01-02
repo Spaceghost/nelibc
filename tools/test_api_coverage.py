@@ -45,6 +45,17 @@ DEFINE_CALL(wrapper, other)
         self.assertIn("entry", source_names("entry:\n ret", ".S"))
         self.assertIn("fread", source_names("codename '__wrap_fread'", ".nelua"))
 
+    def test_nested_attributes(self):
+        self.assertEqual(declaration_names("""
+struct control { unsigned len; } __attribute__((aligned(sizeof(size_t))));
+__attribute__ ((aligned((2 * sizeof(int))))) int send(int fd);
+int take(void) __attribute__((deprecated("use other() instead")));
+int done(void);
+"""), {"send", "take", "done"})
+        self.assertEqual(source_names("""
+__attribute__((aligned(sizeof(void *)))) int probe(void) { return 0; }
+""", ".c"), {"probe"})
+
     def test_parenthesized_declarators(self):
         self.assertEqual(declaration_names("""
 int (ns_msg_getflag)(ns_msg, int);
