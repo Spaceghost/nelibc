@@ -1,4 +1,5 @@
-name: host profile
+name: Nelibc CI
+
 on:
   push:
     branches: [main]
@@ -10,6 +11,8 @@ permissions:
 
 jobs:
   host-matrix:
+    # Admit both the original actor and the person requesting a rerun.
+    # Pull requests must also have a trusted author and a same-repo branch.
     if: >-
       (github.actor == github.repository_owner ||
        contains(fromJSON(vars.NELIBC_CI_TRUSTED_ACTORS || '[]').*, github.actor)) &&
@@ -22,20 +25,30 @@ jobs:
         contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
     runs-on: [self-hosted, linux, x64, fedora, nelibc-host]
     timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
     env:
       NELUA: /opt/nelua-dabbd9ef/nelua
       ZIG: /opt/zig/zig
       BEND: /opt/bend-2.0.39/bend/bin/bend
+      BEND_NO_TELEMETRY: '1'
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out Nelibc
+        id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-      - name: Fedora runner and toolchains
+
+      - name: Verify Fedora, runner privileges and toolchains
+        id: environment
         run: |
           . /etc/os-release
           echo "$PRETTY_NAME"
-          test "$ID" = fedora
-          test "$(id -u)" -ne 0
+          if [[ "$ID" != fedora || "$EUID" == 0 ]]; then
+            echo "::error::Nelibc CI requires an unprivileged user on Fedora."
+            exit 1
+          fi
           if ! test -r /usr/share/zoneinfo/Japan; then
             echo "::error::The standalone timezone smoke requires Fedora's tzdata package."
             exit 1
@@ -43,21 +56,32 @@ jobs:
           "$NELUA" --version
           "$ZIG" version
           gcc --version
-          BEND_NO_TELEMETRY=1 "$BEND" version
-      - name: platform-operation vocabulary in sync
-        run: make sys-ops-check
-      - name: host archives, link checks, hosted smoke
+          "$BEND" version
+
+      - name: Check platform operations and the API scanner
+        id: consistency
+        run: make sys-ops-check api-scanner-check
+
+      - name: Build, link and test the host archive with Zig
+        id: host
         run: make host-check-zig host-smoke-zig NELUA="$NELUA" ZIG="$ZIG"
-      - name: Bend 2 IO.print through the host profile
+
+      - name: Test Bend output and parallel workers
+        id: bend
         run: make host-bend-hello-zig host-bend-parallel-zig NELUA="$NELUA" ZIG="$ZIG" BEND="$BEND"
-      - name: standalone and freestanding smokes
+
+      - name: Test standalone and freestanding builds with Zig
+        id: runtime
         run: make smoke-standalone-zig smoke-freestanding-zig NELUA="$NELUA" ZIG="$ZIG"
-      - name: generated-C snapshot rebuilt with zig cc and gcc
+
+      - name: Rebuild the generated C snapshot with Zig and GCC
+        id: snapshot
         run: make host-snapshot-matrix NELUA="$NELUA" ZIG="$ZIG"
+
       - name: Upload host profile logs
         id: logs
-        uses: actions/upload-artifact@v4
-        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         continue-on-error: true
         with:
           name: host-profile-logs
@@ -66,7 +90,8 @@ jobs:
             build/host-bend-*.log
           retention-days: 7
           if-no-files-found: ignore
-      - name: Show logs when the artifact upload fails
+
+      - name: Show the last 100 lines of each log if upload fails
         if: ${{ !cancelled() && steps.logs.outcome == 'failure' }}
         run: |
           echo "::warning::Host profile logs could not be uploaded. See the upload step for the reason."
@@ -77,3 +102,20 @@ jobs:
               echo "::endgroup::"
             fi
           done
+
+      - name: Summarize checks
+        if: ${{ !cancelled() }}
+        run: |
+          cat >> "$GITHUB_STEP_SUMMARY" <<'SUMMARY'
+          ## Nelibc on Fedora x86-64
+
+          | Check | Result |
+          | --- | --- |
+          | Checkout | ${{ steps.checkout.outcome }} |
+          | Runner and toolchains | ${{ steps.environment.outcome }} |
+          | Platform operations and API scanner | ${{ steps.consistency.outcome }} |
+          | Host archive and linking | ${{ steps.host.outcome }} |
+          | Bend output and parallel workers | ${{ steps.bend.outcome }} |
+          | Standalone and freestanding builds | ${{ steps.runtime.outcome }} |
+          | Generated C snapshot | ${{ steps.snapshot.outcome }} |
+          SUMMARY
