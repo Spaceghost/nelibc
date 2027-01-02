@@ -189,10 +189,14 @@ static int expect_reverse(void)
   if (getnameinfo((struct sockaddr *)&address, sizeof address, host, sizeof host,
                   service, sizeof service, NI_NAMEREQD) ||
       strcmp(host, "hosts.fixture.test") || strcmp(service, "fixture")) return 0;
+  if (getnameinfo((struct sockaddr *)&address, sizeof address, host, sizeof host,
+                  NULL, 0, NI_NAMEREQD | NI_NOFQDN) || strcmp(host, "hosts")) return 0;
   inet_pton(AF_INET, "192.0.2.10", &address.sin_addr);
   if (getnameinfo((struct sockaddr *)&address, sizeof address, host, sizeof host,
                   service, sizeof service, NI_NAMEREQD | NI_NUMERICSERV) ||
       strcmp(host, "short.fixture.test") || strcmp(service, "1234")) return 0;
+  if (getnameinfo((struct sockaddr *)&address, sizeof address, host, sizeof host,
+                  NULL, 0, NI_NAMEREQD | NI_NOFQDN) || strcmp(host, "short")) return 0;
   if (getnameinfo((struct sockaddr *)&address, sizeof address, host, 4,
                   NULL, 0, NI_NUMERICHOST) != EAI_OVERFLOW) return 0;
   return 1;
@@ -410,12 +414,15 @@ int main(void)
                    "192.0.2.10", 80, "short.fixture.test") ||
       !expect_host("v6.fixture.test.", "80", AF_INET6, 0, "2001:db8::10", 80, NULL) ||
       !expect_host("tcp.fixture.test.", "80", AF_INET, 0, "192.0.2.12", 80, NULL) ||
+      !expect_host("compressed.fixture.test.", "80", AF_INET, AI_CANONNAME,
+                   "192.0.2.11", 80, "target.fixture.test") ||
       !expect_host("follow.fixture.test.", "80", AF_INET, AI_CANONNAME,
                    "192.0.2.11", 80, "target.fixture.test"))
     return 2;
   if (!expect_error("missing.fixture.test.", AF_INET, 0, EAI_NONAME) ||
       !expect_error("empty.fixture.test.", AF_INET, 0, EAI_NODATA) ||
       !expect_error("bad.fixture.test.", AF_INET, 0, EAI_FAIL) ||
+      !expect_error("partial.fixture.test.", AF_UNSPEC, 0, EAI_FAIL) ||
       !expect_error("short", AF_INET, AI_NUMERICHOST, EAI_NONAME) ||
       !expect_error("short", AF_INET, 0x40000000, EAI_BADFLAGS))
     return 3;

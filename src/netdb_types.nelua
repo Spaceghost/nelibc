@@ -1,0 +1,119 @@
+-- Records shared by standalone netdb, the file databases and the DNS client.
+require './socket_types.nelua'
+global Text: type = @*[0]cchar
+global Path: type = @*const [0]cchar
+global Bytes: type = @*[0]byte
+global Vector: type = @*[0]Text
+global NAME_SIZE: csize <comptime> = 254
+global ADDRESS_LIMIT: csize <comptime> = 48
+global LINE_SIZE: csize <comptime> = 1024
+global Aliases: type = @record{data: [LINE_SIZE]cchar, count: csize, bytes: csize}
+global Service: type = @record{kind: cint, protocol: cint, port: cushort}
+global Address: type = @record{family: cint, scope: cuint, bytes: [16]byte}
+global Host: type = @record{addresses: [ADDRESS_LIMIT]Address, count: csize, canonical: [NAME_SIZE]cchar}
+
+-- <netdb.h> stores pointers into the caller's buffer in each legacy result.
+global Hostent: type = @record{name: Text, aliases: Vector, family: cint, length: cint, list: Vector}
+global Netent: type = @record{name: Text, aliases: Vector, family: cint, net: cuint}
+global Protoent: type = @record{name: Text, aliases: Vector, protocol: cint}
+global Servent: type = @record{name: Text, aliases: Vector, port: cint, protocol: Text}
+global AI_PASSIVE: cint <comptime> = 1
+global AI_CANONNAME: cint <comptime> = 2
+global AI_NUMERICHOST: cint <comptime> = 4
+global AI_V4MAPPED: cint <comptime> = 8
+global AI_ALL: cint <comptime> = 16
+global AI_ADDRCONFIG: cint <comptime> = 32
+global AI_NUMERICSERV: cint <comptime> = 0x400
+global EAI_BADFLAGS: cint <comptime> = -1
+global EAI_NONAME: cint <comptime> = -2
+global EAI_AGAIN: cint <comptime> = -3
+global EAI_FAIL: cint <comptime> = -4
+global EAI_NODATA: cint <comptime> = -5
+global EAI_FAMILY: cint <comptime> = -6
+global EAI_SOCKTYPE: cint <comptime> = -7
+global EAI_SERVICE: cint <comptime> = -8
+global EAI_MEMORY: cint <comptime> = -10
+global EAI_SYSTEM: cint <comptime> = -11
+global EAI_OVERFLOW: cint <comptime> = -12
+global NI_NUMERICHOST: cint <comptime> = 1
+global NI_NUMERICSERV: cint <comptime> = 2
+global NI_NOFQDN: cint <comptime> = 4
+global NI_NAMEREQD: cint <comptime> = 8
+global NI_DGRAM: cint <comptime> = 16
+global NI_NUMERICSCOPE: cint <comptime> = 0x100
+global NI_MAXSERV: csize <comptime> = 32
+global HOST_NOT_FOUND: cint <comptime> = 1
+global TRY_AGAIN: cint <comptime> = 2
+global NO_RECOVERY: cint <comptime> = 3
+global NO_DATA: cint <comptime> = 4
+
+global function nelibc_errno_location(): *[0]cint <cimport> end
+global function __h_errno_location(): *[0]cint <cimport> end
+global function pthread_setcancelstate(state: cint, old: *cint): cint <cimport> end
+global function strlen(s: Path): csize <cimport> end
+global function strnlen(s: Path, n: csize): csize <cimport> end
+global function strcpy(dst: Text, src: Path): Text <cimport> end
+global function strchr(s: Path, c: cint): Text <cimport> end
+global function strcmp(a: Path, b: Path): cint <cimport> end
+global function strcasecmp(a: Path, b: Path): cint <cimport> end
+global function memcpy(dst: pointer, src: *const void, n: csize): pointer <cimport> end
+global function memset(dst: pointer, v: cint, n: csize): pointer <cimport> end
+global function memcmp(a: *const void, b: *const void, n: csize): cint <cimport> end
+global function ntohl(n: cuint): cuint <cimport> end
+global function ntohs(n: cushort): cushort <cimport> end
+global function htons(n: cushort): cushort <cimport> end
+global function inet_aton(s: Path, dst: *cuint): cint <cimport> end
+global function inet_pton(family: cint, s: Path, dst: pointer): cint <cimport> end
+global function inet_ntop(family: cint, src: pointer, dst: Text, size: cuint): *cchar <cimport> end
+
+-- Accept decimal digits only, checking the bound before every multiplication.
+global function netdb_decimal(s: Path, max: cuint, value: *cuint): boolean
+  if s[0] == 0 then return false end
+  local v: cuint = 0
+  local i: csize = 0
+  while s[i] ~= 0 do
+    if s[i] < 48 or s[i] > 57 then return false end
+    local d = (@cuint)(s[i] - 48)
+    if v > max // 10 or (v == max // 10 and d > max % 10) then return false end
+    v = v * 10 + d
+    i = i + 1
+  end
+  $value = v
+  return true
+end
+
+global function chars(s: pointer): Text <inline>
+  return (@Text)(s)
+end
+
+global function skip(s: Text, offset: csize): Text <inline>
+  return (@Text)(&s[offset])
+end
+
+global function pointer_padding(buf: Text): csize <inline>
+  return (0_usize - (@usize)(buf)) % #Text
+end
+
+global function copy_aliases(src: *Aliases, names: Vector, out: Text): void
+  memcpy(out, &src.data, src.bytes)
+  for i: csize = 0, < src.count do
+    names[i] = out
+    out = skip(out, strlen(out) + 1)
+  end
+  names[src.count] = nilptr
+end
+
+local function separator(c: cchar): boolean <inline>
+  return c == 32 or c == 9 or c == 10 or c == 13
+end
+
+global function netdb_word(rest: *Text): Text
+  local p = $rest
+  while separator(p[0]) do p = skip(p, 1) end
+  if p[0] == 0 then return nilptr end
+  local first = p
+  while p[0] ~= 0 and not separator(p[0]) do p = skip(p, 1) end
+  if p[0] ~= 0 then p[0] = 0; p = skip(p, 1) end
+  $rest = p
+  return first
+end

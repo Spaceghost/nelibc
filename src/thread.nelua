@@ -143,20 +143,7 @@ local PthreadCondAttr: type = @record{
   pshared: cint,
   clockid: cint
 }
-local PthreadMutex: type = @record{
-  magic: culong,
-  state: cint,
-  kind: cint,
-  owner: cint,
-  count: cint,
-  pshared: cint,
-  robust: cint,
-  robust_state: cint,
-  protocol: cint,
-  robust_next: pointer,
-  prioceiling: cint,
-  protect_next: pointer
-}
+require './mutex_types.nelua'
 local PthreadCond: type = @record{
   magic: culong,
   sequence: cint,
@@ -236,7 +223,6 @@ local CLEANUP_STACK_SIZE: csize <comptime> = 16384
 local PTHREAD_ATTR_MAGIC: culong <comptime> = 0x4E454C4154545231
 local PTHREAD_OBJECT_MAGIC: culong <comptime> = 0x4E454C4950544831
 local PTHREAD_MUTEX_ATTR_MAGIC: culong <comptime> = 0x4E4D4154545231
-local PTHREAD_MUTEX_MAGIC: culong <comptime> = 0x4E4D5458
 local PTHREAD_MUTEX_STALLED: cint <comptime> = 0
 local PTHREAD_MUTEX_ROBUST: cint <comptime> = 1
 local PTHREAD_PRIO_NONE: cint <comptime> = 0

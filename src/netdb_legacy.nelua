@@ -1,0 +1,165 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<stdio.h>'
+require './netdb_types.nelua'
+
+local stderr: pointer <cimport,nodecl>
+local function fprintf(f: pointer, format: Path, ...: cvarargs): cint <cimport,nodecl> end
+local function nelibc_lookup_addresses(name: Path, family: cint, flags: cint, host: *Host,
+    aliases: *Aliases): cint <cimport> end
+local function nelibc_public_hostname(addr: *Address, flags: cint, out: Text, aliases: *Aliases): cint <cimport> end
+local function gethostent_r(entry: *Hostent, buf: Text, size: csize, result: **Hostent, err: *cint): cint <cimport> end
+
+local function hstrerror(code: cint): Path <cexport, codename 'hstrerror'>
+  if code == HOST_NOT_FOUND then return 'Host not found'
+  elseif code == TRY_AGAIN then return 'Try again'
+  elseif code == NO_RECOVERY then return 'Non-recoverable error'
+  elseif code == NO_DATA then return 'Address not available' end
+  return 'Unknown error'
+end
+
+local function herror(prefix: Path): void <cexport, codename 'herror'>
+  local saved = nelibc_errno_location()[0]
+  local msg = hstrerror(__h_errno_location()[0])
+  if prefix ~= nilptr and prefix[0] ~= 0 then fprintf(stderr, '%s: %s\n', prefix, msg)
+  else fprintf(stderr, '%s\n', msg) end
+  nelibc_errno_location()[0] = saved
+end
+
+-- Lay both pointer vectors out before the binary addresses and strings.
+-- A short buffer must leave the caller's entry and storage untouched.
+local function nelibc_copy_host(entry: *Hostent, buf: Text, size: csize, name: Path,
+    aliases: *Aliases, addresses: *[0]Address, count: csize): cint <cexport, codename 'nelibc_copy_host'>
+  local width: csize = 16
+  if addresses[0].family == AF_INET then width = 4 end
+  local pad = pointer_padding(buf)
+  local pointers = (count + aliases.count + 2) * #Text
+  local length = strlen(name) + 1
+  if size < pad + pointers + count * width + length + aliases.bytes then return 34 end -- ERANGE
+  local list = (@Vector)(skip(buf, pad))
+  local names = (@Vector)(&list[count + 1])
+  local out = skip(buf, pad + pointers)
+  for i: csize = 0, < count do
+    list[i] = out
+    memcpy(out, &addresses[i].bytes, width)
+    out = skip(out, width)
+  end
+  list[count] = nilptr
+  memcpy(out, name, length)
+  copy_aliases(aliases, names, skip(out, length))
+  $entry = Hostent{out, names, addresses[0].family, (@cint)(width), list}
+  return 0
+end
+
+local function resolver_error(code: cint, err: *cint): cint
+  if code == EAI_NONAME then $err = HOST_NOT_FOUND; return 2
+  elseif code == EAI_NODATA then $err = NO_DATA; return 2
+  elseif code == EAI_AGAIN then $err = TRY_AGAIN; return 11
+  elseif code == EAI_MEMORY then $err = -1; return 12
+  elseif code == EAI_SYSTEM then
+    $err = -1
+    local saved = nelibc_errno_location()[0]
+    if saved ~= 0 then return saved end
+    return 5
+  end
+  $err = NO_RECOVERY
+  if code == EAI_FAMILY then return 97 end
+  return 74 -- EBADMSG
+end
+
+local function lookup(name: Path, addr: *const void, length: cuint, family: cint, entry: *Hostent,
+    buf: Text, size: csize, result: **Hostent, err: *cint): cint
+  $result = nilptr
+  if family ~= AF_INET and family ~= AF_INET6 then return resolver_error(EAI_FAMILY, err) end
+  if name == nilptr and (addr == nilptr or (family == AF_INET and length ~= 4)
+      or (family == AF_INET6 and length ~= 16)) then
+    $err = NO_RECOVERY
+    return 22
+  end
+  local saved = nelibc_errno_location()[0]
+  local state: cint
+  local host: Host
+  local aliases: Aliases
+  local canonical = chars(&host.canonical)
+  local code: cint = 0
+  pthread_setcancelstate(1, &state)
+  if name ~= nilptr then
+    -- Legacy lookup also accepts abbreviated IPv4 forms from inet_aton.
+    local ipv4: cuint
+    if family == AF_INET and inet_aton(name, &ipv4) ~= 0 and strlen(name) < NAME_SIZE then
+      host.count = 1
+      host.addresses[0].family = AF_INET
+      memcpy(&host.addresses[0].bytes, &ipv4, 4)
+      strcpy(canonical, name)
+    else
+      code = nelibc_lookup_addresses(name, family, 0, &host, &aliases)
+    end
+    if code == 0 and aliases.count == 0 and strcasecmp(name, canonical) ~= 0 then
+      aliases.count = 1
+      aliases.bytes = strlen(name) + 1
+      memcpy(&aliases.data, name, aliases.bytes)
+    end
+  else
+    host.count = 1
+    host.addresses[0].family = family
+    memcpy(&host.addresses[0].bytes, addr, length)
+    code = nelibc_public_hostname(&host.addresses[0], NI_NAMEREQD, canonical, &aliases)
+  end
+  local rc: cint
+  if code ~= 0 then rc = resolver_error(code, err)
+  else
+    rc = nelibc_copy_host(entry, buf, size, canonical, &aliases, &host.addresses[0], host.count)
+    if rc == 0 then $result = entry; $err = 0 else $err = -1 end
+  end
+  pthread_setcancelstate(state, nilptr)
+  nelibc_errno_location()[0] = saved
+  return rc
+end
+
+local function gethostbyname2_r(name: Path, family: cint, entry: *Hostent, buf: Text, size: csize,
+    result: **Hostent, err: *cint): cint <cexport, codename 'gethostbyname2_r'>
+  return lookup(name, nilptr, 0, family, entry, buf, size, result, err)
+end
+
+local function gethostbyname_r(name: Path, entry: *Hostent, buf: Text, size: csize,
+    result: **Hostent, err: *cint): cint <cexport, codename 'gethostbyname_r'>
+  return gethostbyname2_r(name, AF_INET, entry, buf, size, result, err)
+end
+
+local function gethostbyaddr_r(addr: *const void, length: cuint, family: cint, entry: *Hostent,
+    buf: Text, size: csize, result: **Hostent, err: *cint): cint <cexport, codename 'gethostbyaddr_r'>
+  return lookup(nilptr, addr, length, family, entry, buf, size, result, err)
+end
+
+-- Room for half a line of one-byte aliases, binary addresses, both
+-- pointer vectors with terminators, and alignment padding.
+local CAPACITY: csize <comptime> = NAME_SIZE + LINE_SIZE + ADDRESS_LIMIT * 16 +
+    (LINE_SIZE // 2 + ADDRESS_LIMIT + 3) * #Text
+local host: Hostent
+local storage: [CAPACITY]cchar
+
+local function gethostbyname2(name: Path, family: cint): *Hostent <cexport, codename 'gethostbyname2'>
+  local result: *Hostent
+  local rc = gethostbyname2_r(name, family, &host, chars(&storage), CAPACITY, &result, (@*cint)(__h_errno_location()))
+  if rc ~= 0 then nelibc_errno_location()[0] = rc end
+  return result
+end
+
+local function gethostbyname(name: Path): *Hostent <cexport, codename 'gethostbyname'>
+  return gethostbyname2(name, AF_INET)
+end
+
+local function gethostbyaddr(addr: *const void, length: cuint, family: cint): *Hostent
+    <cexport, codename 'gethostbyaddr'>
+  local result: *Hostent
+  local rc = gethostbyaddr_r(addr, length, family, &host, chars(&storage), CAPACITY, &result, (@*cint)(__h_errno_location()))
+  if rc ~= 0 then nelibc_errno_location()[0] = rc end
+  return result
+end
+
+local function gethostent(): *Hostent <cexport, codename 'gethostent'>
+  local result: *Hostent
+  local rc = gethostent_r(&host, chars(&storage), CAPACITY, &result, (@*cint)(__h_errno_location()))
+  if rc ~= 0 then nelibc_errno_location()[0] = rc end
+  return result
+end

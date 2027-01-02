@@ -1,0 +1,439 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<stdio.h>'
+require './netdb_types.nelua'
+require './dns_fields.nelua'
+
+local HEADER: csize <comptime> = 12
+local A: cuint <comptime> = 1
+local CNAME: cuint <comptime> = 5
+local PTR: cuint <comptime> = 12
+local AAAA: cuint <comptime> = 28
+local INTERNET: cuint <comptime> = 1
+local SERVER_LIMIT: csize <comptime> = 3
+local ALIAS_LIMIT: cint <comptime> = 8
+local UDP_SIZE: csize <comptime> = 512
+local POLLIN: cshort <comptime> = 1
+local POLLOUT: cshort <comptime> = 4
+local MSG_NOSIGNAL: cint <comptime> = 0x4000
+local MSG_TRUNC: cint <comptime> = 0x20
+local EINTR: cint <comptime> = 4
+local EAGAIN: cint <comptime> = 11
+local EINPROGRESS: cint <comptime> = 115
+local Name: type = @[NAME_SIZE]cchar
+local Config: type = @record{
+  servers: [SERVER_LIMIT]Address, count: csize, timeout: cuint, attempts: cuint, ndots: cuint,
+  search: [256]cchar
+}
+local Question: type = @record{
+  data: [HEADER + NAME_SIZE + 6]byte, size: csize, kind: cuint, name: Text
+}
+local PollFD: type = @record{fd: cint, events: cshort, revents: cshort}
+local Timespec: type = @record{sec: clong, nsec: clong}
+
+local function fopen(path: Path, mode: Path): pointer <cimport,nodecl> end
+local function fclose(f: pointer): cint <cimport,nodecl> end
+local function nelibc_netdb_line(f: pointer, line: Text, size: csize): cint <cimport> end
+local function nelibc_address_parse(s: Path, addr: *Address): cint <cimport> end
+local function strcspn(s: Path, reject: Path): csize <cimport> end
+local function strspn(s: Path, accept: Path): csize <cimport> end
+local function getentropy(buf: pointer, size: csize): cint <cimport> end
+local function clock_gettime(id: cint, now: *Timespec): cint <cimport> end
+local function poll(fds: *PollFD, n: culong, ms: cint): cint <cimport> end
+local function socket(family: cint, kind: cint, proto: cint): cint <cimport> end
+local function connect(fd: cint, addr: pointer, size: cuint): cint <cimport> end
+local function getsockopt(fd: cint, level: cint, opt: cint, val: pointer, size: *cuint): cint <cimport> end
+local function send(fd: cint, data: pointer, n: csize, flags: cint): clong <cimport> end
+local function recv(fd: cint, data: pointer, n: csize, flags: cint): clong <cimport> end
+local function close(fd: cint): cint <cimport> end
+local function malloc(n: csize): pointer <cimport> end
+local function free(p: pointer): void <cimport> end
+
+local function parse_option(config: *Config, option: Text): void
+  local colon = strchr(option, 58)
+  if colon == nilptr or colon[1] == 0 then return end
+  colon[0] = 0
+  -- Saturate large values, but still check the entire token for digits.
+  local value: cuint = 0
+  local i: csize = 1
+  while colon[i] ~= 0 do
+    if colon[i] < 48 or colon[i] > 57 then return end
+    value = value * 10 + (@cuint)(colon[i] - 48)
+    if value > 30 then value = 30 end
+    i = i + 1
+  end
+  if strcmp(option, 'ndots') == 0 then
+    if value > 15 then value = 15 end
+    config.ndots = value
+  elseif value > 0 and strcmp(option, 'timeout') == 0 then
+    config.timeout = value
+  elseif value > 0 and strcmp(option, 'attempts') == 0 then
+    if value > 5 then value = 5 end
+    config.attempts = value
+  end
+end
+
+local function read_config(config: *Config): void
+  config.timeout, config.attempts, config.ndots = 5, 2, 1
+  local f = fopen('/etc/resolv.conf', 're')
+  if f ~= nilptr then
+    defer fclose(f) end
+    local line: [LINE_SIZE]cchar
+    while nelibc_netdb_line(f, chars(&line), LINE_SIZE) ~= 0 do
+      local rest = chars(&line)
+      local key = netdb_word(&rest)
+      if key == nilptr then continue end
+      if strcmp(key, 'nameserver') == 0 and config.count < SERVER_LIMIT then
+        local ip = netdb_word(&rest)
+        if ip ~= nilptr and nelibc_address_parse(ip, &config.servers[config.count]) ~= 0 then
+          config.count = config.count + 1
+        end
+      elseif strcmp(key, 'search') == 0 or strcmp(key, 'domain') == 0 then
+        rest = skip(rest, strspn(rest, ' \t'))
+        local n = strcspn(rest, '\r\n')
+        if n >= #config.search then continue end
+        if strcmp(key, 'domain') == 0 then n = strcspn(rest, ' \t\r\n') end
+        memcpy(&config.search, rest, n)
+        config.search[n] = 0
+      elseif strcmp(key, 'options') == 0 then
+        while true do
+          local option = netdb_word(&rest)
+          if option == nilptr then break end
+          parse_option(config, option)
+        end
+      end
+    end
+  end
+  if config.count == 0 then
+    nelibc_address_parse('127.0.0.1', &config.servers[0])
+    config.count = 1
+  end
+end
+
+-- Unlike public dn_expand, accept only backward references to data before
+-- each pointer. Count bytes on the original path to locate the next field.
+local function expand_name(packet: Bytes, limit: csize, start: csize, out: Text): csize
+  local pos = start
+  local consumed: csize = 0
+  local length: csize = 0
+  while pos < limit do
+    local n = (@csize)(packet[pos])
+    pos = pos + 1
+    if n == 0 then
+      out[length] = 0
+      if consumed ~= 0 then return consumed end
+      return pos - start
+    end
+    if n >= 192 then
+      if pos == limit then return 0 end
+      local target = (n - 192) * 256 + packet[pos]
+      if target < HEADER or target >= pos - 1 then return 0 end
+      if consumed == 0 then consumed = pos + 1 - start end
+      limit = pos - 1
+      pos = target
+      continue
+    end
+    if n > 63 or n > limit - pos then return 0 end
+    if length ~= 0 then
+      out[length] = 46
+      length = length + 1
+    end
+    if length + n >= NAME_SIZE then return 0 end
+    for i: csize = 0, < n do
+      local c = packet[pos+i]
+      if c <= 32 or c >= 127 or c == 46 then return 0 end
+      out[length+i] = (@cchar)(c)
+    end
+    length = length + n
+    pos = pos + n
+  end
+  return 0
+end
+
+local function make_query(q: *Question): cint
+  local data = (@Bytes)(&q.data)
+  memset(data, 0, HEADER)
+  if getentropy(data, 2) ~= 0 then return EAI_SYSTEM end
+  data[2], data[5] = 1, 1 -- Recursion desired, one question.
+  local pos = HEADER
+  local name = q.name
+  while name[0] ~= 0 do
+    local n = strcspn(name, '.')
+    if n == 0 or n > 63 or pos + n + 1 >= HEADER + 255 then return EAI_NONAME end
+    data[pos] = (@byte)(n)
+    pos = pos + 1
+    for i: csize = 0, < n do
+      local c = (@byte)(name[i])
+      if c <= 32 or c >= 127 then return EAI_NONAME end
+      data[pos+i] = c
+    end
+    pos = pos + n
+    name = skip(name, n)
+    if name[0] ~= 0 then name = skip(name, 1) end
+  end
+  data[pos], data[pos+1], data[pos+2] = 0, 0, (@byte)(q.kind)
+  data[pos+3], data[pos+4] = 0, INTERNET
+  q.size = pos + 5
+  return 0
+end
+
+local function clock_ms(): int64
+  local now: Timespec
+  if clock_gettime(1, &now) ~= 0 then return -1 end -- CLOCK_MONOTONIC
+  return (@int64)(now.sec) * 1000 + now.nsec // 1000000
+end
+
+local function wait_for(fd: cint, events: cshort, deadline: int64): boolean
+  local descriptor = PollFD{fd, events, 0}
+  while true do
+    local now = clock_ms()
+    if now < 0 or now >= deadline then return false end
+    local ready = poll(&descriptor, 1, (@cint)(deadline - now))
+    if ready >= 0 then return ready > 0 end
+    if nelibc_errno_location()[0] ~= EINTR then return false end
+  end
+end
+
+local function open_server(server: *Address, kind: cint, deadline: int64): cint
+  local v4 = SockAddr4{family = AF_INET, port = htons(53)}
+  local v6 = SockAddr6{family = AF_INET6, port = htons(53), scope = server.scope}
+  local addr: pointer = &v4
+  local size: cuint = #SockAddr4
+  if server.family == AF_INET then
+    memcpy(&v4.address, &server.bytes, 4)
+  else
+    memcpy(&v6.address, &server.bytes, 16)
+    addr = &v6
+    size = #SockAddr6
+  end
+  local fd = socket(server.family, kind | 0x80000 | 0x800, 0) -- CLOEXEC, NONBLOCK
+  if fd < 0 then return -1 end
+  if connect(fd, addr, size) == 0 then return fd end
+  if nelibc_errno_location()[0] == EINPROGRESS and wait_for(fd, POLLOUT, deadline) then
+    local err: cint
+    local n: cuint = #cint
+    if getsockopt(fd, 1, 4, &err, &n) == 0 and err == 0 then return fd end -- SO_ERROR
+  end
+  close(fd)
+  return -1
+end
+
+local function retry(): boolean <inline>
+  local err = nelibc_errno_location()[0]
+  return err == EINTR or err == EAGAIN
+end
+
+local function transfer(fd: cint, data: Bytes, size: csize, sending: boolean, deadline: int64): boolean
+  local events = POLLIN
+  if sending then events = POLLOUT end
+  local pos: csize = 0
+  while pos < size do
+    if not wait_for(fd, events, deadline) then return false end
+    local n: clong
+    if sending then n = send(fd, &data[pos], size - pos, MSG_NOSIGNAL)
+    else n = recv(fd, &data[pos], size - pos, 0) end
+    if n < 0 and retry() then continue end
+    if n <= 0 then return false end
+    pos = pos + (@csize)(n)
+  end
+  return true
+end
+
+local function question_end(q: *Question, packet: Bytes, size: csize): csize
+  if size < HEADER or nelibc_dns.get16(packet) ~= nelibc_dns.get16(&q.data[0]) or
+      (packet[2] & 0xf8) ~= 0x80 or nelibc_dns.get16(&packet[4]) ~= 1 then return 0 end
+  local observed: Name
+  local used = expand_name(packet, size, HEADER, chars(&observed))
+  local pos = HEADER + used
+  if used == 0 or pos + 4 > size or strcasecmp(chars(&observed), q.name) ~= 0 then return 0 end
+  if memcmp(&packet[pos], &q.data[q.size-4], 4) ~= 0 then return 0 end
+  return pos + 4
+end
+
+local function read_answers(q: *Question, packet: Bytes, size: csize, start: csize, host: *Host): cint
+  local code = packet[3] & 15
+  if code == 3 then return EAI_NONAME end
+  if code == 2 then return EAI_AGAIN end
+  if code ~= 0 or (packet[2] & 2) ~= 0 then return EAI_FAIL end
+  local records = nelibc_dns.get16(&packet[6])
+  for alias: cint = 0, < ALIAS_LIMIT do
+    local pos = start
+    local count = host.count
+    local canonical: Name
+    local reverse: Name
+    for i: cuint = 0, < records do
+      local owner: Name
+      local used = expand_name(packet, size, pos, chars(&owner))
+      if used == 0 or pos + used + 10 > size then return EAI_FAIL end
+      pos = pos + used
+      local kind = nelibc_dns.get16(&packet[pos])
+      local class = nelibc_dns.get16(&packet[pos+2])
+      local n = (@csize)(nelibc_dns.get16(&packet[pos+8]))
+      pos = pos + 10
+      if n > size - pos then return EAI_FAIL end
+      if class == INTERNET and strcasecmp(q.name, chars(&owner)) == 0 then
+        if kind == CNAME or (kind == PTR and q.kind == PTR) then
+          local target = chars(&canonical)
+          if kind == PTR then target = chars(&reverse) end
+          if n == 0 or expand_name(packet, pos + n, pos, target) ~= n or target[0] == 0 then
+            return EAI_FAIL
+          end
+        elseif kind == q.kind then
+          local family: cint = AF_INET6
+          if kind == A then family = AF_INET end
+          if (kind == A and n ~= 4) or (kind == AAAA and n ~= 16) then return EAI_FAIL end
+          if count < ADDRESS_LIMIT then
+            host.addresses[count] = Address{family = family}
+            memcpy(&host.addresses[count].bytes, &packet[pos], n)
+            count = count + 1
+          end
+        end
+      end
+      pos = pos + n
+    end
+    -- Publish addresses only after checking the whole answer section.
+    if reverse[0] ~= 0 then strcpy(chars(&host.canonical), chars(&reverse)); return 0 end
+    if count ~= host.count then host.count = count; return 0 end
+    if canonical[0] == 0 then return EAI_NODATA end
+    if strcasecmp(q.name, chars(&canonical)) == 0 then return EAI_FAIL end
+    strcpy(q.name, chars(&canonical))
+  end
+  return EAI_FAIL
+end
+
+local function tcp_query(server: *Address, q: *Question, deadline: int64, host: *Host): cint
+  local fd = open_server(server, 1, deadline) -- SOCK_STREAM
+  if fd < 0 then return EAI_AGAIN end
+  defer close(fd) end
+  local prefix: [2]byte = {(@byte)(q.size >> 8), (@byte)(q.size & 255)}
+  if not transfer(fd, &prefix[0], 2, true, deadline) or
+      not transfer(fd, &q.data[0], q.size, true, deadline) or
+      not transfer(fd, &prefix[0], 2, false, deadline) then return EAI_AGAIN end
+  local size = (@csize)(nelibc_dns.get16(&prefix[0]))
+  if size < HEADER then return EAI_FAIL end
+  local packet = (@Bytes)(malloc(size))
+  if packet == nilptr then return EAI_MEMORY end
+  defer free(packet) end
+  if not transfer(fd, packet, size, false, deadline) then return EAI_AGAIN end
+  local start = question_end(q, packet, size)
+  if start == 0 then return EAI_FAIL end
+  return read_answers(q, packet, size, start, host)
+end
+
+local function udp_query(server: *Address, q: *Question, deadline: int64, host: *Host): cint
+  local fd = open_server(server, 2, deadline) -- SOCK_DGRAM
+  if fd < 0 then return EAI_AGAIN end
+  local status: cint = EAI_AGAIN
+  local sent: clong
+  repeat sent = send(fd, &q.data, q.size, MSG_NOSIGNAL)
+  until sent >= 0 or nelibc_errno_location()[0] ~= EINTR
+  if sent == (@clong)(q.size) then
+    local packet: [UDP_SIZE]byte
+    while wait_for(fd, POLLIN, deadline) do
+      local n = recv(fd, &packet, UDP_SIZE, MSG_TRUNC)
+      if n < 0 and retry() then continue end
+      if n <= 0 then break end
+      local size = (@csize)(n)
+      if size > UDP_SIZE then size = UDP_SIZE end
+      local start = question_end(q, &packet[0], size)
+      if start == 0 then continue end
+      if (packet[2] & 2) ~= 0 or (@csize)(n) > UDP_SIZE then
+        close(fd)
+        return tcp_query(server, q, deadline, host)
+      end
+      status = read_answers(q, &packet[0], size, start, host)
+      break
+    end
+  end
+  close(fd)
+  return status
+end
+
+local function lookup_type(config: *Config, name: Path, kind: cuint, host: *Host): cint
+  local current: Name
+  local q = Question{kind = kind, name = chars(&current)}
+  strcpy(q.name, name)
+  for alias: cint = 0, < ALIAS_LIMIT do
+    local status = make_query(&q)
+    if status ~= 0 then return status end
+    local initial: Name
+    strcpy(chars(&initial), q.name)
+    for attempt: cuint = 0, < config.attempts do
+      local now = clock_ms()
+      if now < 0 then return EAI_SYSTEM end
+      for i: csize = 0, < config.count do
+        local budget = (@int64)(config.timeout) * 1000 * (@int64)(i+1) // (@int64)(config.count)
+        status = udp_query(&config.servers[i], &q, now + budget, host)
+        if status ~= EAI_AGAIN then break end
+      end
+      if status ~= EAI_AGAIN then break end
+    end
+    if status == 0 then
+      if kind ~= PTR then strcpy(chars(&host.canonical), q.name) end
+      return 0
+    end
+    if status ~= EAI_NODATA or strcasecmp(chars(&initial), q.name) == 0 then return status end
+  end
+  return EAI_FAIL
+end
+
+local function lookup_name(config: *Config, name: Path, family: cint, host: *Host): cint
+  local ipv4: cint = EAI_NODATA
+  local ipv6: cint = EAI_NODATA
+  if family ~= AF_INET6 then ipv4 = lookup_type(config, name, A, host) end
+  if family ~= AF_INET then ipv6 = lookup_type(config, name, AAAA, host) end
+  if host.count ~= 0 then return 0 end
+  if family == AF_INET then return ipv4 end
+  if family == AF_INET6 or ipv4 == EAI_NODATA or ipv4 == EAI_NONAME then return ipv6 end
+  return ipv4
+end
+
+local function nelibc_dns_lookup(name: Path, family: cint, host: *Host): cint
+    <cexport, codename 'nelibc_dns_lookup'>
+  local n = strnlen(name, NAME_SIZE)
+  if n == 0 or n == NAME_SIZE then return EAI_NONAME end
+  local absolute = name[n-1] == 46
+  if absolute then n = n - 1 end
+  if n == 0 or name[n-1] == 46 then return EAI_NONAME end
+  local full: Name
+  memcpy(&full, name, n)
+  full[n] = 0
+  local dots: cuint = 0
+  for i: csize = 0, < n do
+    if name[i] == 46 then dots = dots + 1 end
+  end
+  local config: Config
+  read_config(&config)
+  local first = absolute or dots >= config.ndots
+  local status: cint = EAI_NONAME
+  if first then
+    status = lookup_name(&config, chars(&full), family, host)
+    if absolute or (status ~= EAI_NONAME and status ~= EAI_NODATA) then return status end
+  end
+  local rest = chars(&config.search)
+  while true do
+    local suffix = netdb_word(&rest)
+    if suffix == nilptr then break end
+    local length = strlen(suffix)
+    if length ~= 0 and suffix[length-1] == 46 then length = length - 1 end
+    if length == 0 or n + length + 1 >= NAME_SIZE then continue end
+    full[n] = 46
+    memcpy(&full[n+1], suffix, length)
+    full[n+1+length] = 0
+    status = lookup_name(&config, chars(&full), family, host)
+    if status ~= EAI_NONAME and status ~= EAI_NODATA then return status end
+  end
+  if first then return status end
+  full[n] = 0
+  return lookup_name(&config, chars(&full), family, host)
+end
+
+local function nelibc_dns_reverse(name: Path, canonical: Text): cint
+    <cexport, codename 'nelibc_dns_reverse'>
+  local config: Config
+  local host: Host
+  read_config(&config)
+  local status = lookup_type(&config, name, PTR, &host)
+  if status == 0 then strcpy(canonical, chars(&host.canonical)) end
+  return status
+end

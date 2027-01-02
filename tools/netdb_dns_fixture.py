@@ -67,6 +67,15 @@ def responses(query, tcp=False):
         records = [record(owner, 1, socket.inet_aton("192.0.2.11"))]
     elif name == b"10.2.0.192.in-addr.arpa" and kind == 12:
         records = [record(owner, 12, wire_name(b"short.fixture.test"))]
+    elif name == b"partial.fixture.test":
+        if kind == 1:
+            answer = record(owner, 1, socket.inet_aton("192.0.2.13"))
+            records = [answer, answer[:-1]]
+    elif name == b"compressed.fixture.test":
+        # The suffix begins after the question's first wire label.
+        suffix = struct.pack("!H", 0xC000 | (13 + len(labels[0])))
+        alias = b"\x06target" + suffix
+        records = [record(owner, 5, alias), record(alias, 1, socket.inet_aton("192.0.2.11"))]
     elif name == b"bad.fixture.test":
         records = [record(owner, 1, socket.inet_aton("192.0.2.13"))[:-1]]
     elif name != b"empty.fixture.test":
@@ -137,7 +146,7 @@ def main():
                     NELIBC_TEST_SERVICES=str(root / "services"),
                     NELIBC_TEST_RESOLV=str(root / "resolv.conf"),
                 )
-                subprocess.run([sys.argv[1]], env=env, check=True, timeout=20)
+                subprocess.run(sys.argv[1:], env=env, check=True, timeout=20)
             finally:
                 tcp.shutdown()
                 udp.shutdown()

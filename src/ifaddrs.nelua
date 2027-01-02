@@ -22,9 +22,6 @@ local Packet: type = @record{
 }
 local Address: type = @union{v4: SockAddr4, v6: SockAddr6, packet: Packet}
 local Chunk: type = @record{next: *Chunk, used: csize, capacity: csize}
-local Interface: type = @record{
-  next: *Interface, name: Text, flags: cuint, addr: pointer, mask: pointer, peer: pointer, data: pointer
-}
 local Entry: type = @record{
   view: Interface, index: cuint, addr: Address, mask: Address, peer: Address,
   name: [16]cchar, owner: *Chunk

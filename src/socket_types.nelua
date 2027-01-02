@@ -12,3 +12,8 @@ global function needs_scope(ip: *const [0]byte): boolean <inline>
   return (ip[0] == 0xfe and (ip[1] & 0xc0) == 0x80) or
          (ip[0] == 0xff and (ip[1] & 0x0f) == 2)
 end
+
+-- Public getifaddrs list used by AI_ADDRCONFIG.
+global Interface: type = @record{
+  next: *Interface, name: *[0]cchar, flags: cuint, addr: pointer, mask: pointer, peer: pointer, data: pointer
+}

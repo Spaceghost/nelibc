@@ -1,0 +1,355 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<stdio.h>'
+require './netdb_types.nelua'
+
+local Info: type = @record{
+  flags: cint, family: cint, kind: cint, protocol: cint, length: cuint,
+  address: pointer, canonical: Text, next: *Info
+}
+local SocketAddress: type = @union{v4: SockAddr4, v6: SockAddr6}
+local Entry: type = @record{info: Info, address: SocketAddress}
+local function calloc(n: csize, size: csize): pointer <cimport> end
+local function free(data: pointer): void <cimport> end
+local function if_nametoindex(name: Path): cuint <cimport> end
+local function if_indextoname(index: cuint, name: Text): Text <cimport> end
+local function getifaddrs(out: **Interface): cint <cimport> end
+local function freeifaddrs(list: *Interface): void <cimport> end
+local function fgets_unlocked(s: Text, n: cint, f: pointer): Text <cimport,nodecl> end
+local function feof_unlocked(f: pointer): cint <cimport,nodecl> end
+local function fgetc_unlocked(f: pointer): cint <cimport,nodecl> end
+local function snprintf(s: Text, n: csize, format: Path, ...: cvarargs): cint <cimport,nodecl> end
+local function nelibc_lookup_hosts(name: Path, family: cint, host: *Host, aliases: *Aliases): cint <cimport> end
+local function nelibc_lookup_services(name: Path, services: *[0]Service, kind: cint,
+    protocol: cint, flags: cint): cint <cimport> end
+local function nelibc_reverse_hosts(addr: *Address, name: Text, aliases: *Aliases): cint <cimport> end
+local function nelibc_reverse_service(port: cuint, flags: cint, out: Text): void <cimport> end
+local function nelibc_dns_lookup(name: Path, family: cint, host: *Host): cint <cimport> end
+local function nelibc_dns_reverse(name: Path, out: Text): cint <cimport> end
+
+local function nelibc_address_parse(text: Path, addr: *Address): cint
+    <cexport, codename 'nelibc_address_parse'>
+  $addr = Address{}
+  if inet_pton(AF_INET, text, &addr.bytes) == 1 then addr.family = AF_INET; return 1 end
+  local unscoped: [46]cchar
+  local scope = strchr(text, 37) -- %
+  if scope ~= nilptr then
+    local n = (@usize)(scope) - (@usize)(text)
+    if n >= #unscoped then return 0 end
+    memcpy(&unscoped, text, n)
+    text = chars(&unscoped)
+  end
+  if inet_pton(AF_INET6, text, &addr.bytes) ~= 1 then return 0 end
+  if scope ~= nilptr then
+    scope = skip(scope, 1)
+    if not netdb_decimal(scope, ~0_cuint, &addr.scope) then
+      addr.scope = if_nametoindex(scope)
+      if addr.scope == 0 then return 0 end
+    end
+  end
+  addr.family = AF_INET6
+  return 1
+end
+
+-- Each caller owns the stream or holds the database cursor lock. Drain
+-- overlong records so their tails cannot be mistaken for another name.
+local function nelibc_netdb_line(f: pointer, line: Text, size: csize): cint
+    <cexport, codename 'nelibc_netdb_line'>
+  while fgets_unlocked(line, (@cint)(size), f) ~= nilptr do
+    if strchr(line, 10) == nilptr and feof_unlocked(f) == 0 then
+      local c: cint
+      repeat c = fgetc_unlocked(f) until c < 0 or c == 10
+      if c >= 0 or strlen(line) == size - 1 then continue end
+    end
+    if line[0] == 35 or line[0] == 10 then continue end
+    local comment = strchr(line, 35)
+    if comment ~= nilptr then comment[0] = 0 end
+    return 1
+  end
+  return 0
+end
+
+-- Select native families before making DNS queries or mapping IPv4
+-- answers. Disregard loopback links, loopback addresses and wildcards.
+local function configured_family(family: cint): cint
+  local list: *Interface
+  if getifaddrs(&list) ~= 0 then
+    if nelibc_errno_location()[0] == 12 then return EAI_MEMORY end
+    return EAI_SYSTEM
+  end
+  defer freeifaddrs(list) end
+  local v4, v6 = false, false
+  local item = list
+  while item ~= nilptr do
+    local ptr, flags = item.addr, item.flags
+    item = item.next
+    if ptr == nilptr or (flags & 8) ~= 0 then continue end -- IFF_LOOPBACK
+    local af = (@*[0]cushort)(ptr)[0]
+    if af == AF_INET and family ~= AF_INET6 then
+      local ip = ntohl((@*SockAddr4)(ptr).address)
+      if ip ~= 0 and (ip >> 24) ~= 127 then v4 = true end
+    elseif af == AF_INET6 and family ~= AF_INET then
+      local ip = (@*SockAddr6)(ptr)
+      for i: cint = 0, < 15 do if ip.address[i] ~= 0 then v6 = true; break end end
+      if ip.address[15] > 1 then v6 = true end
+    end
+  end
+  if v4 and v6 then return 0 end
+  if v4 then return AF_INET end
+  if v6 then return AF_INET6 end
+  return EAI_NONAME
+end
+
+local function map_ipv4(host: *Host, flags: cint): void
+  local keep = (flags & AI_ALL) ~= 0
+  if not keep then
+    keep = true
+    for i: csize = 0, < host.count do
+      if host.addresses[i].family == AF_INET6 then keep = false; break end
+    end
+  end
+  local used: csize = 0
+  for i: csize = 0, < host.count do
+    local addr = host.addresses[i]
+    if addr.family == AF_INET then
+      if not keep then continue end
+      memcpy(&addr.bytes[12], &addr.bytes, 4)
+      memset(&addr.bytes, 0, 10)
+      addr.bytes[10], addr.bytes[11], addr.family = 255, 255, AF_INET6
+    end
+    host.addresses[used] = addr
+    used = used + 1
+  end
+  host.count = used
+end
+
+local function nelibc_lookup_addresses(node: Path, family: cint, flags: cint,
+    host: *Host, aliases: *Aliases): cint <cexport, codename 'nelibc_lookup_addresses'>
+  local mapped = family == AF_INET6 and (flags & AI_V4MAPPED) ~= 0
+  if mapped and node ~= nilptr then family = 0 end
+  if (flags & AI_ADDRCONFIG) ~= 0 then
+    family = configured_family(family)
+    if family < 0 then return family end
+  end
+  if node == nilptr then
+    if family ~= AF_INET then
+      local addr: Address = {family = AF_INET6}
+      if (flags & AI_PASSIVE) == 0 then addr.bytes[15] = 1 end
+      host.addresses[host.count] = addr
+      host.count = host.count + 1
+    end
+    if family ~= AF_INET6 then
+      local addr: Address = {family = AF_INET}
+      if (flags & AI_PASSIVE) == 0 then addr.bytes[0], addr.bytes[3] = 127, 1 end
+      host.addresses[host.count] = addr
+      host.count = host.count + 1
+    end
+    return 0
+  end
+
+  local length = strnlen(node, NAME_SIZE)
+  if length == 0 or length == NAME_SIZE then return EAI_NONAME end
+  memcpy(&host.canonical, node, length + 1)
+  local addr: Address
+  if nelibc_address_parse(node, &addr) ~= 0 then
+    if family ~= 0 and family ~= addr.family then return EAI_NONAME end
+    host.addresses[host.count] = addr
+    host.count = host.count + 1
+  elseif (flags & AI_NUMERICHOST) ~= 0 or strchr(node, 58) ~= nilptr then
+    return EAI_NONAME
+  elseif nelibc_lookup_hosts(node, family, host, aliases) == 0 then
+    local rc = nelibc_dns_lookup(node, family, host)
+    if rc ~= 0 then return rc end
+  end
+  if mapped then map_ipv4(host, flags) end
+  if host.count == 0 then return EAI_NONAME end
+  return 0
+end
+
+local function freeaddrinfo(info: *Info): void <cexport, codename 'freeaddrinfo'>
+  while info ~= nilptr do
+    local next = info.next
+    free(info)
+    info = next
+  end
+end
+
+-- Each result owns its sockaddr. The first may also own a canonical name.
+local function make_entry(addr: *Address, service: *Service, canonical: Text): *Info
+  local length: csize = 0
+  if canonical ~= nilptr then length = strlen(canonical) + 1 end
+  local entry = (@*Entry)(calloc(1, #Entry + length))
+  if entry == nilptr then return nilptr end
+  local info = &entry.info
+  info.family, info.kind, info.protocol = addr.family, service.kind, service.protocol
+  info.address = &entry.address
+  if addr.family == AF_INET then
+    local v4 = &entry.address.v4
+    v4.family, v4.port = AF_INET, service.port
+    memcpy(&v4.address, &addr.bytes, 4)
+    info.length = #SockAddr4
+  else
+    local v6 = &entry.address.v6
+    v6.family, v6.port, v6.scope = AF_INET6, service.port, addr.scope
+    memcpy(&v6.address, &addr.bytes, 16)
+    info.length = #SockAddr6
+  end
+  if length > 0 then
+    info.canonical = (@Text)((@usize)(entry) + #Entry)
+    memcpy(info.canonical, canonical, length)
+  end
+  return info
+end
+
+local function getaddrinfo(node: Path, service: Path, hints: *const Info, result: **Info): cint
+    <cexport, codename 'getaddrinfo'>
+  $result = nilptr
+  if node == nilptr and service == nilptr then return EAI_NONAME end
+  local family, flags, kind, protocol = 0_cint, 0_cint, 0_cint, 0_cint
+  if hints ~= nilptr then family, flags, kind, protocol = hints.family, hints.flags, hints.kind, hints.protocol end
+  local supported = AI_PASSIVE | AI_CANONNAME | AI_NUMERICHOST | AI_V4MAPPED | AI_ALL | AI_ADDRCONFIG | AI_NUMERICSERV
+  if (flags & ~supported) ~= 0 then return EAI_BADFLAGS end
+  if family ~= 0 and family ~= AF_INET and family ~= AF_INET6 then return EAI_FAMILY end
+
+  local services: [2]Service
+  local host: Host
+  local state: cint
+  pthread_setcancelstate(1, &state)
+  local count = nelibc_lookup_services(service, &services[0], kind, protocol, flags)
+  local rc = count
+  if count >= 0 then rc = nelibc_lookup_addresses(node, family, flags, &host, nilptr) end
+  local err = nelibc_errno_location()[0]
+  pthread_setcancelstate(state, nilptr)
+  if rc ~= 0 then nelibc_errno_location()[0] = err; return rc end
+
+  local next = result
+  local canonical: Text
+  if (flags & AI_CANONNAME) ~= 0 and node ~= nilptr then canonical = chars(&host.canonical) end
+  for i: csize = 0, < host.count do
+    for j: cint = 0, < count do
+      local info = make_entry(&host.addresses[i], &services[j], canonical)
+      if info == nilptr then
+        freeaddrinfo($result)
+        $result = nilptr
+        return EAI_MEMORY
+      end
+      $next = info
+      next = &info.next
+      canonical = nilptr
+    end
+  end
+  return 0
+end
+
+local function gai_strerror(code: cint): Path <cexport, codename 'gai_strerror'>
+  if code == 0 then return 'Success'
+  elseif code == EAI_BADFLAGS then return 'Invalid address lookup flags'
+  elseif code == EAI_NONAME then return 'Name or service not known'
+  elseif code == EAI_AGAIN then return 'Temporary failure in name resolution'
+  elseif code == EAI_FAIL then return 'Failure in name resolution'
+  elseif code == EAI_NODATA then return 'No address associated with name'
+  elseif code == EAI_FAMILY then return 'Address family not supported'
+  elseif code == EAI_SOCKTYPE then return 'Socket type not supported'
+  elseif code == EAI_SERVICE then return 'Service not supported for socket type'
+  elseif code == EAI_MEMORY then return 'Memory allocation failure'
+  elseif code == EAI_SYSTEM then return 'System error'
+  elseif code == EAI_OVERFLOW then return 'Argument buffer overflow' end
+  return 'Unknown address lookup error'
+end
+
+local function reverse_query_name(addr: *Address, query: Text): void
+  local bytes = (@Bytes)(&addr.bytes)
+  if addr.family == AF_INET6 then
+    local prefix: [12]byte = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255}
+    if memcmp(bytes, &prefix, #prefix) == 0 then
+      bytes = (@Bytes)(&bytes[12])
+    else
+      local hex: Path = '0123456789abcdef'
+      for i: cint = 0, < 16 do
+        local b = bytes[15-i]
+        query[4*i] = hex[b & 15]
+        query[4*i+1] = 46
+        query[4*i+2] = hex[b >> 4]
+        query[4*i+3] = 46
+      end
+      strcpy(skip(query, 64), 'ip6.arpa')
+      return
+    end
+  end
+  snprintf(query, 80, '%u.%u.%u.%u.in-addr.arpa', (@cuint)(bytes[3]), (@cuint)(bytes[2]),
+      (@cuint)(bytes[1]), (@cuint)(bytes[0]))
+end
+
+local function nelibc_public_hostname(addr: *Address, flags: cint, out: Text, aliases: *Aliases): cint
+    <cexport, codename 'nelibc_public_hostname'>
+  if (flags & NI_NUMERICHOST) ~= 0 then
+    if (flags & NI_NAMEREQD) ~= 0 then return EAI_NONAME end
+  else
+    local rc: cint = 0
+    if nelibc_reverse_hosts(addr, out, aliases) == 0 then
+      local query: [80]cchar
+      reverse_query_name(addr, chars(&query))
+      rc = nelibc_dns_reverse(chars(&query), out)
+      if rc == EAI_NODATA then rc = EAI_NONAME end
+    end
+    if rc == 0 then
+      if (flags & NI_NOFQDN) ~= 0 then
+        local suffix = strchr(out, 46)
+        if suffix ~= nilptr then suffix[0] = 0 end
+      end
+      return 0
+    end
+    if (flags & NI_NAMEREQD) ~= 0 then return rc end
+  end
+  if inet_ntop(addr.family, &addr.bytes, out, NAME_SIZE) == nilptr then return EAI_SYSTEM end
+  if addr.family == AF_INET6 and addr.scope ~= 0 then
+    local n = strlen(out)
+    local interface: [16]cchar
+    if (flags & NI_NUMERICSCOPE) == 0 and if_indextoname(addr.scope, chars(&interface)) ~= nilptr then
+      snprintf(skip(out, n), NAME_SIZE - n, '%%%s', chars(&interface))
+    else
+      snprintf(skip(out, n), NAME_SIZE - n, '%%%u', addr.scope)
+    end
+  end
+  return 0
+end
+
+local function getnameinfo(peer: pointer, length: cuint, host: Text, hostlen: cuint,
+    service: Text, servlen: cuint, flags: cint): cint <cexport, codename 'getnameinfo'>
+  local supported = NI_NUMERICHOST | NI_NUMERICSERV | NI_NOFQDN | NI_NAMEREQD | NI_DGRAM | NI_NUMERICSCOPE
+  if (flags & ~supported) ~= 0 then return EAI_BADFLAGS end
+  if peer == nilptr or length < #cushort then return EAI_FAMILY end
+  local need_host = host ~= nilptr and hostlen > 0
+  local need_service = service ~= nilptr and servlen > 0
+  if not need_host and not need_service then return EAI_NONAME end
+
+  local addr: Address = {family = (@*[0]cushort)(peer)[0]}
+  local port: cuint
+  if addr.family == AF_INET and length >= #SockAddr4 then
+    local ip = (@*SockAddr4)(peer)
+    memcpy(&addr.bytes, &ip.address, 4)
+    port = ntohs(ip.port)
+  elseif addr.family == AF_INET6 and length >= #SockAddr6 then
+    local ip = (@*SockAddr6)(peer)
+    memcpy(&addr.bytes, &ip.address, 16)
+    addr.scope = ip.scope
+    port = ntohs(ip.port)
+  else return EAI_FAMILY end
+
+  -- Finish both lookups and size checks before writing either result.
+  local hostname: [NAME_SIZE]cchar
+  local servicename: [NI_MAXSERV]cchar
+  local state: cint
+  local rc: cint = 0
+  pthread_setcancelstate(1, &state)
+  if need_host then rc = nelibc_public_hostname(&addr, flags, chars(&hostname), nilptr) end
+  if rc == 0 and need_service then nelibc_reverse_service(port, flags, chars(&servicename)) end
+  local err = nelibc_errno_location()[0]
+  pthread_setcancelstate(state, nilptr)
+  if rc ~= 0 then nelibc_errno_location()[0] = err; return rc end
+  if (need_host and strlen(chars(&hostname)) >= hostlen) or
+     (need_service and strlen(chars(&servicename)) >= servlen) then return EAI_OVERFLOW end
+  if need_host then strcpy(host, chars(&hostname)) end
+  if need_service then strcpy(service, chars(&servicename)) end
+  return 0
+end

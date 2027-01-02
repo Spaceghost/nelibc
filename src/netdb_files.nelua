@@ -1,0 +1,493 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<stdio.h>'
+require './netdb_types.nelua'
+require './mutex_types.nelua'
+
+-- The resolver and the public database cursors share one record parser.
+local HOSTS: cint <comptime> = 0
+local NETWORKS: cint <comptime> = 1
+local PROTOCOLS: cint <comptime> = 2
+local SERVICES: cint <comptime> = 3
+local NEXT: cint <comptime> = 0
+local BY_NAME: cint <comptime> = 1
+local BY_NUMBER: cint <comptime> = 2
+local Record: type = @record{
+  line: [LINE_SIZE]cchar, name: Text, protocol: Text, aliases: Aliases,
+  number: cuint, address: Address
+}
+local Cursor: type = @record{
+  path: Path, lock: PthreadMutex, file: pointer, current: Record, keep: boolean, pending: boolean
+}
+local cursors: [4]Cursor = {
+  {path = '/etc/hosts', lock = {magic = PTHREAD_MUTEX_MAGIC}},
+  {path = '/etc/networks', lock = {magic = PTHREAD_MUTEX_MAGIC}},
+  {path = '/etc/protocols', lock = {magic = PTHREAD_MUTEX_MAGIC}},
+  {path = '/etc/services', lock = {magic = PTHREAD_MUTEX_MAGIC}}
+}
+
+local function fopen(path: Path, mode: Path): pointer <cimport,nodecl> end
+local function fclose(f: pointer): cint <cimport,nodecl> end
+local function ferror(f: pointer): cint <cimport,nodecl> end
+local function rewind(f: pointer): void <cimport,nodecl> end
+local function snprintf(s: Text, size: csize, format: Path, ...: cvarargs): cint <cimport,nodecl> end
+local function pthread_mutex_lock(lock: *PthreadMutex): cint <cimport> end
+local function pthread_mutex_unlock(lock: *PthreadMutex): cint <cimport> end
+local function nelibc_netdb_line(f: pointer, line: Text, size: csize): cint <cimport> end
+local function nelibc_address_parse(s: Path, addr: *Address): cint <cimport> end
+local function nelibc_copy_host(entry: *Hostent, buf: Text, size: csize, name: Path,
+    aliases: *Aliases, addresses: *[0]Address, count: csize): cint <cimport> end
+
+local function next_record(f: pointer, db: cint, r: *Record): boolean
+  while nelibc_netdb_line(f, chars(&r.line), LINE_SIZE) ~= 0 do
+    local rest = chars(&r.line)
+    local first = netdb_word(&rest)
+    local spec = netdb_word(&rest)
+    if first == nilptr or spec == nilptr then continue end
+    r.name, r.protocol = first, nilptr
+    if db == HOSTS then
+      if strlen(spec) >= NAME_SIZE or nelibc_address_parse(first, &r.address) == 0 then continue end
+      r.name = spec
+    elseif db == NETWORKS then
+      local ip: cuint
+      if inet_aton(spec, &ip) == 0 then continue end
+      r.number = ntohl(ip)
+    elseif db == PROTOCOLS then
+      if not netdb_decimal(spec, 255, &r.number) then continue end
+    else
+      local slash = strchr(spec, 47)
+      if slash == nilptr or slash[1] == 0 or strchr(skip(slash, 1), 47) ~= nilptr then continue end
+      slash[0] = 0
+      local port: cuint
+      if not netdb_decimal(spec, 65535, &port) then continue end
+      r.number = htons((@cushort)(port))
+      r.protocol = skip(slash, 1)
+    end
+
+    -- A terminator replaces a separator. The aliases fit in one line.
+    local aliases = &r.aliases
+    aliases.count, aliases.bytes = 0, 0
+    while true do
+      local alias = netdb_word(&rest)
+      if alias == nilptr then break end
+      local n = strlen(alias) + 1
+      memcpy(&aliases.data[aliases.bytes], alias, n)
+      aliases.bytes = aliases.bytes + n
+      aliases.count = aliases.count + 1
+    end
+    return true
+  end
+  return false
+end
+
+local function equal(a: Path, b: Path, fold: boolean): boolean <inline>
+  if fold then return strcasecmp(a, b) == 0 end
+  return strcmp(a, b) == 0
+end
+
+local function matches(r: *Record, name: Path, fold: boolean): boolean
+  if equal(r.name, name, fold) then return true end
+  local i: csize = 0
+  while i < r.aliases.bytes do
+    local alias = chars(&r.aliases.data[i])
+    if equal(alias, name, fold) then return true end
+    i = i + strlen(alias) + 1
+  end
+  return false
+end
+
+local function copy_names(r: *Record, name: Text, aliases: *Aliases): void
+  strcpy(name, r.name)
+  if aliases ~= nilptr then
+    aliases.count, aliases.bytes = r.aliases.count, r.aliases.bytes
+    memcpy(&aliases.data, &r.aliases.data, aliases.bytes)
+  end
+end
+
+local function nelibc_lookup_hosts(name: Path, family: cint, host: *Host, aliases: *Aliases): cint
+    <cexport, codename 'nelibc_lookup_hosts'>
+  local f = fopen(cursors[HOSTS].path, 're')
+  if f == nilptr then return 0 end
+  defer fclose(f) end
+  local r: Record
+  local found: cint = 0
+  while host.count < ADDRESS_LIMIT and next_record(f, HOSTS, &r) do
+    if not matches(&r, name, true) then continue end
+    found = 1
+    if family ~= 0 and family ~= r.address.family then continue end
+    if host.count == 0 then copy_names(&r, chars(&host.canonical), aliases) end
+    host.addresses[host.count] = r.address
+    host.count = host.count + 1
+  end
+  return found
+end
+
+local function nelibc_reverse_hosts(addr: *Address, name: Text, aliases: *Aliases): cint
+    <cexport, codename 'nelibc_reverse_hosts'>
+  local f = fopen(cursors[HOSTS].path, 're')
+  if f == nilptr then return 0 end
+  defer fclose(f) end
+  local r: Record
+  local n: csize = 16
+  if addr.family == AF_INET then n = 4 end
+  while next_record(f, HOSTS, &r) do
+    local parsed = &r.address
+    if parsed.family == addr.family and (parsed.scope == 0 or parsed.scope == addr.scope) and
+        memcmp(&parsed.bytes, &addr.bytes, n) == 0 then
+      copy_names(&r, name, aliases)
+      return 1
+    end
+  end
+  return 0
+end
+
+local function nelibc_lookup_services(name: Path, services: *[0]Service, kind: cint, protocol: cint,
+    flags: cint): cint <cexport, codename 'nelibc_lookup_services'>
+  local port: cuint = 0
+  local numeric = name == nilptr or netdb_decimal(name, 65535, &port)
+  if not numeric and (flags & AI_NUMERICSERV) ~= 0 then return EAI_NONAME end
+  if kind < 0 or kind > 3 then return EAI_SOCKTYPE end
+  if kind == 3 then -- SOCK_RAW
+    if name ~= nilptr then return EAI_SERVICE end
+    services[0] = Service{kind, protocol, 0}
+    return 1
+  end
+  local defaults: [2]Service = {{1, 6, 0}, {2, 17, 0}} -- TCP, UDP
+  local count: cint = 0
+  for i: cint = 0, < 2 do
+    if (kind ~= 0 and kind ~= defaults[i].kind) or
+        (protocol ~= 0 and protocol ~= defaults[i].protocol) then continue end
+    services[count] = defaults[i]
+    if numeric then services[count].port = htons((@cushort)(port)) end
+    count = count + 1
+  end
+  if count == 0 then return EAI_SERVICE end
+  if numeric then return count end
+
+  local f = fopen(cursors[SERVICES].path, 're')
+  if f == nilptr then return EAI_SERVICE end
+  defer fclose(f) end
+  local r: Record
+  local matched: [2]boolean
+  local hits: cint = 0
+  while hits < count and next_record(f, SERVICES, &r) do
+    if not matches(&r, name, false) then continue end
+    for i: cint = 0, < count do
+      local transport: Path = 'tcp'
+      if services[i].kind == 2 then transport = 'udp' end
+      if not matched[i] and strcmp(r.protocol, transport) == 0 then
+        services[i].port = (@cushort)(r.number)
+        matched[i] = true
+        hits = hits + 1
+      end
+    end
+  end
+  if hits == 0 then return EAI_SERVICE end
+  if not matched[0] then services[0] = services[1] end
+  return hits
+end
+
+local function nelibc_reverse_service(port: cuint, flags: cint, out: Text): void
+    <cexport, codename 'nelibc_reverse_service'>
+  if (flags & NI_NUMERICSERV) == 0 then
+    local f = fopen(cursors[SERVICES].path, 're')
+    if f ~= nilptr then
+      defer fclose(f) end
+      local r: Record
+      local network_port = htons((@cushort)(port))
+      local transport: Path = 'tcp'
+      if (flags & NI_DGRAM) ~= 0 then transport = 'udp' end
+      while next_record(f, SERVICES, &r) do
+        if r.number == network_port and strcmp(r.protocol, transport) == 0 and strlen(r.name) < NI_MAXSERV then
+          strcpy(out, r.name)
+          return
+        end
+      end
+    end
+  end
+  snprintf(out, NI_MAXSERV, '%u', port)
+end
+
+
+local function copy_record(db: cint, r: *Record, entry: pointer, buf: Text, size: csize): cint
+  if db == HOSTS then
+    return nelibc_copy_host((@*Hostent)(entry), buf, size, r.name, &r.aliases, &r.address, 1)
+  end
+  local pad = pointer_padding(buf)
+  local pointers = (r.aliases.count + 1) * #Text
+  local name_size = strlen(r.name) + 1
+  local proto_size: csize = 0
+  if r.protocol ~= nilptr then proto_size = strlen(r.protocol) + 1 end
+  if size < pad + pointers + name_size + proto_size + r.aliases.bytes then return 34 end -- ERANGE
+  local aliases = (@Vector)(skip(buf, pad))
+  local name = skip(buf, pad + pointers)
+  local proto = skip(name, name_size)
+  memcpy(name, r.name, name_size)
+  if proto_size ~= 0 then memcpy(proto, r.protocol, proto_size) end
+  copy_aliases(&r.aliases, aliases, skip(proto, proto_size))
+  if db == NETWORKS then
+    $(@*Netent)(entry) = Netent{name, aliases, AF_INET, r.number}
+  elseif db == PROTOCOLS then
+    $(@*Protoent)(entry) = Protoent{name, aliases, (@cint)(r.number)}
+  else
+    $(@*Servent)(entry) = Servent{name, aliases, (@cint)(r.number), proto}
+  end
+  return 0
+end
+
+local function reset_cursor(db: cint, open: boolean, keep: boolean): void
+  local cursor = &cursors[db]
+  local state: cint
+  pthread_setcancelstate(1, &state)
+  pthread_mutex_lock(&cursor.lock)
+  if cursor.file ~= nilptr then fclose(cursor.file) end
+  cursor.file = nilptr
+  if open then cursor.file = fopen(cursor.path, 're') end
+  cursor.keep, cursor.pending = keep, false
+  pthread_mutex_unlock(&cursor.lock)
+  pthread_setcancelstate(state, nilptr)
+end
+
+local function find_record(db: cint, query: cint, name: Path, number: cuint, proto: Path,
+    entry: pointer, buf: Text, size: csize): cint
+  local cursor = &cursors[db]
+  local r = &cursor.current
+  local saved = nelibc_errno_location()[0]
+  local state: cint
+  local rc: cint = 2 -- ENOENT
+  pthread_setcancelstate(1, &state)
+  pthread_mutex_lock(&cursor.lock)
+  if cursor.file == nilptr then
+    cursor.file = fopen(cursor.path, 're')
+  elseif query ~= NEXT then
+    rewind(cursor.file)
+    cursor.pending = false
+  end
+  if cursor.file == nilptr then
+    rc = nelibc_errno_location()[0]
+  else
+    while cursor.pending or next_record(cursor.file, db, r) do
+      cursor.pending = false
+      if proto ~= nilptr and strcmp(proto, r.protocol) ~= 0 then continue end
+      if query == BY_NAME and not matches(r, name, false) then continue end
+      if query == BY_NUMBER and r.number ~= number then continue end
+      rc = copy_record(db, r, entry, buf, size)
+      -- An ERANGE retry must return this record again, even at EOF.
+      cursor.pending = rc ~= 0 and query == NEXT
+      break
+    end
+    if rc == 2 and ferror(cursor.file) ~= 0 then
+      rc = nelibc_errno_location()[0]
+      if rc == 0 then rc = 5 end -- EIO
+    end
+    if query ~= NEXT and not cursor.keep then
+      fclose(cursor.file)
+      cursor.file = nilptr
+    end
+  end
+  pthread_mutex_unlock(&cursor.lock)
+  pthread_setcancelstate(state, nilptr)
+  nelibc_errno_location()[0] = saved
+  return rc
+end
+
+local function host_error(rc: cint): cint
+  if rc == 0 then return 0 end
+  if rc == 2 then return HOST_NOT_FOUND end
+  return -1 -- NETDB_INTERNAL
+end
+
+-- One pointer per possible one-character alias plus terminator and padding.
+local STORAGE: csize <comptime> = LINE_SIZE + (LINE_SIZE // 2 + 2) * #Text
+
+local function sethostent(stay: cint): void <cexport, codename 'sethostent'>
+  reset_cursor(HOSTS, true, stay ~= 0)
+end
+
+local function endhostent(): void <cexport, codename 'endhostent'>
+  reset_cursor(HOSTS, false, false)
+end
+
+local function gethostent_r(entry: *Hostent, buf: Text, size: csize,
+    result: **Hostent, err: *cint): cint <cexport, codename 'gethostent_r'>
+  $result = nilptr
+  local rc = find_record(HOSTS, NEXT, nilptr, 0, nilptr, entry, buf, size)
+  if rc == 0 then $result = entry end
+  $err = host_error(rc)
+  return rc
+end
+
+local function setnetent(stay: cint): void <cexport, codename 'setnetent'>
+  reset_cursor(NETWORKS, true, stay ~= 0)
+end
+
+local function endnetent(): void <cexport, codename 'endnetent'>
+  reset_cursor(NETWORKS, false, false)
+end
+
+local net_entry: Netent
+local net_storage: [STORAGE]cchar
+
+local function getnetent_r(entry: *Netent, buf: Text, size: csize,
+    result: **Netent, err: *cint): cint <cexport, codename 'getnetent_r'>
+  $result = nilptr
+  local rc = find_record(NETWORKS, NEXT, nilptr, 0, nilptr, entry, buf, size)
+  if rc == 0 then $result = entry end
+  $err = host_error(rc)
+  return rc
+end
+
+local function getnetent(): *Netent <cexport, codename 'getnetent'>
+  local result: *Netent
+  local rc = getnetent_r(&net_entry, chars(&net_storage), STORAGE, &result,
+      (@*cint)(__h_errno_location()))
+  if rc ~= 0 then nelibc_errno_location()[0] = rc end
+  return result
+end
+
+local function getnetbyname_r(name: Path, entry: *Netent, buf: Text, size: csize,
+    result: **Netent, err: *cint): cint <cexport, codename 'getnetbyname_r'>
+  $result = nilptr
+  local rc = find_record(NETWORKS, BY_NAME, name, 0, nilptr, entry, buf, size)
+  if rc == 0 then $result = entry end
+  $err = host_error(rc)
+  return rc
+end
+
+local function getnetbyname(name: Path): *Netent <cexport, codename 'getnetbyname'>
+  local result: *Netent
+  local rc = getnetbyname_r(name, &net_entry, chars(&net_storage), STORAGE, &result,
+      (@*cint)(__h_errno_location()))
+  if rc ~= 0 then nelibc_errno_location()[0] = rc end
+  return result
+end
+
+local function getnetbyaddr_r(net: cuint, family: cint, entry: *Netent, buf: Text, size: csize,
+    result: **Netent, err: *cint): cint <cexport, codename 'getnetbyaddr_r'>
+  $result = nilptr
+  if family ~= AF_INET then $err = NO_RECOVERY; return 97 end -- EAFNOSUPPORT
+  local rc = find_record(NETWORKS, BY_NUMBER, nilptr, net, nilptr, entry, buf, size)
+  if rc == 0 then $result = entry end
+  $err = host_error(rc)
+  return rc
+end
+
+local function getnetbyaddr(net: cuint, family: cint): *Netent <cexport, codename 'getnetbyaddr'>
+  local result: *Netent
+  local rc = getnetbyaddr_r(net, family, &net_entry, chars(&net_storage), STORAGE, &result,
+      (@*cint)(__h_errno_location()))
+  if rc ~= 0 then nelibc_errno_location()[0] = rc end
+  return result
+end
+
+local function setprotoent(stay: cint): void <cexport, codename 'setprotoent'>
+  reset_cursor(PROTOCOLS, true, stay ~= 0)
+end
+
+local function endprotoent(): void <cexport, codename 'endprotoent'>
+  reset_cursor(PROTOCOLS, false, false)
+end
+
+local proto_entry: Protoent
+local proto_storage: [STORAGE]cchar
+
+local function getprotoent_r(entry: *Protoent, buf: Text, size: csize,
+    result: **Protoent): cint <cexport, codename 'getprotoent_r'>
+  $result = nilptr
+  local rc = find_record(PROTOCOLS, NEXT, nilptr, 0, nilptr, entry, buf, size)
+  if rc == 0 then $result = entry end
+  return rc
+end
+
+local function getprotoent(): *Protoent <cexport, codename 'getprotoent'>
+  local result: *Protoent
+  local rc = getprotoent_r(&proto_entry, chars(&proto_storage), STORAGE, &result)
+  if rc ~= 0 then nelibc_errno_location()[0] = rc end
+  return result
+end
+
+local function getprotobyname_r(name: Path, entry: *Protoent, buf: Text, size: csize,
+    result: **Protoent): cint <cexport, codename 'getprotobyname_r'>
+  $result = nilptr
+  local rc = find_record(PROTOCOLS, BY_NAME, name, 0, nilptr, entry, buf, size)
+  if rc == 0 then $result = entry end
+  return rc
+end
+
+local function getprotobyname(name: Path): *Protoent <cexport, codename 'getprotobyname'>
+  local result: *Protoent
+  local rc = getprotobyname_r(name, &proto_entry, chars(&proto_storage), STORAGE, &result)
+  if rc ~= 0 then nelibc_errno_location()[0] = rc end
+  return result
+end
+
+local function getprotobynumber_r(number: cint, entry: *Protoent, buf: Text, size: csize,
+    result: **Protoent): cint <cexport, codename 'getprotobynumber_r'>
+  $result = nilptr
+  local rc = find_record(PROTOCOLS, BY_NUMBER, nilptr, (@cuint)(number), nilptr, entry, buf, size)
+  if rc == 0 then $result = entry end
+  return rc
+end
+
+local function getprotobynumber(number: cint): *Protoent <cexport, codename 'getprotobynumber'>
+  local result: *Protoent
+  local rc = getprotobynumber_r(number, &proto_entry, chars(&proto_storage), STORAGE, &result)
+  if rc ~= 0 then nelibc_errno_location()[0] = rc end
+  return result
+end
+
+local function setservent(stay: cint): void <cexport, codename 'setservent'>
+  reset_cursor(SERVICES, true, stay ~= 0)
+end
+
+local function endservent(): void <cexport, codename 'endservent'>
+  reset_cursor(SERVICES, false, false)
+end
+
+local serv_entry: Servent
+local serv_storage: [STORAGE]cchar
+
+local function getservent_r(entry: *Servent, buf: Text, size: csize,
+    result: **Servent): cint <cexport, codename 'getservent_r'>
+  $result = nilptr
+  local rc = find_record(SERVICES, NEXT, nilptr, 0, nilptr, entry, buf, size)
+  if rc == 0 then $result = entry end
+  return rc
+end
+
+local function getservent(): *Servent <cexport, codename 'getservent'>
+  local result: *Servent
+  local rc = getservent_r(&serv_entry, chars(&serv_storage), STORAGE, &result)
+  if rc ~= 0 then nelibc_errno_location()[0] = rc end
+  return result
+end
+
+local function getservbyname_r(name: Path, proto: Path, entry: *Servent, buf: Text, size: csize,
+    result: **Servent): cint <cexport, codename 'getservbyname_r'>
+  $result = nilptr
+  local rc = find_record(SERVICES, BY_NAME, name, 0, proto, entry, buf, size)
+  if rc == 0 then $result = entry end
+  return rc
+end
+
+local function getservbyname(name: Path, proto: Path): *Servent <cexport, codename 'getservbyname'>
+  local result: *Servent
+  local rc = getservbyname_r(name, proto, &serv_entry, chars(&serv_storage), STORAGE, &result)
+  if rc ~= 0 then nelibc_errno_location()[0] = rc end
+  return result
+end
+
+local function getservbyport_r(port: cint, proto: Path, entry: *Servent, buf: Text, size: csize,
+    result: **Servent): cint <cexport, codename 'getservbyport_r'>
+  $result = nilptr
+  local rc = find_record(SERVICES, BY_NUMBER, nilptr, (@cuint)(port), proto, entry, buf, size)
+  if rc == 0 then $result = entry end
+  return rc
+end
+
+local function getservbyport(port: cint, proto: Path): *Servent <cexport, codename 'getservbyport'>
+  local result: *Servent
+  local rc = getservbyport_r(port, proto, &serv_entry, chars(&serv_storage), STORAGE, &result)
+  if rc ~= 0 then nelibc_errno_location()[0] = rc end
+  return result
+end

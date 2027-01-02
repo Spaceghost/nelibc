@@ -1,0 +1,16 @@
+-- Standalone pthread_mutex_t and its static initializer magic.
+global PthreadMutex: type = @record{
+  magic: culong,
+  state: cint,
+  kind: cint,
+  owner: cint,
+  count: cint,
+  pshared: cint,
+  robust: cint,
+  robust_state: cint,
+  protocol: cint,
+  robust_next: pointer,
+  prioceiling: cint,
+  protect_next: pointer
+}
+global PTHREAD_MUTEX_MAGIC: culong <comptime> = 0x4E4D5458

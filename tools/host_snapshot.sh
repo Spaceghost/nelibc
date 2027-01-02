@@ -28,6 +28,10 @@ inet src/inet.nelua
 inet_globals src/inet_globals.nelua
 netif src/netif.nelua
 ifaddrs src/ifaddrs.nelua
+netdb src/netdb.nelua
+netdb_dns src/netdb_dns.nelua
+netdb_files src/netdb_files.nelua
+netdb_legacy src/netdb_legacy.nelua
 dns_name src/dns_name.nelua
 dl_standalone src/dl_standalone.nelua
 pty_standalone src/pty_standalone.nelua
@@ -79,10 +83,9 @@ done
 
 for c in credential_adapter stdio_lock_standalone \
     stdio_startup_stub environment_adapter \
-    complex_abi netdb netdb_dns netdb_files netdb_legacy; do
+    complex_abi; do
   cp "src/$c.c" "$OUT/src/$c.c"
 done
-cp src/netdb_internal.h "$OUT/src/netdb_internal.h"
 cp src/alloc/standalone_exports.c "$OUT/src/alloc_exports.c"
 cp src/host/syscall_host.c "$OUT/src/syscall_host.c"
 cp src/host/boot_host.c "$OUT/src/boot_host.c"
@@ -135,7 +138,6 @@ $(O)/libnelibc-host.a: $(OBJECTS)
 	rm -f $@
 	$(AR) rcs $@ $(OBJECTS)
 
-$(addprefix $(O)/,netdb.o netdb_dns.o netdb_files.o netdb_legacy.o): src/netdb_internal.h
 $(O)/%.o: src/%.c | $(O)
 	$(CC) $(CFLAGS_BASE) $(GCC_ONLY) $(CFLAGS_$*) -c $< -o $@
 

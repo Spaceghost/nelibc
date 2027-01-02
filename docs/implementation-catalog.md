@@ -175,14 +175,16 @@ and finds the longest encodable suffix in a caller's message dictionary.
 `src/dns_records.nelua` walks sections, decodes question and resource
 records and returns pointers to the message data. `src/dns_name.nelua` houses
 the compression pointer walker and presentation formatting. The resolver
-in `src/netdb_dns.c` separately validates server responses and rejects
+in `src/netdb_dns.nelua` separately validates server responses and rejects
 forward references.
 
 [Standalone address lookup](quickstart.md#resolve-a-hostname-with-standalone-nelibc)
-uses `src/netdb.c` to select address families, including the interface
-snapshot for `AI_ADDRCONFIG`. `src/netdb_files.c` parses host, network,
-protocol and service files. `src/netdb_legacy.c` uses the same address
-lookup for the `hostent` functions.
+uses `src/netdb.nelua` to select address families, including the interface
+snapshot for `AI_ADDRCONFIG`. `src/netdb_files.nelua` parses host, network,
+protocol and service files. `src/netdb_legacy.nelua` uses the same address
+lookup for the `hostent` functions. The DNS fixture uses loopback for UDP
+and TCP and substitutes local database files. Run it under QEMU with
+`make smoke-netdb-aarch64-gcc` and the usual AArch64 cross-build settings.
 
 ## Pseudo-terminal sessions
 
