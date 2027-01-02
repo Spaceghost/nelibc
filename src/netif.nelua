@@ -1,0 +1,55 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- Linux ifreq carries a 16-byte name followed by an aligned 24-byte union
+-- on x86-64 and AArch64. These two ioctls use its first int.
+local Request: type = @record{ name: [16]cchar, index: cint, rest: [5]cint }
+local function socket(domain: cint, kind: cint, protocol: cint): cint <cimport> end
+local function ioctl(fd: cint, op: culong, arg: pointer): cint <cimport> end
+local function close(fd: cint): cint <cimport> end
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function strnlen(text: *const [0]cchar, size: csize): csize <cimport> end
+local function memcpy(dst: pointer, src: *const void, n: csize): pointer <cimport> end
+
+local ENODEV: cint <comptime> = 19
+local ENXIO: cint <comptime> = 6
+
+local function request(op: culong, data: *Request): cint
+  local fd = socket(2, 0x80002, 0) -- AF_INET, SOCK_DGRAM | SOCK_CLOEXEC
+  if fd < 0 then return -1 end
+  local status = ioctl(fd, op, data)
+  local err = nelibc_errno_location()
+  local saved = err[0]
+  close(fd)
+  if status < 0 then err[0] = saved end
+  return status
+end
+
+local function if_nametoindex(name: *const [0]cchar): cuint <cexport, codename 'if_nametoindex'>
+  local data: Request
+  local n = strnlen(name, #data.name)
+  if n == 0 or n == #data.name then
+    nelibc_errno_location()[0] = ENODEV
+    return 0
+  end
+  memcpy(&data.name, name, n + 1)
+  if request(0x8933, &data) < 0 then return 0 end -- SIOCGIFINDEX
+  return (@cuint)(data.index)
+end
+
+local function if_indextoname(index: cuint, name: *[0]cchar): *[0]cchar <cexport, codename 'if_indextoname'>
+  if index == 0 or index > 0x7fffffff then
+    nelibc_errno_location()[0] = ENXIO
+    return nilptr
+  end
+  local data: Request = {index = (@cint)(index)}
+  if request(0x8910, &data) < 0 then -- SIOCGIFNAME
+    local err = nelibc_errno_location()
+    if err[0] == ENODEV then err[0] = ENXIO end
+    return nilptr
+  end
+  local n = strnlen((@*const [0]cchar)(&data.name), #data.name - 1)
+  memcpy(name, &data.name, n)
+  name[n] = 0
+  return name
+end

@@ -1,0 +1,27 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- A fixed-address executable has no loader. Each thread owns a pending
+-- diagnostic, consumed by its first dlerror call after a failed operation.
+local pending: boolean <threadlocal> = false
+
+local function dlopen(filename: *const [0]cchar, flags: cint): pointer <cexport, codename 'dlopen'>
+  pending = true
+  return nilptr
+end
+
+local function dlsym(handle: pointer, name: *const [0]cchar): pointer <cexport, codename 'dlsym'>
+  pending = true
+  return nilptr
+end
+
+local function dlclose(handle: pointer): cint <cexport, codename 'dlclose'>
+  pending = true
+  return -1
+end
+
+local function dlerror(): cstring <cexport, codename 'dlerror'>
+  if not pending then return nilptr end
+  pending = false
+  return "Dynamic loading is unavailable in standalone Nelibc"_cstring
+end

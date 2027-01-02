@@ -1,0 +1,9 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- The public in6_addr union has 32-bit alignment and network byte order.
+local Address: type = @record{ prefix: [3]cuint, tail: [4]byte }
+local any: Address <cexport, codename 'in6addr_any', cqualifier 'const'> = {}
+local loopback: Address <cexport, codename 'in6addr_loopback', cqualifier 'const'> = {
+  tail = {0, 0, 0, 1}
+}

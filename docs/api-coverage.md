@@ -170,7 +170,7 @@ initial auxiliary vector even after the environment changes. A missing key
 returns zero and sets `errno` to `ENOENT`. A present key with value zero
 leaves `errno` unchanged. Hybrid profiles use the host implementation.
 
-Standalone x86-64, AArch64 and ARMv7 share `src/auxv_linux.c`. Before user
+Standalone x86-64, AArch64 and ARMv7 share `src/auxv_linux.nelua`. Before user
 code runs, the library records Linux's [`AT_SECURE` flag](https://man7.org/linux/man-pages/man3/getenv.3.html)
 and checks whether the real and effective user or group IDs differ. Either
 condition makes `issetugid()` return one and `secure_getenv` return null.
@@ -244,9 +244,9 @@ masters, invalid and ordinary descriptors, and short buffers. The shootout
 in `docs/pty-helper-shootout-20261211.md` includes all five functions and raw
 samples.
 
-`openpty` and `ttyname_r` now share the standalone C implementation with the
-hybrid archives. The glibc profile sets `errno` on a short `ttyname_r` buffer;
-musl and standalone profiles expose the truncated path prefix. The six-profile
+`src/pty_standalone.nelua` supplies `openpty` and `ttyname_r` for standalone
+and hybrid archives. The glibc profile sets `errno` on a short `ttyname_r` buffer.
+The musl and standalone profiles expose the truncated path prefix. The six-profile
 probe also checks a live slave, invalid and ordinary descriptors, and window
 size setup. The pinned two-function timings and raw samples are in
 `docs/pty-bridge-shootout-20261211.md` and its CSV.

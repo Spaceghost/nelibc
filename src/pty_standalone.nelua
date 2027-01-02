@@ -1,0 +1,222 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- Pseudo-terminal sessions shared by Linux standalone and hybrid archives.
+require './fs_types.nelua'
+local Text: type = @*[0]cchar
+local Signals: type = @[16]culong
+local Path: type = @[64]cchar
+local RDWR_NOCTTY: cint <comptime> = 0x102
+local O_NOFOLLOW: cint <comptime> = #[ccinfo.is_arm64 and 0x8000 or 0x20000]#
+local O_CLOEXEC: cint <comptime> = 0x80000
+local ENODEV: cint <comptime> = 19
+local ERANGE: cint <comptime> = 34
+local EINTR: cint <comptime> = 4
+
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function posix_openpt(flags: cint): cint <cimport> end
+local function grantpt(fd: cint): cint <cimport> end
+local function unlockpt(fd: cint): cint <cimport> end
+local function ptsname_r(fd: cint, path: Text, size: csize): cint <cimport> end
+local function tcsetattr(fd: cint, action: cint, term: pointer): cint <cimport> end
+local function ioctl(fd: cint, op: culong, arg: pointer): cint <cimport> end
+local function open(path: Text, flags: cint, mode: cuint): cint <cimport> end
+local function close(fd: cint): cint <cimport> end
+local function strcpy(dest: Text, src: *const [0]cchar): Text <cimport> end
+local function memcpy(dest: pointer, src: *const void, size: csize): pointer <cimport> end
+local function isatty(fd: cint): cint <cimport> end
+local function readlink(name: Text, buf: Text, size: csize): clong <cimport> end
+local function fstat(fd: cint, st: *FileStat): cint <cimport> end
+local function stat(path: Text, st: *FileStat): cint <cimport> end
+local function setsid(): cint <cimport> end
+local function getsid(pid: cint): cint <cimport> end
+local function getpid(): cint <cimport> end
+local function fcntl(fd: cint, command: cint, ...: cvarargs): cint <cimport> end
+local function dup2(from: cint, to: cint): cint <cimport> end
+local function pipe2(fds: *[2]cint, flags: cint): cint <cimport> end
+local function fork(): cint <cimport> end
+local function write(fd: cint, buf: pointer, size: csize): clong <cimport> end
+local function read(fd: cint, buf: pointer, size: csize): clong <cimport> end
+local function _exit(code: cint): void <cimport, noreturn> end
+local function waitpid(pid: cint, status: *cint, flags: cint): cint <cimport> end
+local function pthread_setcancelstate(state: cint, old: *cint): cint <cimport> end
+local function sigfillset(signals: *Signals): cint <cimport> end
+local function pthread_sigmask(action: cint, set: *Signals, old: *Signals): cint <cimport> end
+
+local function close_pair(first: cint, second: cint, err: cint): cint
+  if second >= 0 then close(second) end
+  close(first)
+  nelibc_errno_location()[0] = err
+  return -1
+end
+
+local function openpty(master: *cint, slave: *cint, name: Text, term: pointer, size: pointer): cint
+    <cexport, codename 'openpty'>
+  local first = posix_openpt(RDWR_NOCTTY)
+  if first < 0 then return -1 end
+  local err = nelibc_errno_location()
+  if grantpt(first) ~= 0 or unlockpt(first) ~= 0 then return close_pair(first, -1, err[0]) end
+  local path: Path <noinit>
+  local text = (@Text)(&path)
+  if name ~= nilptr then
+    local status = ptsname_r(first, text, #path)
+    if status ~= 0 then return close_pair(first, -1, status) end
+  end
+  -- Prefer a descriptor from the master. Only older kernels need the path.
+  local second = ioctl(first, 0x5441, (@pointer)((@usize)(RDWR_NOCTTY))) -- TIOCGPTPEER
+  if second < 0 then
+    if err[0] ~= 25 and err[0] ~= 22 then return close_pair(first, -1, err[0]) end
+    if name == nilptr then
+      local status = ptsname_r(first, text, #path)
+      if status ~= 0 then return close_pair(first, -1, status) end
+    end
+    second = open(text, RDWR_NOCTTY | O_NOFOLLOW, 0)
+    if second < 0 then return close_pair(first, -1, err[0]) end
+  end
+  if term ~= nilptr and tcsetattr(second, 0, term) ~= 0 then
+    return close_pair(first, second, err[0])
+  end
+  if size ~= nilptr and ioctl(second, 0x5414, size) ~= 0 then -- TIOCSWINSZ
+    return close_pair(first, second, err[0])
+  end
+  if name ~= nilptr then strcpy(name, text) end
+  $master, $slave = first, second
+  return 0
+end
+
+local function ttyname_r(fd: cint, name: Text, size: csize): cint <cexport, codename 'ttyname_r'>
+  local err = nelibc_errno_location()
+  if isatty(fd) == 0 then return err[0] end
+  -- Construct the path backwards so no formatting or allocation is needed.
+  local link: [32]cchar <noinit>
+  local pos: cint = 31
+  link[pos] = 0
+  local value = (@cuint)(fd)
+  repeat
+    pos = pos - 1
+    link[pos] = (@cchar)(48 + value % 10)
+    value = value // 10
+  until value == 0
+  pos = pos - 14
+  memcpy(&link[pos], "/proc/self/fd/"_cstring, 14)
+  local target: [4096]cchar <noinit>
+  local path = (@Text)(&target)
+  local length = readlink((@Text)(&link[pos]), path, #target)
+  if length < 0 then return err[0] end
+  local n = (@csize)(length)
+  if n >= #target or n >= size then
+## if NELIBC_GLIBC_PTY then
+    err[0] = ERANGE
+## else
+    -- musl exposes the prefix read from the link for a short buffer.
+    if n < #target and name ~= nilptr and size ~= 0 then memcpy(name, path, size) end
+## end
+    return ERANGE
+  end
+  if n == 0 or path[0] ~= 47 then return ENODEV end
+  path[n] = 0
+  local opened: FileStat <noinit>
+  local named: FileStat <noinit>
+  if fstat(fd, &opened) ~= 0 or stat(path, &named) ~= 0 then return err[0] end
+  if opened.st_dev ~= named.st_dev or opened.st_ino ~= named.st_ino then return ENODEV end
+  memcpy(name, path, n + 1)
+  return 0
+end
+
+local tty_path: [4096]cchar
+local function ttyname(fd: cint): Text <cexport, codename 'ttyname'>
+  local path = (@Text)(&tty_path)
+  local status = ttyname_r(fd, path, #tty_path)
+  if status == 0 then return path end
+  nelibc_errno_location()[0] = status
+  return nilptr
+end
+
+local function login_tty(fd: cint): cint <cexport, codename 'login_tty'>
+  if isatty(fd) == 0 then return -1 end
+  local err = nelibc_errno_location()
+  if setsid() < 0 and (err[0] ~= 1 or getsid(0) ~= getpid()) then return -1 end
+  if ioctl(fd, 0x540e, nilptr) < 0 then return -1 end -- TIOCSCTTY
+  for dst: cint = 0, 2 do
+    local result: cint
+    repeat
+      if fd == dst then
+        result = fcntl(fd, 2, 0_cint) -- F_SETFD clears FD_CLOEXEC even on the same fd.
+      else
+        result = dup2(fd, dst)
+      end
+    until result >= 0 or err[0] ~= EINTR
+    if result < 0 then return -1 end
+  end
+  if fd > 2 then close(fd) end
+  return 0
+end
+
+-- Send one atomic status word to the parent before publishing the master.
+-- Leave the write end above stderr so login_tty cannot replace it.
+local function start_session(master: cint, slave: cint): cint
+  local status: [2]cint
+  if pipe2(&status, O_CLOEXEC) ~= 0 then return -1 end
+  local err = nelibc_errno_location()
+  if status[1] <= 2 then
+    local safe = fcntl(status[1], 1030, 3_cint) -- F_DUPFD_CLOEXEC
+    if safe < 0 then return close_pair(status[0], status[1], err[0]) end
+    close(status[1])
+    status[1] = safe
+  end
+  local pid = fork()
+  if pid < 0 then return close_pair(status[0], status[1], err[0]) end
+  local code: cint = 0
+  local n: clong
+  if pid == 0 then
+    close(status[0])
+    close(master)
+    if login_tty(slave) ~= 0 then code = err[0] end
+    repeat n = write(status[1], &code, #cint) until n >= 0 or err[0] ~= EINTR
+    close(status[1])
+    if code ~= 0 or n ~= #cint then _exit(127) end
+    return 0
+  end
+  close(status[1])
+  repeat n = read(status[0], &code, #cint) until n >= 0 or err[0] ~= EINTR
+  if n < 0 then code = err[0] elseif n ~= #cint then code = 5 end -- EIO on early EOF
+  close(status[0])
+  if code == 0 then return pid end
+  while waitpid(pid, nilptr, 0) < 0 and err[0] == EINTR do end
+  err[0] = code
+  return -1
+end
+
+local function forkpty(master: *cint, name: Text, term: pointer, size: pointer): cint
+    <cexport, codename 'forkpty'>
+  local state: cint
+  local all: Signals
+  local previous: Signals
+  local pid: cint = -1
+  pthread_setcancelstate(1, &state) -- PTHREAD_CANCEL_DISABLE
+  sigfillset(&all)
+  local code = pthread_sigmask(0, &all, &previous)
+  if code == 0 then
+    local first: cint
+    local second: cint
+    local path: Path <noinit>
+    local text: Text
+    if name ~= nilptr then text = (@Text)(&path) end
+    if openpty(&first, &second, text, term, size) ~= 0 then
+      code = nelibc_errno_location()[0]
+    else
+      pid = start_session(first, second)
+      if pid < 0 then
+        code = nelibc_errno_location()[0]
+        close(first)
+      end
+      if pid ~= 0 then close(second) end
+      if pid > 0 then $master = first end
+      if pid >= 0 and name ~= nilptr then strcpy(name, text) end
+    end
+    pthread_sigmask(2, &previous, nilptr)
+  end
+  pthread_setcancelstate(state, nilptr)
+  if code ~= 0 then nelibc_errno_location()[0] = code end
+  return pid
+end

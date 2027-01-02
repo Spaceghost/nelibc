@@ -13,7 +13,7 @@ runtime and platform syscall layer separate from the public libc surface.
 ## Linux startup and environment
 
 The Linux x86-64, AArch64 and ARMv7 startup code initializes the auxiliary
-vector in `src/auxv_linux.c` before user code. It indexes common keys through
+vector in `src/auxv_linux.nelua` before user code. It indexes common keys through
 `AT_EXECFN` and retains the initial auxiliary vector for higher keys.
 `getauxval` distinguishes a present zero from a missing entry by setting
 `errno` to `ENOENT` only for the latter. Callers that need to tell them
@@ -173,7 +173,7 @@ truncation and large widths across seven x86-64 archives.
 allocation-free packet helpers. `src/dns_comp.nelua` builds a wire name
 and finds the longest encodable suffix in a caller's message dictionary.
 `src/dns_records.nelua` walks sections, decodes question and resource
-records and returns pointers to the message data. `src/dns_name.c` houses
+records and returns pointers to the message data. `src/dns_name.nelua` houses
 the compression pointer walker and presentation formatting. The resolver
 in `src/netdb_dns.c` separately validates server responses and rejects
 forward references.
@@ -186,7 +186,7 @@ lookup for the `hostent` functions.
 
 ## Pseudo-terminal sessions
 
-In `src/pty_standalone.c`, `forkpty` uses a close-on-exec pipe for the
+In `src/pty_standalone.nelua`, `forkpty` uses a close-on-exec pipe for the
 child to report the result of `login_tty`. The parent waits for that
 report before publishing the master descriptor and name. The
 [session tests](quickstart.md#run-a-child-on-a-pseudo-terminal) exercise

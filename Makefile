@@ -154,20 +154,23 @@ MUSL_STDIO_WRAP_FLAGS ?= -Wl,-u,nelibc_hybrid_free -Wl,--wrap=fread -Wl,--wrap=f
 .PHONY: $(shell awk -F: '/^[[:alnum:]_.-]+:/ { print $$1 }' $(MAKEFILE_LIST))
 
 # Keep address conversion, DNS parsing and compression independently linkable.
-NETWORK_MODULES := inet dns_records dns_comp
+NETWORK_MODULES := inet dns_name dns_records dns_comp
+SHARED_MODULES := $(NETWORK_MODULES) netif pty_standalone
 PATH_MODULES := glob ftw catalog
-STANDALONE_MODULES := $(NETWORK_MODULES) $(PATH_MODULES) err syslog monetary
+STANDALONE_MODULES := $(SHARED_MODULES) $(PATH_MODULES) err syslog monetary auxv_linux inet_globals
+# The direct syscall smoke also links these members without building the archive.
+syscall-smoke-objs = $(addprefix $(OUT)/,$(addsuffix -standalone-$(1).o,auxv_linux inet_globals dl_standalone dns_name))
 standalone-objs = $(addprefix $(OUT)/,$(addsuffix -standalone-$(1).o,$(STANDALONE_MODULES)))
-network-objs = $(addprefix $(OUT)/,$(addsuffix -$(1).o,$(NETWORK_MODULES)))
-GLIBC_NETWORK_FLAGS := -D NELIBC_GLIBC_ETHER=true -D NELIBC_GLIBC_RESOLV=true
-$(call network-objs,zig): $(OUT)/%-zig.o: src/%.nelua | $(OUT)
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags=-fno-builtin $(GLIBC_NETWORK_FLAGS) -o $@ $<
-$(call network-objs,gcc): $(OUT)/%-gcc.o: src/%.nelua | $(OUT)
-	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin' $(GLIBC_NETWORK_FLAGS) -o $@ $<
-$(call network-objs,zig-musl): $(OUT)/%-zig-musl.o: src/%.nelua | $(OUT)
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $@ $<
-$(call network-objs,tcc): $(OUT)/%-tcc.o: src/%.nelua | $(OUT)
-	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin $(GLIBC_NETWORK_FLAGS) -o $@ $<
+shared-objs = $(addprefix $(OUT)/,$(addsuffix -$(1).o,$(SHARED_MODULES)))
+GLIBC_SHARED_FLAGS := -D NELIBC_GLIBC_ETHER=true -D NELIBC_GLIBC_RESOLV=true -D NELIBC_GLIBC_PTY=true
+$(call shared-objs,zig): $(OUT)/%-zig.o: src/%.nelua | $(OUT)
+	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags=-fno-builtin $(GLIBC_SHARED_FLAGS) -o $@ $<
+$(call shared-objs,gcc): $(OUT)/%-gcc.o: src/%.nelua | $(OUT)
+	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin' $(GLIBC_SHARED_FLAGS) -o $@ $<
+$(call shared-objs,zig-musl): $(OUT)/%-zig-musl.o: src/%.nelua | $(OUT)
+	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -D NELIBC_MUSL_RESOLV=true -o $@ $<
+$(call shared-objs,tcc): $(OUT)/%-tcc.o: src/%.nelua | $(OUT)
+	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin $(GLIBC_SHARED_FLAGS) -o $@ $<
 # These modules import the standalone stdio declarations and stderr macro.
 DIAGNOSTIC_OBJECTS := $(foreach p,standalone-gcc standalone-zig standalone-tcc aarch64-gcc,$(addprefix $(OUT)/,$(addsuffix -$(p).o,err syslog)))
 $(DIAGNOSTIC_OBJECTS): include/stdio.h include/nelibc_stdio_standalone.h
@@ -185,15 +188,7 @@ $(foreach p,standalone-gcc standalone-zig standalone-tcc aarch64-gcc,$(addprefix
 NETWORK_VARIANTS := gcc zig zig-musl tcc standalone-gcc standalone-zig standalone-tcc
 $(foreach p,$(NETWORK_VARIANTS) aarch64-gcc armv7,$(OUT)/inet-$(p).o $(OUT)/dns_records-$(p).o): src/dns_fields.nelua
 
-# Reuse the standalone interface ioctl implementation in hybrid archives.
-$(OUT)/netif-zig.o: src/netif.c include/net/if.h | $(OUT)
-	$(ZIG) cc $(ZIGFLAGS) -O2 -Iinclude -fno-builtin -c $< -o $@
-$(OUT)/netif-gcc.o: src/netif.c include/net/if.h | $(OUT)
-	gcc -O2 -Iinclude -fno-builtin -c $< -o $@
-$(OUT)/netif-zig-musl.o: src/netif.c include/net/if.h | $(OUT)
-	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -O2 -Iinclude -fno-builtin -c $< -o $@
-$(OUT)/netif-tcc.o: src/netif.c include/net/if.h | $(OUT)
-	$(TCC) -O2 -Iinclude -fno-builtin -c $< -o $@
+$(foreach p,$(NETWORK_VARIANTS) aarch64-gcc,$(OUT)/pty_standalone-$(p).o): src/fs_types.nelua
 
 # The netlink snapshot implementation serves standalone and hybrid profiles.
 $(OUT)/ifaddrs-zig.o: src/ifaddrs.c include/ifaddrs.h include/net/if.h | $(OUT)
@@ -216,24 +211,12 @@ $(OUT)/pty-zig-musl.o: src/termios_standalone.nelua | $(OUT)
 $(OUT)/pty-tcc.o: src/termios_standalone.nelua | $(OUT)
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -D NELIBC_GLIBC_PTY=true -o $@ $<
 
-$(OUT)/pty-lib-zig.o: src/pty_standalone.c include/pty.h include/utmp.h include/unistd.h | $(OUT)
-	$(ZIG) cc $(ZIGFLAGS) -O2 -fno-builtin -DNELIBC_GLIBC_PTY_BRIDGE -Iinclude -c $< -o $@
-$(OUT)/pty-lib-gcc.o: src/pty_standalone.c include/pty.h include/utmp.h include/unistd.h | $(OUT)
-	gcc -O2 -fno-builtin -DNELIBC_GLIBC_PTY_BRIDGE -Iinclude -c $< -o $@
-$(OUT)/pty-lib-zig-musl.o: src/pty_standalone.c include/pty.h include/utmp.h include/unistd.h | $(OUT)
-	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -O2 -fno-builtin -Iinclude -c $< -o $@
-$(OUT)/pty-lib-tcc.o: src/pty_standalone.c include/pty.h include/utmp.h include/unistd.h | $(OUT)
-	$(TCC) -O2 -fno-builtin -DNELIBC_GLIBC_PTY_BRIDGE -Iinclude -c $< -o $@
-
-# Standalone and hybrid resolv.h share a small object with no stdio dependencies.
-$(OUT)/dns-name-gcc.o $(OUT)/dns-name-standalone-gcc.o: private DNS_CC = gcc
-$(OUT)/dns-name-zig.o $(OUT)/dns-name-standalone-zig.o: private DNS_CC = $(ZIG) cc $(ZIGFLAGS)
-$(OUT)/dns-name-zig-musl.o: private DNS_CC = $(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl
-$(OUT)/dns-name-tcc.o $(OUT)/dns-name-standalone-tcc.o: private DNS_CC = $(TCC)
-$(OUT)/dns-name-standalone-%.o: private DNS_FLAGS = -DNELIBC_STANDALONE -ffreestanding -fno-stack-protector
-DNS_OBJECTS := $(addprefix $(OUT)/dns-name-,$(addsuffix .o,$(NETWORK_VARIANTS)))
-$(DNS_OBJECTS): src/dns_name.c include/resolv.h include/arpa/nameser.h | $(OUT)
-	$(DNS_CC) -O2 -fno-builtin -fno-sanitize=all $(DNS_FLAGS) -Iinclude -c $< -o $@
+# The diagnostic belongs to a thread. As for errno, Zig supplies the TLS
+# object in the TinyCC archive because TinyCC lacks native TLS support.
+$(OUT)/dl_standalone-standalone-gcc.o: src/dl_standalone.nelua | $(OUT)
+	$(NELUA) -B -r --cc gcc --cflags='-fno-builtin -ffreestanding -fno-stack-protector -ftls-model=local-exec' -o $@ $<
+$(OUT)/dl_standalone-standalone-zig.o $(OUT)/dl_standalone-standalone-tcc.o: src/dl_standalone.nelua | $(OUT)
+	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector -ftls-model=local-exec' -o $@ $<
 
 # Allocation-free search.h helpers for hybrid archives.
 $(OUT)/search-linear-zig.o: src/search_linear_hybrid.nelua | $(OUT)
@@ -289,21 +272,12 @@ $(OUT)/fenv-standalone-gcc.o: src/fenv_standalone.nelua | $(OUT)
 $(OUT)/fenv-standalone-tcc.o: src/fenv_standalone.nelua | $(OUT)
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $@ $<
 
-$(OUT)/libnelibc-zig.a: $(OUT)/math-core-zig.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-zig.o $(OUT)/netif-zig.o $(OUT)/ifaddrs-zig.o $(OUT)/pty-zig.o $(OUT)/pty-lib-zig.o $(OUT)/dns-name-zig.o
-$(OUT)/libnelibc-gcc.a: $(OUT)/math-core-gcc.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-gcc.o $(OUT)/netif-gcc.o $(OUT)/ifaddrs-gcc.o $(OUT)/pty-gcc.o $(OUT)/pty-lib-gcc.o $(OUT)/dns-name-gcc.o
-$(OUT)/libnelibc-zig-musl.a: $(OUT)/math-core-zig-musl.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-zig-musl.o $(OUT)/netif-zig-musl.o $(OUT)/ifaddrs-zig-musl.o $(OUT)/pty-zig-musl.o $(OUT)/pty-lib-zig-musl.o $(OUT)/dns-name-zig-musl.o
-$(OUT)/libnelibc-tcc.a: $(OUT)/math-core-tcc.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-tcc.o $(OUT)/netif-tcc.o $(OUT)/ifaddrs-tcc.o $(OUT)/pty-tcc.o $(OUT)/pty-lib-tcc.o $(OUT)/dns-name-tcc.o
-$(OUT)/dl_standalone-standalone-zig.o: src/dl_standalone.c include/dlfcn.h | $(OUT)
-	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -ftls-model=local-exec -Iinclude -c $< -o $@
-
+$(OUT)/libnelibc-zig.a: $(OUT)/math-core-zig.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-zig.o $(OUT)/ifaddrs-zig.o $(OUT)/pty-zig.o
+$(OUT)/libnelibc-gcc.a: $(OUT)/math-core-gcc.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-gcc.o $(OUT)/ifaddrs-gcc.o $(OUT)/pty-gcc.o
+$(OUT)/libnelibc-zig-musl.a: $(OUT)/math-core-zig-musl.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-zig-musl.o $(OUT)/ifaddrs-zig-musl.o $(OUT)/pty-zig-musl.o
+$(OUT)/libnelibc-tcc.a: $(OUT)/math-core-tcc.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-tcc.o $(OUT)/ifaddrs-tcc.o $(OUT)/pty-tcc.o
 $(OUT)/libnelibc-standalone-zig.a: $(OUT)/setjmp-x86_64.o $(OUT)/math-core-zig.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-standalone-zig.o
-$(OUT)/dl_standalone-standalone-gcc.o: src/dl_standalone.c include/dlfcn.h | $(OUT)
-	gcc -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -ftls-model=local-exec -Iinclude -c $< -o $@
-
 $(OUT)/libnelibc-standalone-gcc.a: $(OUT)/setjmp-x86_64.o $(OUT)/math-core-gcc.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-standalone-gcc.o
-$(OUT)/dl_standalone-standalone-tcc.o: src/dl_standalone.c include/dlfcn.h | $(OUT)
-	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -ftls-model=local-exec -Iinclude -c $< -o $@
-
 $(OUT)/libnelibc-standalone-tcc.a: $(OUT)/setjmp-x86_64.o $(OUT)/math-core-tcc.o $(OUT)/math-core-x86_64.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-standalone-tcc.o
 
 math-core-diff-zig: $(OUT)/math-core-zig.o $(OUT)/math-core-x86_64.o tools/math_core_diff.c
@@ -669,11 +643,11 @@ AARCH64_STDIO_ADAPTERS := $(addprefix $(OUT)/,$(addsuffix -aarch64-gcc.o,\
 AARCH64_LIBC_NELUA_OBJECTS := $(addprefix $(OUT)/,$(addsuffix -aarch64-gcc.o,\
 	string_locale_standalone $(STANDALONE_MODULES) search_standalone regex_standalone pwd_standalone \
 	termios_standalone wordexp_standalone crypt_standalone extras_standalone \
-	iconv_standalone spawn_standalone))
-STANDALONE_ADAPTERS := auxv_linux netdb netdb_dns netdb_files netdb_legacy netif ifaddrs inet_globals pty_standalone
+	iconv_standalone spawn_standalone dl_standalone))
+STANDALONE_ADAPTERS := netdb netdb_dns netdb_files netdb_legacy ifaddrs
 AARCH64_LIBC_ADAPTERS := $(addprefix $(OUT)/,$(addsuffix -aarch64-gcc.o,\
 	fcntl_adapter exec_adapter ipc_adapter mqueue_adapter semaphore_adapter \
-	stdio_extras_adapter syscall_adapter dns_name dl_standalone $(STANDALONE_ADAPTERS)))
+	stdio_extras_adapter syscall_adapter $(STANDALONE_ADAPTERS)))
 
 $(OUT)/stdio-aarch64-gcc.o: private AARCH64_NELUA_DEFINES += -D NELIBC_STANDALONE=true
 $(AARCH64_STDIO_NELUA_OBJECTS) $(AARCH64_LIBC_NELUA_OBJECTS): $(OUT)/%-aarch64-gcc.o: src/%.nelua Makefile | $(OUT)
@@ -683,13 +657,8 @@ $(OUT)/locale_standalone-aarch64-gcc.o: src/uchar_standalone.nelua src/locale_ty
 $(addprefix $(OUT)/monetary-,standalone-gcc.o standalone-zig.o standalone-tcc.o aarch64-gcc.o): src/locale_types.nelua
 $(OUT)/stdlib-aarch64-gcc.o: src/stdlib_int.nelua src/getenv.nelua
 $(OUT)/netdb-aarch64-gcc.o $(OUT)/netdb_dns-aarch64-gcc.o $(OUT)/netdb_files-aarch64-gcc.o $(OUT)/netdb_legacy-aarch64-gcc.o: src/netdb_internal.h include/netdb.h include/net/if.h
-$(OUT)/syscall_adapter-aarch64-gcc.o $(OUT)/auxv_linux-aarch64-gcc.o: src/sys/auxv_linux.h
-$(OUT)/dns_name-aarch64-gcc.o: include/resolv.h include/arpa/nameser.h
-$(OUT)/netif-aarch64-gcc.o: include/net/if.h
+$(OUT)/syscall_adapter-aarch64-gcc.o: src/sys/auxv_linux.h
 $(OUT)/ifaddrs-aarch64-gcc.o: include/ifaddrs.h include/net/if.h
-$(OUT)/inet_globals-aarch64-gcc.o: include/netinet/in.h
-$(OUT)/dl_standalone-aarch64-gcc.o: include/dlfcn.h
-$(OUT)/pty_standalone-aarch64-gcc.o: include/pty.h include/utmp.h include/unistd.h
 
 $(AARCH64_STDIO_ADAPTERS) $(AARCH64_LIBC_ADAPTERS): $(OUT)/%-aarch64-gcc.o: src/%.c Makefile | $(OUT)
 	$(AARCH64_CC) -O2 $(AARCH64_NELUA_FLAGS) -DNELIBC_STANDALONE -mno-outline-atomics -Iinclude -c $< -o $@
@@ -878,7 +847,7 @@ $(call hybrid-stdio-targets,stdio-asprintf-hybrid): $(OUT)/stdio-asprintf-hybrid
 $(OUT)/strerror-r-hybrid-zig.o: src/strerror_r_hybrid_gnu.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags=-fno-builtin -o $@ $<
 
-$(OUT)/libnelibc-zig.a: Makefile zig $(call network-objs,zig) $(OUT)/search-linear-zig.o $(call hybrid-stdio-objs,zig) src/environment_adapter.c src/stdio_host_adapter.c src/alloc_hybrid_adapter.c src/calloc_hybrid.nelua src/fcntl_adapter.c src/credential_adapter.c src/sem_clockwait_glibc.c src/stdio_hybrid.nelua src/alloc.nelua src/unistd.nelua src/sys/linux_x86_64.nelua src/sys/linux_x86_64.S src/sys/linux_x86_64_ops.c include/nelibc_sys.h src/aligned_alloc_hybrid.nelua src/posix_memalign_hybrid.nelua src/atexit_hybrid.nelua src/rewind_hybrid.nelua src/fclose_hybrid.nelua src/fdopen_hybrid.nelua src/fopen_hybrid.nelua src/tmpfile_hybrid.nelua src/stdio_file_lock_hybrid.nelua src/stdio_seek_hybrid.nelua src/stdio_fpos_hybrid.nelua src/stdio_setvbuf_hybrid.nelua src/stdio_buffer_extras_hybrid.nelua src/open_memstream_hybrid.nelua src/fmemopen_hybrid.nelua src/strerror_r_hybrid_gnu.nelua $(OUT)/strerror-r-hybrid-zig.o $(OUT)/mqueue-adapter-zig.o
+$(OUT)/libnelibc-zig.a: Makefile zig $(call shared-objs,zig) $(OUT)/search-linear-zig.o $(call hybrid-stdio-objs,zig) src/environment_adapter.c src/stdio_host_adapter.c src/alloc_hybrid_adapter.c src/calloc_hybrid.nelua src/fcntl_adapter.c src/credential_adapter.c src/sem_clockwait_glibc.c src/stdio_hybrid.nelua src/alloc.nelua src/unistd.nelua src/sys/linux_x86_64.nelua src/sys/linux_x86_64.S src/sys/linux_x86_64_ops.c include/nelibc_sys.h src/aligned_alloc_hybrid.nelua src/posix_memalign_hybrid.nelua src/atexit_hybrid.nelua src/rewind_hybrid.nelua src/fclose_hybrid.nelua src/fdopen_hybrid.nelua src/fopen_hybrid.nelua src/tmpfile_hybrid.nelua src/stdio_file_lock_hybrid.nelua src/stdio_seek_hybrid.nelua src/stdio_fpos_hybrid.nelua src/stdio_setvbuf_hybrid.nelua src/stdio_buffer_extras_hybrid.nelua src/open_memstream_hybrid.nelua src/fmemopen_hybrid.nelua src/strerror_r_hybrid_gnu.nelua $(OUT)/strerror-r-hybrid-zig.o $(OUT)/mqueue-adapter-zig.o
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags=-fno-builtin -o $(OUT)/alloc-zig.o src/alloc.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags=-fno-builtin -o $(OUT)/alloc-hybrid-exports-zig.o src/alloc_hybrid_exports.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags=-fno-builtin -o $(OUT)/calloc-hybrid-zig.o src/calloc_hybrid.nelua
@@ -911,7 +880,7 @@ $(OUT)/libnelibc-zig.a: Makefile zig $(call network-objs,zig) $(OUT)/search-line
 	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin -c src/sem_clockwait_glibc.c -o $(OUT)/sem-clockwait-glibc-zig.o
 	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin -c src/mqueue_adapter.c -o $(OUT)/mqueue-adapter-zig.o
 	rm -f $@
-	$(AR) rcs $@ $(call hybrid-stdio-objs,zig) $(OUT)/string-locale-zig.o $(OUT)/string-locale-lock-zig.o $(OUT)/string-zig.o $(call network-objs,zig) $(OUT)/netif-zig.o $(OUT)/ifaddrs-zig.o $(OUT)/pty-zig.o $(OUT)/pty-lib-zig.o $(OUT)/dns-name-zig.o $(OUT)/search-linear-zig.o $(OUT)/strerror-r-hybrid-zig.o $(OUT)/memory-zig.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-zig.o $(OUT)/stdlib-zig.o $(OUT)/stdlib-float-zig.o $(OUT)/errno-host-zig.o $(OUT)/environment-adapter-zig.o $(OUT)/stdio-host-adapter-zig.o $(OUT)/alloc-hybrid-adapter-zig.o $(OUT)/alloc-hybrid-exports-zig.o $(OUT)/calloc-hybrid-zig.o $(OUT)/aligned-alloc-hybrid-zig.o $(OUT)/posix-memalign-hybrid-zig.o $(OUT)/atexit-hybrid-zig.o $(OUT)/rewind-hybrid-zig.o $(OUT)/fdopen-hybrid-zig.o $(OUT)/tmpfile-hybrid-zig.o $(OUT)/stdio-seek-hybrid-zig.o $(OUT)/stdio-file-lock-hybrid-zig.o $(OUT)/stdio-fpos-hybrid-zig.o $(OUT)/stdio-setvbuf-hybrid-zig.o $(OUT)/stdio-buffer-extras-hybrid-zig.o $(OUT)/open-memstream-hybrid-zig.o $(OUT)/fmemopen-hybrid-zig.o $(OUT)/fopen-hybrid-zig.o $(OUT)/fcntl-adapter-zig.o $(OUT)/credential-adapter-zig.o $(OUT)/mqueue-adapter-zig.o $(OUT)/sem-clockwait-glibc-zig.o $(OUT)/stdio-hybrid-zig.o $(OUT)/fclose-hybrid-zig.o $(OUT)/alloc-zig.o $(OUT)/unistd-zig.o $(OUT)/sys-linux-x86_64-zig.o $(OUT)/sys-linux-x86_64-zig-asm.o $(OUT)/sys-ops-zig.o
+	$(AR) rcs $@ $(call hybrid-stdio-objs,zig) $(OUT)/string-locale-zig.o $(OUT)/string-locale-lock-zig.o $(OUT)/string-zig.o $(call shared-objs,zig) $(OUT)/ifaddrs-zig.o $(OUT)/pty-zig.o $(OUT)/search-linear-zig.o $(OUT)/strerror-r-hybrid-zig.o $(OUT)/memory-zig.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-zig.o $(OUT)/stdlib-zig.o $(OUT)/stdlib-float-zig.o $(OUT)/errno-host-zig.o $(OUT)/environment-adapter-zig.o $(OUT)/stdio-host-adapter-zig.o $(OUT)/alloc-hybrid-adapter-zig.o $(OUT)/alloc-hybrid-exports-zig.o $(OUT)/calloc-hybrid-zig.o $(OUT)/aligned-alloc-hybrid-zig.o $(OUT)/posix-memalign-hybrid-zig.o $(OUT)/atexit-hybrid-zig.o $(OUT)/rewind-hybrid-zig.o $(OUT)/fdopen-hybrid-zig.o $(OUT)/tmpfile-hybrid-zig.o $(OUT)/stdio-seek-hybrid-zig.o $(OUT)/stdio-file-lock-hybrid-zig.o $(OUT)/stdio-fpos-hybrid-zig.o $(OUT)/stdio-setvbuf-hybrid-zig.o $(OUT)/stdio-buffer-extras-hybrid-zig.o $(OUT)/open-memstream-hybrid-zig.o $(OUT)/fmemopen-hybrid-zig.o $(OUT)/fopen-hybrid-zig.o $(OUT)/fcntl-adapter-zig.o $(OUT)/credential-adapter-zig.o $(OUT)/mqueue-adapter-zig.o $(OUT)/sem-clockwait-glibc-zig.o $(OUT)/stdio-hybrid-zig.o $(OUT)/fclose-hybrid-zig.o $(OUT)/alloc-zig.o $(OUT)/unistd-zig.o $(OUT)/sys-linux-x86_64-zig.o $(OUT)/sys-linux-x86_64-zig-asm.o $(OUT)/sys-ops-zig.o
 	$(AR) rcs $@ $(OUT)/math-core-zig.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
@@ -919,7 +888,7 @@ $(OUT)/libnelibc-zig.a: Makefile zig $(call network-objs,zig) $(OUT)/search-line
 $(OUT)/strerror-r-hybrid-gcc.o: src/strerror_r_hybrid_gnu.nelua
 	$(NELUA) -B -r --cc gcc --cflags=-fno-builtin -o $@ $<
 
-$(OUT)/libnelibc-gcc.a: Makefile gcc $(call network-objs,gcc) $(OUT)/search-linear-gcc.o $(call hybrid-stdio-objs,gcc) src/environment_adapter.c src/stdio_host_adapter.c src/alloc_hybrid_adapter.c src/calloc_hybrid.nelua src/fcntl_adapter.c src/credential_adapter.c src/sem_clockwait_glibc.c src/stdio_hybrid.nelua src/alloc.nelua src/unistd.nelua src/sys/linux_x86_64.nelua src/sys/linux_x86_64.S src/sys/linux_x86_64_ops.c include/nelibc_sys.h src/aligned_alloc_hybrid.nelua src/posix_memalign_hybrid.nelua src/atexit_hybrid.nelua src/rewind_hybrid.nelua src/fclose_hybrid.nelua src/fdopen_hybrid.nelua src/fopen_hybrid.nelua src/tmpfile_hybrid.nelua src/stdio_file_lock_hybrid.nelua src/stdio_seek_hybrid.nelua src/stdio_fpos_hybrid.nelua src/stdio_setvbuf_hybrid.nelua src/stdio_buffer_extras_hybrid.nelua src/open_memstream_hybrid.nelua src/fmemopen_hybrid.nelua src/strerror_r_hybrid_gnu.nelua $(OUT)/strerror-r-hybrid-gcc.o $(OUT)/mqueue-adapter-gcc.o
+$(OUT)/libnelibc-gcc.a: Makefile gcc $(call shared-objs,gcc) $(OUT)/search-linear-gcc.o $(call hybrid-stdio-objs,gcc) src/environment_adapter.c src/stdio_host_adapter.c src/alloc_hybrid_adapter.c src/calloc_hybrid.nelua src/fcntl_adapter.c src/credential_adapter.c src/sem_clockwait_glibc.c src/stdio_hybrid.nelua src/alloc.nelua src/unistd.nelua src/sys/linux_x86_64.nelua src/sys/linux_x86_64.S src/sys/linux_x86_64_ops.c include/nelibc_sys.h src/aligned_alloc_hybrid.nelua src/posix_memalign_hybrid.nelua src/atexit_hybrid.nelua src/rewind_hybrid.nelua src/fclose_hybrid.nelua src/fdopen_hybrid.nelua src/fopen_hybrid.nelua src/tmpfile_hybrid.nelua src/stdio_file_lock_hybrid.nelua src/stdio_seek_hybrid.nelua src/stdio_fpos_hybrid.nelua src/stdio_setvbuf_hybrid.nelua src/stdio_buffer_extras_hybrid.nelua src/open_memstream_hybrid.nelua src/fmemopen_hybrid.nelua src/strerror_r_hybrid_gnu.nelua $(OUT)/strerror-r-hybrid-gcc.o $(OUT)/mqueue-adapter-gcc.o
 	$(NELUA) -B -r --cc gcc --cflags=-fno-builtin -o $(OUT)/alloc-gcc.o src/alloc.nelua
 	$(NELUA) -B -r --cc gcc --cflags=-fno-builtin -o $(OUT)/alloc-hybrid-exports-gcc.o src/alloc_hybrid_exports.nelua
 	$(NELUA) -B -r --cc gcc --cflags=-fno-builtin -o $(OUT)/calloc-hybrid-gcc.o src/calloc_hybrid.nelua
@@ -952,7 +921,7 @@ $(OUT)/libnelibc-gcc.a: Makefile gcc $(call network-objs,gcc) $(OUT)/search-line
 	gcc -Iinclude -fno-builtin -c src/sem_clockwait_glibc.c -o $(OUT)/sem-clockwait-glibc-gcc.o
 	gcc -Iinclude -fno-builtin -c src/mqueue_adapter.c -o $(OUT)/mqueue-adapter-gcc.o
 	rm -f $@
-	$(AR) rcs $@ $(call hybrid-stdio-objs,gcc) $(OUT)/string-locale-gcc.o $(OUT)/string-locale-lock-gcc.o $(OUT)/string-gcc.o $(call network-objs,gcc) $(OUT)/netif-gcc.o $(OUT)/ifaddrs-gcc.o $(OUT)/pty-gcc.o $(OUT)/pty-lib-gcc.o $(OUT)/dns-name-gcc.o $(OUT)/search-linear-gcc.o $(OUT)/strerror-r-hybrid-gcc.o $(OUT)/memory-gcc.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-gcc.o $(OUT)/stdlib-gcc.o $(OUT)/stdlib-float-gcc.o $(OUT)/errno-host-gcc.o $(OUT)/environment-adapter-gcc.o $(OUT)/stdio-host-adapter-gcc.o $(OUT)/alloc-hybrid-adapter-gcc.o $(OUT)/alloc-hybrid-exports-gcc.o $(OUT)/calloc-hybrid-gcc.o $(OUT)/aligned-alloc-hybrid-gcc.o $(OUT)/posix-memalign-hybrid-gcc.o $(OUT)/atexit-hybrid-gcc.o $(OUT)/rewind-hybrid-gcc.o $(OUT)/fdopen-hybrid-gcc.o $(OUT)/tmpfile-hybrid-gcc.o $(OUT)/stdio-seek-hybrid-gcc.o $(OUT)/stdio-file-lock-hybrid-gcc.o $(OUT)/stdio-fpos-hybrid-gcc.o $(OUT)/stdio-setvbuf-hybrid-gcc.o $(OUT)/stdio-buffer-extras-hybrid-gcc.o $(OUT)/open-memstream-hybrid-gcc.o $(OUT)/fmemopen-hybrid-gcc.o $(OUT)/fopen-hybrid-gcc.o $(OUT)/fcntl-adapter-gcc.o $(OUT)/credential-adapter-gcc.o $(OUT)/mqueue-adapter-gcc.o $(OUT)/sem-clockwait-glibc-gcc.o $(OUT)/stdio-hybrid-gcc.o $(OUT)/fclose-hybrid-gcc.o $(OUT)/alloc-gcc.o $(OUT)/unistd-gcc.o $(OUT)/sys-linux-x86_64-gcc.o $(OUT)/sys-linux-x86_64-gcc-asm.o $(OUT)/sys-ops-gcc.o
+	$(AR) rcs $@ $(call hybrid-stdio-objs,gcc) $(OUT)/string-locale-gcc.o $(OUT)/string-locale-lock-gcc.o $(OUT)/string-gcc.o $(call shared-objs,gcc) $(OUT)/ifaddrs-gcc.o $(OUT)/pty-gcc.o $(OUT)/search-linear-gcc.o $(OUT)/strerror-r-hybrid-gcc.o $(OUT)/memory-gcc.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-gcc.o $(OUT)/stdlib-gcc.o $(OUT)/stdlib-float-gcc.o $(OUT)/errno-host-gcc.o $(OUT)/environment-adapter-gcc.o $(OUT)/stdio-host-adapter-gcc.o $(OUT)/alloc-hybrid-adapter-gcc.o $(OUT)/alloc-hybrid-exports-gcc.o $(OUT)/calloc-hybrid-gcc.o $(OUT)/aligned-alloc-hybrid-gcc.o $(OUT)/posix-memalign-hybrid-gcc.o $(OUT)/atexit-hybrid-gcc.o $(OUT)/rewind-hybrid-gcc.o $(OUT)/fdopen-hybrid-gcc.o $(OUT)/tmpfile-hybrid-gcc.o $(OUT)/stdio-seek-hybrid-gcc.o $(OUT)/stdio-file-lock-hybrid-gcc.o $(OUT)/stdio-fpos-hybrid-gcc.o $(OUT)/stdio-setvbuf-hybrid-gcc.o $(OUT)/stdio-buffer-extras-hybrid-gcc.o $(OUT)/open-memstream-hybrid-gcc.o $(OUT)/fmemopen-hybrid-gcc.o $(OUT)/fopen-hybrid-gcc.o $(OUT)/fcntl-adapter-gcc.o $(OUT)/credential-adapter-gcc.o $(OUT)/mqueue-adapter-gcc.o $(OUT)/sem-clockwait-glibc-gcc.o $(OUT)/stdio-hybrid-gcc.o $(OUT)/fclose-hybrid-gcc.o $(OUT)/alloc-gcc.o $(OUT)/unistd-gcc.o $(OUT)/sys-linux-x86_64-gcc.o $(OUT)/sys-linux-x86_64-gcc-asm.o $(OUT)/sys-ops-gcc.o
 	$(AR) rcs $@ $(OUT)/math-core-gcc.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
@@ -963,7 +932,7 @@ $(OUT)/strerror-r-hybrid-zig-musl.o: src/strerror_r_hybrid_posix.nelua
 $(OUT)/malloc-hybrid-zig-musl.o: src/malloc_hybrid_export.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $@ $<
 
-$(OUT)/libnelibc-zig-musl.a: Makefile zig-musl $(call network-objs,zig-musl) $(OUT)/search-linear-zig-musl.o $(OUT)/malloc-hybrid-zig-musl.o $(call hybrid-stdio-objs,zig-musl) src/environment_adapter.c src/stdio_host_adapter.c src/alloc_hybrid_adapter.c src/calloc_hybrid.nelua src/fcntl_adapter.c src/credential_adapter.c src/sem_clockwait_musl.c src/stdio_hybrid_musl.nelua src/atexit_musl_hybrid.nelua src/alloc.nelua src/unistd.nelua src/sys/linux_x86_64.nelua src/sys/linux_x86_64.S src/sys/linux_x86_64_ops.c include/nelibc_sys.h src/aligned_alloc_hybrid.nelua src/posix_memalign_hybrid.nelua src/rewind_hybrid.nelua src/fdopen_hybrid.nelua src/stdio_setbuf_musl_hybrid.nelua src/stdio_buffer_extras_hybrid.nelua src/open_memstream_hybrid.nelua src/fmemopen_hybrid.nelua src/strerror_r_hybrid_posix.nelua $(OUT)/strerror-r-hybrid-zig-musl.o $(OUT)/mqueue-adapter-zig-musl.o
+$(OUT)/libnelibc-zig-musl.a: Makefile zig-musl $(call shared-objs,zig-musl) $(OUT)/search-linear-zig-musl.o $(OUT)/malloc-hybrid-zig-musl.o $(call hybrid-stdio-objs,zig-musl) src/environment_adapter.c src/stdio_host_adapter.c src/alloc_hybrid_adapter.c src/calloc_hybrid.nelua src/fcntl_adapter.c src/credential_adapter.c src/sem_clockwait_musl.c src/stdio_hybrid_musl.nelua src/atexit_musl_hybrid.nelua src/alloc.nelua src/unistd.nelua src/sys/linux_x86_64.nelua src/sys/linux_x86_64.S src/sys/linux_x86_64_ops.c include/nelibc_sys.h src/aligned_alloc_hybrid.nelua src/posix_memalign_hybrid.nelua src/rewind_hybrid.nelua src/fdopen_hybrid.nelua src/stdio_setbuf_musl_hybrid.nelua src/stdio_buffer_extras_hybrid.nelua src/open_memstream_hybrid.nelua src/fmemopen_hybrid.nelua src/strerror_r_hybrid_posix.nelua $(OUT)/strerror-r-hybrid-zig-musl.o $(OUT)/mqueue-adapter-zig-musl.o
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/alloc-zig-musl.o src/alloc.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/calloc-hybrid-zig-musl.o src/calloc_hybrid.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/aligned-alloc-hybrid-zig-musl.o src/aligned_alloc_hybrid.nelua
@@ -991,7 +960,7 @@ $(OUT)/libnelibc-zig-musl.a: Makefile zig-musl $(call network-objs,zig-musl) $(O
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -Iinclude -fno-builtin -c src/sem_clockwait_musl.c -o $(OUT)/sem-clockwait-musl-zig-musl.o
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -Iinclude -fno-builtin -c src/mqueue_adapter.c -o $(OUT)/mqueue-adapter-zig-musl.o
 	rm -f $@
-	$(AR) rcs $@ $(OUT)/malloc-hybrid-zig-musl.o $(call hybrid-stdio-objs,zig-musl) $(OUT)/string-locale-zig-musl.o $(OUT)/string-locale-lock-zig-musl.o $(OUT)/string-zig-musl.o $(call network-objs,zig-musl) $(OUT)/netif-zig-musl.o $(OUT)/ifaddrs-zig-musl.o $(OUT)/pty-zig-musl.o $(OUT)/pty-lib-zig-musl.o $(OUT)/dns-name-zig-musl.o $(OUT)/search-linear-zig-musl.o $(OUT)/strerror-r-hybrid-zig-musl.o $(OUT)/memory-zig-musl.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-zig-musl.o $(OUT)/stdlib-zig-musl.o $(OUT)/stdlib-float-zig-musl.o $(OUT)/errno-host-zig-musl.o $(OUT)/environment-adapter-zig-musl.o $(OUT)/stdio-host-adapter-zig-musl.o $(OUT)/alloc-hybrid-adapter-zig-musl.o $(OUT)/calloc-hybrid-zig-musl.o $(OUT)/aligned-alloc-hybrid-zig-musl.o $(OUT)/posix-memalign-hybrid-zig-musl.o $(OUT)/rewind-hybrid-zig-musl.o $(OUT)/fdopen-hybrid-zig-musl.o $(OUT)/tmpfile-hybrid-zig-musl.o $(OUT)/stdio-setbuf-musl-hybrid-zig-musl.o $(OUT)/stdio-buffer-extras-hybrid-zig-musl.o $(OUT)/open-memstream-hybrid-zig-musl.o $(OUT)/fmemopen-hybrid-zig-musl.o $(OUT)/fopen-hybrid-zig-musl.o $(OUT)/fcntl-adapter-zig-musl.o $(OUT)/credential-adapter-zig-musl.o $(OUT)/mqueue-adapter-zig-musl.o $(OUT)/sem-clockwait-musl-zig-musl.o $(OUT)/stdio-hybrid-zig-musl.o $(OUT)/atexit-musl-hybrid-zig-musl.o $(OUT)/alloc-zig-musl.o $(OUT)/unistd-zig-musl.o $(OUT)/sys-linux-x86_64-zig-musl.o $(OUT)/sys-linux-x86_64-zig-musl-asm.o $(OUT)/sys-ops-zig-musl.o
+	$(AR) rcs $@ $(OUT)/malloc-hybrid-zig-musl.o $(call hybrid-stdio-objs,zig-musl) $(OUT)/string-locale-zig-musl.o $(OUT)/string-locale-lock-zig-musl.o $(OUT)/string-zig-musl.o $(call shared-objs,zig-musl) $(OUT)/ifaddrs-zig-musl.o $(OUT)/pty-zig-musl.o $(OUT)/search-linear-zig-musl.o $(OUT)/strerror-r-hybrid-zig-musl.o $(OUT)/memory-zig-musl.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-zig-musl.o $(OUT)/stdlib-zig-musl.o $(OUT)/stdlib-float-zig-musl.o $(OUT)/errno-host-zig-musl.o $(OUT)/environment-adapter-zig-musl.o $(OUT)/stdio-host-adapter-zig-musl.o $(OUT)/alloc-hybrid-adapter-zig-musl.o $(OUT)/calloc-hybrid-zig-musl.o $(OUT)/aligned-alloc-hybrid-zig-musl.o $(OUT)/posix-memalign-hybrid-zig-musl.o $(OUT)/rewind-hybrid-zig-musl.o $(OUT)/fdopen-hybrid-zig-musl.o $(OUT)/tmpfile-hybrid-zig-musl.o $(OUT)/stdio-setbuf-musl-hybrid-zig-musl.o $(OUT)/stdio-buffer-extras-hybrid-zig-musl.o $(OUT)/open-memstream-hybrid-zig-musl.o $(OUT)/fmemopen-hybrid-zig-musl.o $(OUT)/fopen-hybrid-zig-musl.o $(OUT)/fcntl-adapter-zig-musl.o $(OUT)/credential-adapter-zig-musl.o $(OUT)/mqueue-adapter-zig-musl.o $(OUT)/sem-clockwait-musl-zig-musl.o $(OUT)/stdio-hybrid-zig-musl.o $(OUT)/atexit-musl-hybrid-zig-musl.o $(OUT)/alloc-zig-musl.o $(OUT)/unistd-zig-musl.o $(OUT)/sys-linux-x86_64-zig-musl.o $(OUT)/sys-linux-x86_64-zig-musl-asm.o $(OUT)/sys-ops-zig-musl.o
 	$(AR) rcs $@ $(OUT)/math-core-zig-musl.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
@@ -999,7 +968,7 @@ $(OUT)/libnelibc-zig-musl.a: Makefile zig-musl $(call network-objs,zig-musl) $(O
 $(OUT)/strerror-r-hybrid-tcc.o: src/strerror_r_hybrid_gnu.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $@ $<
 
-$(OUT)/libnelibc-tcc.a: Makefile tcc $(call network-objs,tcc) $(OUT)/search-linear-tcc.o $(call hybrid-stdio-objs,tcc) src/environment_adapter.c src/stdio_host_adapter.c src/alloc_hybrid_adapter.c src/calloc_hybrid.nelua src/fcntl_adapter.c src/credential_adapter.c src/sem_clockwait_glibc.c src/stdio_hybrid.nelua src/alloc.nelua src/unistd.nelua src/sys/linux_x86_64.nelua src/sys/linux_x86_64.S src/sys/linux_x86_64_ops.c include/nelibc_sys.h src/aligned_alloc_hybrid.nelua src/posix_memalign_hybrid.nelua src/atexit_hybrid.nelua src/rewind_hybrid.nelua src/fclose_hybrid.nelua src/fdopen_hybrid.nelua src/fopen_hybrid.nelua src/tmpfile_hybrid.nelua src/stdio_file_lock_hybrid.nelua src/stdio_seek_hybrid.nelua src/stdio_fpos_hybrid.nelua src/stdio_setvbuf_hybrid.nelua src/stdio_buffer_extras_hybrid.nelua src/open_memstream_hybrid.nelua src/fmemopen_hybrid.nelua src/strerror_r_hybrid_gnu.nelua $(OUT)/strerror-r-hybrid-tcc.o $(OUT)/mqueue-adapter-tcc.o
+$(OUT)/libnelibc-tcc.a: Makefile tcc $(call shared-objs,tcc) $(OUT)/search-linear-tcc.o $(call hybrid-stdio-objs,tcc) src/environment_adapter.c src/stdio_host_adapter.c src/alloc_hybrid_adapter.c src/calloc_hybrid.nelua src/fcntl_adapter.c src/credential_adapter.c src/sem_clockwait_glibc.c src/stdio_hybrid.nelua src/alloc.nelua src/unistd.nelua src/sys/linux_x86_64.nelua src/sys/linux_x86_64.S src/sys/linux_x86_64_ops.c include/nelibc_sys.h src/aligned_alloc_hybrid.nelua src/posix_memalign_hybrid.nelua src/atexit_hybrid.nelua src/rewind_hybrid.nelua src/fclose_hybrid.nelua src/fdopen_hybrid.nelua src/fopen_hybrid.nelua src/tmpfile_hybrid.nelua src/stdio_file_lock_hybrid.nelua src/stdio_seek_hybrid.nelua src/stdio_fpos_hybrid.nelua src/stdio_setvbuf_hybrid.nelua src/stdio_buffer_extras_hybrid.nelua src/open_memstream_hybrid.nelua src/fmemopen_hybrid.nelua src/strerror_r_hybrid_gnu.nelua $(OUT)/strerror-r-hybrid-tcc.o $(OUT)/mqueue-adapter-tcc.o
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/alloc-tcc.o src/alloc.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/alloc-hybrid-exports-tcc.o src/alloc_hybrid_exports.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/calloc-hybrid-tcc.o src/calloc_hybrid.nelua
@@ -1033,7 +1002,7 @@ $(OUT)/libnelibc-tcc.a: Makefile tcc $(call network-objs,tcc) $(OUT)/search-line
 	$(TCC) -Iinclude -fno-builtin -c src/sem_clockwait_glibc.c -o $(OUT)/sem-clockwait-glibc-tcc.o
 	$(TCC) -Iinclude -fno-builtin -c src/mqueue_adapter.c -o $(OUT)/mqueue-adapter-tcc.o
 	rm -f $@
-	$(AR) rcs $@ $(call hybrid-stdio-objs,tcc) $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-tcc.o $(call network-objs,tcc) $(OUT)/netif-tcc.o $(OUT)/ifaddrs-tcc.o $(OUT)/pty-tcc.o $(OUT)/pty-lib-tcc.o $(OUT)/dns-name-tcc.o $(OUT)/search-linear-tcc.o $(OUT)/strerror-r-hybrid-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-tcc.o $(OUT)/stdlib-tcc.o $(OUT)/stdlib-float-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-tcc.o $(OUT)/stdio-host-adapter-tcc.o $(OUT)/alloc-hybrid-adapter-tcc.o $(OUT)/alloc-hybrid-exports-tcc.o $(OUT)/calloc-hybrid-tcc.o $(OUT)/aligned-alloc-hybrid-tcc.o $(OUT)/posix-memalign-hybrid-tcc.o $(OUT)/atexit-hybrid-tcc.o $(OUT)/rewind-hybrid-tcc.o $(OUT)/fdopen-hybrid-tcc.o $(OUT)/tmpfile-hybrid-tcc.o $(OUT)/stdio-seek-hybrid-tcc.o $(OUT)/stdio-file-lock-hybrid-tcc.o $(OUT)/stdio-fpos-hybrid-tcc.o $(OUT)/stdio-setvbuf-hybrid-tcc.o $(OUT)/stdio-buffer-extras-hybrid-tcc.o $(OUT)/open-memstream-hybrid-tcc.o $(OUT)/fmemopen-hybrid-tcc.o $(OUT)/fopen-hybrid-tcc.o $(OUT)/fcntl-adapter-tcc.o $(OUT)/credential-adapter-tcc.o $(OUT)/mqueue-adapter-tcc.o $(OUT)/sem-clockwait-glibc-tcc.o $(OUT)/stdio-hybrid-tcc.o $(OUT)/fclose-hybrid-tcc.o $(OUT)/alloc-tcc.o $(OUT)/unistd-tcc.o $(OUT)/sys-linux-x86_64-tcc.o $(OUT)/sys-linux-x86_64-tcc-asm.o $(OUT)/sys-ops-tcc.o
+	$(AR) rcs $@ $(call hybrid-stdio-objs,tcc) $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-tcc.o $(call shared-objs,tcc) $(OUT)/ifaddrs-tcc.o $(OUT)/pty-tcc.o $(OUT)/search-linear-tcc.o $(OUT)/strerror-r-hybrid-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-tcc.o $(OUT)/stdlib-tcc.o $(OUT)/stdlib-float-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-tcc.o $(OUT)/stdio-host-adapter-tcc.o $(OUT)/alloc-hybrid-adapter-tcc.o $(OUT)/alloc-hybrid-exports-tcc.o $(OUT)/calloc-hybrid-tcc.o $(OUT)/aligned-alloc-hybrid-tcc.o $(OUT)/posix-memalign-hybrid-tcc.o $(OUT)/atexit-hybrid-tcc.o $(OUT)/rewind-hybrid-tcc.o $(OUT)/fdopen-hybrid-tcc.o $(OUT)/tmpfile-hybrid-tcc.o $(OUT)/stdio-seek-hybrid-tcc.o $(OUT)/stdio-file-lock-hybrid-tcc.o $(OUT)/stdio-fpos-hybrid-tcc.o $(OUT)/stdio-setvbuf-hybrid-tcc.o $(OUT)/stdio-buffer-extras-hybrid-tcc.o $(OUT)/open-memstream-hybrid-tcc.o $(OUT)/fmemopen-hybrid-tcc.o $(OUT)/fopen-hybrid-tcc.o $(OUT)/fcntl-adapter-tcc.o $(OUT)/credential-adapter-tcc.o $(OUT)/mqueue-adapter-tcc.o $(OUT)/sem-clockwait-glibc-tcc.o $(OUT)/stdio-hybrid-tcc.o $(OUT)/fclose-hybrid-tcc.o $(OUT)/alloc-tcc.o $(OUT)/unistd-tcc.o $(OUT)/sys-linux-x86_64-tcc.o $(OUT)/sys-linux-x86_64-tcc-asm.o $(OUT)/sys-ops-tcc.o
 	$(AR) rcs $@ $(OUT)/math-core-tcc.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
@@ -3329,7 +3298,7 @@ freestanding-gcc: $(OUT) $(OUT)/memory-x86_64-simd.o
 smoke-freestanding-gcc: freestanding-gcc
 	$(OUT)/freestanding-gcc
 
-standalone-zig: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/setjmp-x86_64.o $(OUT)/dns-name-standalone-zig.o
+standalone-zig: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/setjmp-x86_64.o $(call syscall-smoke-objs,zig)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector -DNELIBC_STANDALONE' -o $(OUT)/string-standalone-zig.o src/string.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/string-locale-standalone-zig.o src/string_locale_standalone.nelua
 	$(NELUA) -C -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/memory-standalone-zig.o src/memory.nelua
@@ -3362,13 +3331,13 @@ standalone-zig: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/setjmp-x86_64.o $(OUT)
 	$(ZIG) cc $(ZIGFLAGS) -c src/sys/linux_x86_64.S -o $(OUT)/sys-linux-x86_64-standalone-zig-asm.o
 	$(ZIG) cc $(ZIGFLAGS) -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c src/sys/linux_x86_64_ops.c -o $(OUT)/sys-ops-standalone-zig.o
 	$(ZIG) cc $(ZIGFLAGS) -c src/sys/start_linux_x86_64_standalone.S -o $(OUT)/start-linux-x86_64-standalone-zig.o
-	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Iinclude -DNELIBC_TESTING tools/syscall_smoke.c src/stdio_startup_stub.c src/fcntl_adapter.c src/credential_adapter.c src/stdio_lock_standalone.c tools/syscall_interpose_smoke.c $(OUT)/string-locale-standalone-zig.o $(OUT)/string-standalone-zig.o $(OUT)/memory-standalone-zig.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-standalone-zig.o $(OUT)/stdlib-standalone-zig.o $(OUT)/locale-standalone-zig.o $(OUT)/stdlib-exit-standalone-zig.o $(OUT)/search-standalone-zig.o $(OUT)/regex-standalone-zig.o $(OUT)/pwd-standalone-smoke-zig.o $(OUT)/termios-standalone-zig.o $(OUT)/extras-standalone-zig.o $(OUT)/iconv-standalone-zig.o $(OUT)/stdlib-float-standalone-zig.o $(OUT)/sys-linux-x86_64-standalone-zig.o $(OUT)/sys-linux-x86_64-standalone-zig-asm.o $(OUT)/sys-ops-standalone-zig.o $(OUT)/start-linux-x86_64-standalone-zig.o $(OUT)/errno-standalone-zig.o $(OUT)/tls-fixture-standalone-zig.o $(OUT)/tls-alignment-fixture-standalone-zig.o $(OUT)/thread-standalone-zig.o $(OUT)/alloc-standalone-zig.o $(OUT)/alloc-exports-standalone-zig.o $(OUT)/spawn-standalone-zig.o $(OUT)/unistd-standalone-smoke-zig.o $(OUT)/stdio-standalone-zig.o $(OUT)/stdio-varargs-standalone-zig.o $(OUT)/setjmp-x86_64.o src/exec_adapter.c src/syscall_adapter.c src/auxv_linux.c src/dl_standalone.c src/inet_globals.c src/ipc_adapter.c src/stdio_extras_adapter.c $(OUT)/dns-name-standalone-zig.o src/environment_adapter.c -o $(OUT)/standalone-zig
+	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Iinclude -DNELIBC_TESTING tools/syscall_smoke.c src/stdio_startup_stub.c src/fcntl_adapter.c src/credential_adapter.c src/stdio_lock_standalone.c tools/syscall_interpose_smoke.c $(OUT)/string-locale-standalone-zig.o $(OUT)/string-standalone-zig.o $(OUT)/memory-standalone-zig.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-standalone-zig.o $(OUT)/stdlib-standalone-zig.o $(OUT)/locale-standalone-zig.o $(OUT)/stdlib-exit-standalone-zig.o $(OUT)/search-standalone-zig.o $(OUT)/regex-standalone-zig.o $(OUT)/pwd-standalone-smoke-zig.o $(OUT)/termios-standalone-zig.o $(OUT)/extras-standalone-zig.o $(OUT)/iconv-standalone-zig.o $(OUT)/stdlib-float-standalone-zig.o $(OUT)/sys-linux-x86_64-standalone-zig.o $(OUT)/sys-linux-x86_64-standalone-zig-asm.o $(OUT)/sys-ops-standalone-zig.o $(OUT)/start-linux-x86_64-standalone-zig.o $(OUT)/errno-standalone-zig.o $(OUT)/tls-fixture-standalone-zig.o $(OUT)/tls-alignment-fixture-standalone-zig.o $(OUT)/thread-standalone-zig.o $(OUT)/alloc-standalone-zig.o $(OUT)/alloc-exports-standalone-zig.o $(OUT)/spawn-standalone-zig.o $(OUT)/unistd-standalone-smoke-zig.o $(OUT)/stdio-standalone-zig.o $(OUT)/stdio-varargs-standalone-zig.o $(OUT)/setjmp-x86_64.o src/exec_adapter.c src/syscall_adapter.c src/ipc_adapter.c src/stdio_extras_adapter.c $(call syscall-smoke-objs,zig) src/environment_adapter.c -o $(OUT)/standalone-zig
 	@test -z "$$(nm -u $(OUT)/standalone-zig)"
 
 smoke-standalone-zig: standalone-zig
 	NELIBC_GETENV_PROBE=visible $(OUT)/standalone-zig
 
-standalone-gcc: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/setjmp-x86_64.o $(OUT)/dns-name-standalone-gcc.o
+standalone-gcc: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/setjmp-x86_64.o $(call syscall-smoke-objs,gcc)
 	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns -DNELIBC_STANDALONE' -o $(OUT)/string-standalone-gcc.o src/string.nelua
 	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns' -o $(OUT)/string-locale-standalone-gcc.o src/string_locale_standalone.nelua
 	$(NELUA) -C -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns' -o $(OUT)/memory-standalone-gcc.o src/memory.nelua
@@ -3401,7 +3370,7 @@ standalone-gcc: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/setjmp-x86_64.o $(OUT)
 	gcc -c src/sys/linux_x86_64.S -o $(OUT)/sys-linux-x86_64-standalone-gcc-asm.o
 	gcc -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c src/sys/linux_x86_64_ops.c -o $(OUT)/sys-ops-standalone-gcc.o
 	gcc -c src/sys/start_linux_x86_64_standalone.S -o $(OUT)/start-linux-x86_64-standalone-gcc.o
-	gcc -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -fno-tree-loop-distribute-patterns -Wl,-e,_start -Wl,--build-id=none -Iinclude -DNELIBC_TESTING tools/syscall_smoke.c src/stdio_startup_stub.c src/fcntl_adapter.c src/credential_adapter.c src/stdio_lock_standalone.c tools/syscall_interpose_smoke.c $(OUT)/string-locale-standalone-gcc.o $(OUT)/string-standalone-gcc.o $(OUT)/memory-standalone-gcc.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-standalone-gcc.o $(OUT)/stdlib-standalone-gcc.o $(OUT)/locale-standalone-gcc.o $(OUT)/stdlib-exit-standalone-gcc.o $(OUT)/search-standalone-gcc.o $(OUT)/regex-standalone-gcc.o $(OUT)/pwd-standalone-smoke-gcc.o $(OUT)/termios-standalone-gcc.o $(OUT)/extras-standalone-gcc.o $(OUT)/iconv-standalone-gcc.o $(OUT)/stdlib-float-standalone-gcc.o $(OUT)/sys-linux-x86_64-standalone-gcc.o $(OUT)/sys-linux-x86_64-standalone-gcc-asm.o $(OUT)/sys-ops-standalone-gcc.o $(OUT)/start-linux-x86_64-standalone-gcc.o $(OUT)/errno-standalone-gcc.o $(OUT)/tls-fixture-standalone-gcc.o $(OUT)/tls-alignment-fixture-standalone-gcc.o $(OUT)/thread-standalone-gcc.o $(OUT)/alloc-standalone-gcc.o $(OUT)/alloc-exports-standalone-gcc.o $(OUT)/spawn-standalone-gcc.o $(OUT)/unistd-standalone-smoke-gcc.o $(OUT)/stdio-standalone-gcc.o $(OUT)/stdio-varargs-standalone-gcc.o $(OUT)/setjmp-x86_64.o src/exec_adapter.c src/syscall_adapter.c src/auxv_linux.c src/dl_standalone.c src/inet_globals.c src/ipc_adapter.c src/stdio_extras_adapter.c $(OUT)/dns-name-standalone-gcc.o src/environment_adapter.c -o $(OUT)/standalone-gcc
+	gcc -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -fno-tree-loop-distribute-patterns -Wl,-e,_start -Wl,--build-id=none -Iinclude -DNELIBC_TESTING tools/syscall_smoke.c src/stdio_startup_stub.c src/fcntl_adapter.c src/credential_adapter.c src/stdio_lock_standalone.c tools/syscall_interpose_smoke.c $(OUT)/string-locale-standalone-gcc.o $(OUT)/string-standalone-gcc.o $(OUT)/memory-standalone-gcc.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-standalone-gcc.o $(OUT)/stdlib-standalone-gcc.o $(OUT)/locale-standalone-gcc.o $(OUT)/stdlib-exit-standalone-gcc.o $(OUT)/search-standalone-gcc.o $(OUT)/regex-standalone-gcc.o $(OUT)/pwd-standalone-smoke-gcc.o $(OUT)/termios-standalone-gcc.o $(OUT)/extras-standalone-gcc.o $(OUT)/iconv-standalone-gcc.o $(OUT)/stdlib-float-standalone-gcc.o $(OUT)/sys-linux-x86_64-standalone-gcc.o $(OUT)/sys-linux-x86_64-standalone-gcc-asm.o $(OUT)/sys-ops-standalone-gcc.o $(OUT)/start-linux-x86_64-standalone-gcc.o $(OUT)/errno-standalone-gcc.o $(OUT)/tls-fixture-standalone-gcc.o $(OUT)/tls-alignment-fixture-standalone-gcc.o $(OUT)/thread-standalone-gcc.o $(OUT)/alloc-standalone-gcc.o $(OUT)/alloc-exports-standalone-gcc.o $(OUT)/spawn-standalone-gcc.o $(OUT)/unistd-standalone-smoke-gcc.o $(OUT)/stdio-standalone-gcc.o $(OUT)/stdio-varargs-standalone-gcc.o $(OUT)/setjmp-x86_64.o src/exec_adapter.c src/syscall_adapter.c src/ipc_adapter.c src/stdio_extras_adapter.c $(call syscall-smoke-objs,gcc) src/environment_adapter.c -o $(OUT)/standalone-gcc
 	@test -z "$$(nm -u $(OUT)/standalone-gcc)"
 
 smoke-standalone-gcc: standalone-gcc
@@ -3410,7 +3379,7 @@ smoke-standalone-gcc: standalone-gcc
 smoke-standalone-tcc: standalone-tcc
 	NELIBC_GETENV_PROBE=visible $(OUT)/standalone-tcc
 
-standalone-tcc: $(OUT) $(OUT)/memory-tcc-simd.o $(OUT)/setjmp-x86_64.o $(OUT)/dns-name-standalone-tcc.o
+standalone-tcc: $(OUT) $(OUT)/memory-tcc-simd.o $(OUT)/setjmp-x86_64.o $(call syscall-smoke-objs,tcc)
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector -DNELIBC_STANDALONE' -o $(OUT)/string-standalone-tcc.o src/string.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/string-locale-standalone-tcc.o src/string_locale_standalone.nelua
 	$(NELUA) -C -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/memory-standalone-tcc.o src/memory.nelua
@@ -3451,7 +3420,7 @@ standalone-tcc: $(OUT) $(OUT)/memory-tcc-simd.o $(OUT)/setjmp-x86_64.o $(OUT)/dn
 	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c src/environment_adapter.c -o $(OUT)/environment-adapter-standalone-tcc.o
 	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -Iinclude -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c tools/syscall_smoke.c -o $(OUT)/syscall-smoke-standalone-tcc.o
 	$(TCC) -DNELIBC_STANDALONE -Iinclude -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c tools/syscall_interpose_smoke.c -o $(OUT)/syscall-interpose-smoke-standalone-tcc.o
-	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Iinclude $(OUT)/syscall-smoke-standalone-tcc.o $(OUT)/stdio-startup-stub-standalone-tcc.o $(OUT)/fcntl-adapter-standalone-tcc.o $(OUT)/credential-adapter-standalone-tcc.o $(OUT)/stdio-lock-standalone-tcc.o $(OUT)/syscall-interpose-smoke-standalone-tcc.o $(OUT)/string-locale-standalone-tcc.o $(OUT)/string-standalone-tcc.o $(OUT)/memory-standalone-tcc.o $(OUT)/memory-tcc-standalone-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-standalone-tcc.o $(OUT)/stdlib-standalone-tcc.o $(OUT)/locale-standalone-tcc.o $(OUT)/stdlib-exit-standalone-tcc.o $(OUT)/search-standalone-tcc.o $(OUT)/regex-standalone-tcc.o $(OUT)/pwd-standalone-tcc.o $(OUT)/termios-standalone-tcc.o $(OUT)/extras-standalone-tcc.o $(OUT)/iconv-standalone-tcc.o $(OUT)/stdlib-float-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc-asm.o $(OUT)/sys-ops-standalone-tcc.o $(OUT)/start-linux-x86_64-standalone-tcc.o $(OUT)/errno-standalone-tcc.o $(OUT)/tls-fixture-standalone-tcc.o $(OUT)/tls-alignment-fixture-standalone-tcc.o $(OUT)/thread-standalone-tcc.o $(OUT)/alloc-standalone-tcc.o $(OUT)/alloc-exports-standalone-tcc.o $(OUT)/spawn-standalone-tcc.o $(OUT)/unistd-standalone-tcc.o $(OUT)/stdio-standalone-tcc.o $(OUT)/stdio-varargs-standalone-tcc.o $(OUT)/environment-adapter-standalone-tcc.o $(OUT)/setjmp-x86_64.o src/exec_adapter.c src/syscall_adapter.c src/auxv_linux.c src/dl_standalone.c src/inet_globals.c src/ipc_adapter.c src/stdio_extras_adapter.c $(OUT)/dns-name-standalone-tcc.o $(TCC_LIBTCC1) -o $(OUT)/standalone-tcc
+	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Iinclude $(OUT)/syscall-smoke-standalone-tcc.o $(OUT)/stdio-startup-stub-standalone-tcc.o $(OUT)/fcntl-adapter-standalone-tcc.o $(OUT)/credential-adapter-standalone-tcc.o $(OUT)/stdio-lock-standalone-tcc.o $(OUT)/syscall-interpose-smoke-standalone-tcc.o $(OUT)/string-locale-standalone-tcc.o $(OUT)/string-standalone-tcc.o $(OUT)/memory-standalone-tcc.o $(OUT)/memory-tcc-standalone-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-standalone-tcc.o $(OUT)/stdlib-standalone-tcc.o $(OUT)/locale-standalone-tcc.o $(OUT)/stdlib-exit-standalone-tcc.o $(OUT)/search-standalone-tcc.o $(OUT)/regex-standalone-tcc.o $(OUT)/pwd-standalone-tcc.o $(OUT)/termios-standalone-tcc.o $(OUT)/extras-standalone-tcc.o $(OUT)/iconv-standalone-tcc.o $(OUT)/stdlib-float-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc-asm.o $(OUT)/sys-ops-standalone-tcc.o $(OUT)/start-linux-x86_64-standalone-tcc.o $(OUT)/errno-standalone-tcc.o $(OUT)/tls-fixture-standalone-tcc.o $(OUT)/tls-alignment-fixture-standalone-tcc.o $(OUT)/thread-standalone-tcc.o $(OUT)/alloc-standalone-tcc.o $(OUT)/alloc-exports-standalone-tcc.o $(OUT)/spawn-standalone-tcc.o $(OUT)/unistd-standalone-tcc.o $(OUT)/stdio-standalone-tcc.o $(OUT)/stdio-varargs-standalone-tcc.o $(OUT)/environment-adapter-standalone-tcc.o $(OUT)/setjmp-x86_64.o src/exec_adapter.c src/syscall_adapter.c src/ipc_adapter.c src/stdio_extras_adapter.c $(call syscall-smoke-objs,tcc) $(TCC_LIBTCC1) -o $(OUT)/standalone-tcc
 	@test -z "$$(nm -u $(OUT)/standalone-tcc)"
 
 exit-smoke-standalone-zig: $(OUT)/libnelibc-standalone-zig.a tools/exit_smoke.c
@@ -3518,7 +3487,7 @@ STANDALONE_ADAPTER_FLAGS := -O2 -DNELIBC_STANDALONE -ffreestanding -fno-builtin 
 $(call standalone-adapters,zig): $(OUT)/%-standalone-zig.o: src/%.c $(STANDALONE_ADAPTER_DEPS) | $(OUT)
 	$(ZIG) cc $(ZIGFLAGS) $(STANDALONE_ADAPTER_FLAGS) -c $< -o $@
 
-$(OUT)/libnelibc-standalone-zig.a: standalone-zig $(OUT)/dl_standalone-standalone-zig.o $(call standalone-adapters,zig) $(OUT)/dns-name-standalone-zig.o $(call standalone-objs,zig) src/spawn_standalone.nelua src/fcntl_adapter.c src/credential_adapter.c src/stdio_lock_standalone.c src/stdio_startup_stub.c src/environment_adapter.c src/semaphore_adapter.c src/fenv_standalone.nelua include/fenv.h $(OUT)/fenv-standalone-zig.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-standalone-zig.o
+$(OUT)/libnelibc-standalone-zig.a: standalone-zig $(OUT)/dl_standalone-standalone-zig.o $(call standalone-adapters,zig) $(call standalone-objs,zig) src/spawn_standalone.nelua src/fcntl_adapter.c src/credential_adapter.c src/stdio_lock_standalone.c src/stdio_startup_stub.c src/environment_adapter.c src/semaphore_adapter.c src/fenv_standalone.nelua include/fenv.h $(OUT)/fenv-standalone-zig.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-standalone-zig.o
 	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c src/fcntl_adapter.c -o $(OUT)/fcntl-adapter-standalone-zig.o
 	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c src/credential_adapter.c -o $(OUT)/credential-adapter-standalone-zig.o
 	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c src/stdio_lock_standalone.c -o $(OUT)/stdio-lock-standalone-zig.o
@@ -3534,14 +3503,14 @@ $(OUT)/libnelibc-standalone-zig.a: standalone-zig $(OUT)/dl_standalone-standalon
 	$(AR) rcs $@ $(OUT)/string-locale-standalone-zig.o $(OUT)/string-standalone-zig.o $(call standalone-objs,zig) $(OUT)/memory-standalone-zig.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-standalone-zig.o $(OUT)/stdlib-standalone-zig.o $(OUT)/locale-standalone-zig.o $(OUT)/stdlib-exit-standalone-zig.o $(OUT)/search-standalone-zig.o $(OUT)/regex-standalone-zig.o $(OUT)/pwd-standalone-zig.o $(OUT)/termios-standalone-zig.o $(OUT)/wordexp-standalone-zig.o $(OUT)/crypt-standalone-zig.o $(OUT)/extras-standalone-zig.o $(OUT)/iconv-standalone-zig.o $(OUT)/stdlib-float-standalone-zig.o $(OUT)/sys-linux-x86_64-standalone-zig.o $(OUT)/sys-linux-x86_64-standalone-zig-asm.o $(OUT)/sys-ops-standalone-zig.o $(OUT)/start-linux-x86_64-standalone-zig.o $(OUT)/errno-standalone-zig.o $(OUT)/thread-standalone-zig.o $(OUT)/alloc-standalone-zig.o $(OUT)/alloc-exports-standalone-zig.o $(OUT)/spawn-standalone-zig.o $(OUT)/unistd-standalone-zig.o $(OUT)/stdio-standalone-zig.o $(OUT)/stdio-varargs-standalone-zig.o $(OUT)/fcntl-adapter-standalone-zig.o $(OUT)/credential-adapter-standalone-zig.o $(OUT)/stdio-lock-standalone-zig.o $(OUT)/stdio-startup-stub-standalone-zig.o $(OUT)/environment-adapter-standalone-zig.o $(OUT)/mqueue-adapter-standalone-zig.o $(OUT)/semaphore-adapter-standalone-zig.o
 	$(AR) rcs $@ $(OUT)/math-core-zig.o $(OUT)/fenv-standalone-zig.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
-	$(AR) rcs $@ $(OUT)/exec-adapter-standalone-zig.o $(OUT)/syscall-adapter-standalone-zig.o $(OUT)/ipc-adapter-standalone-zig.o $(OUT)/stdio-extras-adapter-standalone-zig.o $(call standalone-adapters,zig) $(OUT)/dns-name-standalone-zig.o $(OUT)/dl_standalone-standalone-zig.o
+	$(AR) rcs $@ $(OUT)/exec-adapter-standalone-zig.o $(OUT)/syscall-adapter-standalone-zig.o $(OUT)/ipc-adapter-standalone-zig.o $(OUT)/stdio-extras-adapter-standalone-zig.o $(call standalone-adapters,zig) $(OUT)/dl_standalone-standalone-zig.o
 	$(AR) rcs $@ $(OUT)/setjmp-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
 
 $(call standalone-adapters,gcc): $(OUT)/%-standalone-gcc.o: src/%.c $(STANDALONE_ADAPTER_DEPS) | $(OUT)
 	gcc -fno-tree-loop-distribute-patterns $(STANDALONE_ADAPTER_FLAGS) -c $< -o $@
 
-$(OUT)/libnelibc-standalone-gcc.a: standalone-gcc $(OUT)/dl_standalone-standalone-gcc.o $(call standalone-adapters,gcc) $(OUT)/dns-name-standalone-gcc.o $(call standalone-objs,gcc) src/spawn_standalone.nelua src/fcntl_adapter.c src/credential_adapter.c src/stdio_lock_standalone.c src/stdio_startup_stub.c src/environment_adapter.c src/semaphore_adapter.c src/fenv_standalone.nelua include/fenv.h $(OUT)/fenv-standalone-gcc.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-standalone-gcc.o
+$(OUT)/libnelibc-standalone-gcc.a: standalone-gcc $(OUT)/dl_standalone-standalone-gcc.o $(call standalone-adapters,gcc) $(call standalone-objs,gcc) src/spawn_standalone.nelua src/fcntl_adapter.c src/credential_adapter.c src/stdio_lock_standalone.c src/stdio_startup_stub.c src/environment_adapter.c src/semaphore_adapter.c src/fenv_standalone.nelua include/fenv.h $(OUT)/fenv-standalone-gcc.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-standalone-gcc.o
 	gcc -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -fno-tree-loop-distribute-patterns -c src/fcntl_adapter.c -o $(OUT)/fcntl-adapter-standalone-gcc.o
 	gcc -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -fno-tree-loop-distribute-patterns -c src/credential_adapter.c -o $(OUT)/credential-adapter-standalone-gcc.o
 	gcc -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -fno-tree-loop-distribute-patterns -c src/stdio_lock_standalone.c -o $(OUT)/stdio-lock-standalone-gcc.o
@@ -3557,7 +3526,7 @@ $(OUT)/libnelibc-standalone-gcc.a: standalone-gcc $(OUT)/dl_standalone-standalon
 	$(AR) rcs $@ $(OUT)/string-locale-standalone-gcc.o $(OUT)/string-standalone-gcc.o $(call standalone-objs,gcc) $(OUT)/memory-standalone-gcc.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-standalone-gcc.o $(OUT)/stdlib-standalone-gcc.o $(OUT)/locale-standalone-gcc.o $(OUT)/stdlib-exit-standalone-gcc.o $(OUT)/search-standalone-gcc.o $(OUT)/regex-standalone-gcc.o $(OUT)/pwd-standalone-gcc.o $(OUT)/termios-standalone-gcc.o $(OUT)/wordexp-standalone-gcc.o $(OUT)/crypt-standalone-gcc.o $(OUT)/extras-standalone-gcc.o $(OUT)/iconv-standalone-gcc.o $(OUT)/stdlib-float-standalone-gcc.o $(OUT)/sys-linux-x86_64-standalone-gcc.o $(OUT)/sys-linux-x86_64-standalone-gcc-asm.o $(OUT)/sys-ops-standalone-gcc.o $(OUT)/start-linux-x86_64-standalone-gcc.o $(OUT)/errno-standalone-gcc.o $(OUT)/thread-standalone-gcc.o $(OUT)/alloc-standalone-gcc.o $(OUT)/alloc-exports-standalone-gcc.o $(OUT)/spawn-standalone-gcc.o $(OUT)/unistd-standalone-gcc.o $(OUT)/stdio-standalone-gcc.o $(OUT)/stdio-varargs-standalone-gcc.o $(OUT)/fcntl-adapter-standalone-gcc.o $(OUT)/credential-adapter-standalone-gcc.o $(OUT)/stdio-lock-standalone-gcc.o $(OUT)/stdio-startup-stub-standalone-gcc.o $(OUT)/environment-adapter-standalone-gcc.o $(OUT)/mqueue-adapter-standalone-gcc.o $(OUT)/semaphore-adapter-standalone-gcc.o
 	$(AR) rcs $@ $(OUT)/math-core-gcc.o $(OUT)/fenv-standalone-gcc.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
-	$(AR) rcs $@ $(OUT)/exec-adapter-standalone-gcc.o $(OUT)/syscall-adapter-standalone-gcc.o $(OUT)/ipc-adapter-standalone-gcc.o $(OUT)/stdio-extras-adapter-standalone-gcc.o $(call standalone-adapters,gcc) $(OUT)/dns-name-standalone-gcc.o $(OUT)/dl_standalone-standalone-gcc.o
+	$(AR) rcs $@ $(OUT)/exec-adapter-standalone-gcc.o $(OUT)/syscall-adapter-standalone-gcc.o $(OUT)/ipc-adapter-standalone-gcc.o $(OUT)/stdio-extras-adapter-standalone-gcc.o $(call standalone-adapters,gcc) $(OUT)/dl_standalone-standalone-gcc.o
 	$(AR) rcs $@ $(OUT)/setjmp-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
 
@@ -3568,7 +3537,7 @@ $(OUT)/tcc-runtime-standalone: $(TCC_LIBTCC1)
 $(call standalone-adapters,tcc): $(OUT)/%-standalone-tcc.o: src/%.c $(STANDALONE_ADAPTER_DEPS) | $(OUT)
 	$(TCC) $(STANDALONE_ADAPTER_FLAGS) -c $< -o $@
 
-$(OUT)/libnelibc-standalone-tcc.a: standalone-tcc $(OUT)/dl_standalone-standalone-tcc.o $(call standalone-adapters,tcc) $(OUT)/dns-name-standalone-tcc.o $(call standalone-objs,tcc) $(OUT)/tcc-runtime-standalone src/spawn_standalone.nelua src/semaphore_adapter.c src/fenv_standalone.nelua include/fenv.h $(OUT)/fenv-standalone-tcc.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-standalone-tcc.o
+$(OUT)/libnelibc-standalone-tcc.a: standalone-tcc $(OUT)/dl_standalone-standalone-tcc.o $(call standalone-adapters,tcc) $(call standalone-objs,tcc) $(OUT)/tcc-runtime-standalone src/spawn_standalone.nelua src/semaphore_adapter.c src/fenv_standalone.nelua include/fenv.h $(OUT)/fenv-standalone-tcc.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-standalone-tcc.o
 	rm -f $@
 	$(TCC) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -Iinclude -c src/semaphore_adapter.c -o $(OUT)/semaphore-adapter-standalone-tcc.o
 	$(TCC) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -Iinclude -c src/mqueue_adapter.c -o $(OUT)/mqueue-adapter-standalone-tcc.o
@@ -3579,7 +3548,7 @@ $(OUT)/libnelibc-standalone-tcc.a: standalone-tcc $(OUT)/dl_standalone-standalon
 	$(AR) rcs $@ $(OUT)/string-locale-standalone-tcc.o $(OUT)/string-standalone-tcc.o $(call standalone-objs,tcc) $(OUT)/memory-standalone-tcc.o $(OUT)/memory-tcc-standalone-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-standalone-tcc.o $(OUT)/stdlib-standalone-tcc.o $(OUT)/locale-standalone-tcc.o $(OUT)/stdlib-exit-standalone-tcc.o $(OUT)/search-standalone-tcc.o $(OUT)/regex-standalone-tcc.o $(OUT)/pwd-standalone-tcc.o $(OUT)/termios-standalone-tcc.o $(OUT)/wordexp-standalone-tcc.o $(OUT)/crypt-standalone-tcc.o $(OUT)/extras-standalone-tcc.o $(OUT)/iconv-standalone-tcc.o $(OUT)/stdlib-float-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc-asm.o $(OUT)/sys-ops-standalone-tcc.o $(OUT)/start-linux-x86_64-standalone-tcc.o $(OUT)/errno-standalone-tcc.o $(OUT)/thread-standalone-tcc.o $(OUT)/alloc-standalone-tcc.o $(OUT)/alloc-exports-standalone-tcc.o $(OUT)/spawn-standalone-tcc.o $(OUT)/unistd-standalone-tcc.o $(OUT)/stdio-standalone-tcc.o $(OUT)/stdio-varargs-standalone-tcc.o $(OUT)/fcntl-adapter-standalone-tcc.o $(OUT)/credential-adapter-standalone-tcc.o $(OUT)/stdio-lock-standalone-tcc.o $(OUT)/stdio-startup-stub-standalone-tcc.o $(OUT)/environment-adapter-standalone-tcc.o $(OUT)/mqueue-adapter-standalone-tcc.o $(OUT)/semaphore-adapter-standalone-tcc.o $(OUT)/tcc-runtime-standalone/libtcc1.o $(OUT)/tcc-runtime-standalone/va_list.o
 	$(AR) rcs $@ $(OUT)/math-core-tcc.o $(OUT)/fenv-standalone-tcc.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
-	$(AR) rcs $@ $(OUT)/exec-adapter-standalone-tcc.o $(OUT)/syscall-adapter-standalone-tcc.o $(OUT)/ipc-adapter-standalone-tcc.o $(OUT)/stdio-extras-adapter-standalone-tcc.o $(call standalone-adapters,tcc) $(OUT)/dns-name-standalone-tcc.o $(OUT)/dl_standalone-standalone-tcc.o
+	$(AR) rcs $@ $(OUT)/exec-adapter-standalone-tcc.o $(OUT)/syscall-adapter-standalone-tcc.o $(OUT)/ipc-adapter-standalone-tcc.o $(OUT)/stdio-extras-adapter-standalone-tcc.o $(call standalone-adapters,tcc) $(OUT)/dl_standalone-standalone-tcc.o
 	$(AR) rcs $@ $(OUT)/setjmp-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
 

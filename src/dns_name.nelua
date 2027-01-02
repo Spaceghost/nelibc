@@ -1,0 +1,127 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- Public resolver names, after musl 1.2.5 src/network/dn_{expand,skipname}.c.
+-- Compression pointers may point forward here. The resolver that handles
+-- actual replies enforces its own stricter rule.
+local Bytes: type = @*const [0]byte
+local Buffer: type = @*[0]byte
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function memcpy(dest: pointer, src: *const void, size: csize): pointer <cimport> end
+local EMSGSIZE: cint <comptime> = 90
+
+local function bad_name(): cint <inline>
+## if NELIBC_GLIBC_RESOLV then
+  nelibc_errno_location()[0] = EMSGSIZE
+## end
+  return -1
+end
+
+local function dn_expand(base: Bytes, limit: Bytes, src: Bytes, dest: Buffer, space: cint): cint
+    <cexport, codename 'dn_expand'>
+  if (@usize)(src) < (@usize)(base) or (@usize)(src) >= (@usize)(limit) or space <= 0 then
+    return bad_name()
+  end
+  local size = (@usize)(limit) - (@usize)(base)
+  local start = (@usize)(src) - (@usize)(base)
+  local pos = start
+  local used: cint = 0
+  local consumed: cint = 0
+  -- A repeated 14-bit pointer destination would form a loop.
+  local hops = size
+  if hops > 16384 then hops = 16384 end
+## if NELIBC_GLIBC_RESOLV then
+  local wire: cint = 1 -- Presentation escapes can exceed the wire size.
+## else
+  -- The first length disappears and the others become dots.
+  if space > 254 then space = 254 end
+## end
+  while true do
+    local n = (@cint)(base[pos])
+    pos = pos + 1
+    if n == 0 then
+      dest[used] = 0
+      if consumed ~= 0 then return consumed end
+      return (@cint)(pos - start)
+    elseif n >= 192 then
+      if pos == size or hops == 0 then return bad_name() end
+      hops = hops - 1
+      if consumed == 0 then consumed = (@cint)(pos + 1 - start) end
+      pos = (@usize)((n - 192) * 256 + (@cint)(base[pos]))
+      if pos >= size then return bad_name() end
+    else
+      -- Reserve the next length byte in the packet and a terminator in dest.
+      if n > 63 or (@usize)(n) >= size - pos then return bad_name() end
+      if used > 0 then
+        if space - used <= n + 1 then return bad_name() end
+        dest[used] = 46 -- '.'
+        used = used + 1
+      elseif space <= n then
+        return bad_name()
+      end
+## if NELIBC_GLIBC_RESOLV then
+      wire = wire + n + 1
+      if wire > 255 then return bad_name() end
+      for i: cint = 0, n - 1 do
+        local c = (@cint)(base[pos])
+        pos = pos + 1
+        if c < 33 or c > 126 then
+          if space - used <= 4 then return bad_name() end
+          dest[used] = 92
+          dest[used+1] = (@byte)(48 + c // 100)
+          dest[used+2] = (@byte)(48 + c // 10 % 10)
+          used = used + 3
+          c = 48 + c % 10
+        elseif c == 46 or c == 92 or c == 34 or c == 36 or c == 40 or
+               c == 41 or c == 59 or c == 64 then
+          if space - used <= 2 then return bad_name() end
+          dest[used] = 92
+          used = used + 1
+        end
+        if space - used <= 1 then return bad_name() end
+        dest[used] = (@byte)(c)
+        used = used + 1
+      end
+## else
+      if n < 8 then
+        for i: cint = 0, n - 1 do dest[used+i] = base[pos + (@usize)(i)] end
+      else
+        memcpy(&dest[used], &base[pos], (@csize)(n))
+      end
+      used = used + n
+      pos = pos + (@usize)(n)
+## end
+    end
+  end
+end
+
+local function dn_skipname(src: Bytes, limit: Bytes): cint <cexport, codename 'dn_skipname'>
+  if (@usize)(src) >= (@usize)(limit) then return bad_name() end
+  local size = (@usize)(limit) - (@usize)(src)
+  local pos: usize = 0
+  while pos < size do
+    local n = src[pos]
+    if n == 0 then return (@cint)(pos + 1) end
+    if n > 63 then
+      if n >= 192 and size - pos >= 2 then return (@cint)(pos + 2) end
+      return bad_name()
+    end
+    pos = pos + 1 + (@usize)(n)
+  end
+  return bad_name()
+end
+
+local function ns_name_uncompress(base: Bytes, limit: Bytes, src: Bytes, dest: Buffer, space: csize): cint
+    <cexport, codename 'ns_name_uncompress'>
+  if space > 1025 then space = 1025 end -- NS_MAXDNAME
+  local n = dn_expand(base, limit, src, dest, (@cint)(space))
+## if NELIBC_GLIBC_RESOLV then
+  if n > 0 and dest[0] == 0 then
+    if space < 2 then return bad_name() end
+    dest[0] = 46
+    dest[1] = 0
+  end
+## end
+  if n < 0 then nelibc_errno_location()[0] = EMSGSIZE end
+  return n
+end

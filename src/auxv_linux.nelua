@@ -1,0 +1,88 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- ELF auxiliary entries are pairs of native words on all three Linux targets.
+-- The startup stack retains them after setenv replaces the environment.
+local Entry: type = @record{ kind: culong, value: culong }
+local Vector: type = @*const [0]Entry
+local Text: type = @*[0]cchar
+local AT_EXECFN: culong <comptime> = 31
+local initial: Vector
+local common: [32]*const Entry
+local highest: culong
+local secure: boolean = true
+local invocation: Text <cexport, codename 'program_invocation_name'>
+local short_name: Text <cexport, codename 'program_invocation_short_name'>
+
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function getenv(name: *const [0]cchar): Text <cimport> end
+
+-- Called before constructors and, on x86-64, before TLS. Do not touch errno.
+local function nelibc_init_auxv(vector: Vector): void <cexport, codename 'nelibc_init_auxv'>
+  if initial ~= nilptr then
+    for j: culong = 0, AT_EXECFN do common[j] = nilptr end
+  end
+  initial = vector
+  highest = 0
+  local uid, euid, gid, egid, flag: culong = 0_culong, 0_culong, 0_culong, 0_culong, 0_culong
+  local i: csize = 0
+  while vector[i].kind ~= 0 do
+    local key = vector[i].kind
+    if key > highest then highest = key end
+    -- Store the first occurrence. A null pointer distinguishes a missing
+    -- key from an entry whose value is zero.
+    if key <= AT_EXECFN and common[key] == nilptr then common[key] = &vector[i] end
+    switch key do
+      case 11 then uid = vector[i].value -- AT_UID
+      case 12 then euid = vector[i].value -- AT_EUID
+      case 13 then gid = vector[i].value -- AT_GID
+      case 14 then egid = vector[i].value -- AT_EGID
+      case 23 then flag = vector[i].value -- AT_SECURE
+    end
+    i = i + 1
+  end
+  secure = flag ~= 0 or uid ~= euid or gid ~= egid
+end
+
+local function nelibc_init_process(vector: Vector, argv0: Text): void
+    <cexport, codename 'nelibc_init_process'>
+  -- Preserve the caller's argv[0], which can differ from AT_EXECFN.
+  invocation = argv0
+  short_name = argv0
+  if argv0 ~= nilptr then
+    local i: csize = 0
+    while argv0[i] ~= 0 do
+      i = i + 1
+      if argv0[i-1] == 47 then short_name = (@Text)(&argv0[i]) end
+    end
+  end
+  nelibc_init_auxv(vector)
+end
+
+local function nelibc_find_auxv(key: culong): *const Entry <cexport, codename 'nelibc_find_auxv'>
+  if key <= AT_EXECFN then return common[key] end
+  if key > highest then return nilptr end
+  local i: csize = 0
+  while initial[i].kind ~= 0 do
+    if initial[i].kind == key then return &initial[i] end
+    i = i + 1
+  end
+  return nilptr
+end
+
+local function getauxval(key: culong): culong <cexport, codename 'getauxval'>
+  local entry = nelibc_find_auxv(key)
+  if entry ~= nilptr then return entry.value end
+  nelibc_errno_location()[0] = 2 -- ENOENT
+  return 0
+end
+
+local function issetugid(): cint <cexport, codename 'issetugid'>
+  if secure then return 1 end
+  return 0
+end
+
+local function secure_getenv(name: *const [0]cchar): Text <cexport, codename 'secure_getenv'>
+  if secure then return nilptr end
+  return getenv(name)
+end

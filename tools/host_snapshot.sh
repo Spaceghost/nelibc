@@ -25,6 +25,11 @@ MODULES='
 string_locale src/string_locale_standalone.nelua
 string src/string.nelua
 inet src/inet.nelua
+inet_globals src/inet_globals.nelua
+netif src/netif.nelua
+dns_name src/dns_name.nelua
+dl_standalone src/dl_standalone.nelua
+pty_standalone src/pty_standalone.nelua
 dns_records src/dns_records.nelua
 dns_comp src/dns_comp.nelua
 memory src/memory.nelua
@@ -64,10 +69,9 @@ echo "$MODULES" | while read -r name source; do
   $NELUA -c -r "$@" -o "$OUT/src/$name.c" "$source"
 done
 
-for c in stdio_varargs fcntl_adapter credential_adapter exec_adapter ipc_adapter dns_name stdio_extras_adapter stdio_lock_standalone \
+for c in stdio_varargs fcntl_adapter credential_adapter exec_adapter ipc_adapter stdio_extras_adapter stdio_lock_standalone \
     stdio_startup_stub environment_adapter semaphore_adapter mqueue_adapter \
-    complex_abi dl_standalone netdb netdb_dns netdb_files netdb_legacy netif \
-    ifaddrs inet_globals pty_standalone; do
+    complex_abi netdb netdb_dns netdb_files netdb_legacy ifaddrs; do
   cp "src/$c.c" "$OUT/src/$c.c"
 done
 cp src/netdb_internal.h "$OUT/src/netdb_internal.h"

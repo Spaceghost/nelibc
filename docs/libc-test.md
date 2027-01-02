@@ -835,7 +835,7 @@ under `/dev/shm`, named by musl's `__shm_mapname` rules (leading slashes
 skipped; empty, `.`, `..` or an inner `/` is EINVAL; longer than `NAME_MAX`
 is ENAMETOOLONG), opened with `O_NOFOLLOW|O_CLOEXEC|O_NONBLOCK` and with
 cancellation disabled around the `open`, as musl does. The public `dn_expand` and
-`dn_skipname` functions now live in `src/dns_name.c` and are shared across
+`dn_skipname` functions now live in `src/dns_name.nelua` and are shared across
 hybrid and standalone archives. The standalone resolver in `src/netdb_dns.c`
 uses stricter packet validation. `make smoke-dns-name` checks both symbols
 and covers one-byte roots, compression, invalid labels, loops, exact output

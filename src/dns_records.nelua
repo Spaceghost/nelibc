@@ -20,6 +20,22 @@ local function dn_skipname(p: Bytes, limit: Bytes): cint <cimport> end
 local function ns_name_uncompress(base: Bytes, limit: Bytes, p: Bytes,
     out: *cchar, size: csize): cint <cimport> end
 
+-- musl's header also reads this table directly through its ns_msg_getflag
+-- macro. Defining it alongside the parser avoids pulling in a second parser.
+local Flag: type = @record{ mask: cint, shift: cint }
+## local fields = {{0x8000, 15}, {0x7800, 11}, {0x0400, 10}, {0x0200, 9}, {0x0100, 8},
+##                 {0x0080, 7}, {0x0040, 6}, {0x0020, 5}, {0x0010, 4}, {0x000f, 0}}
+## if NELIBC_MUSL_RESOLV then
+local flags: [16]Flag <cexport, codename '_ns_flagdata', cqualifier 'const'> = #[fields]#
+## else
+local flags: [10]Flag <const> = #[fields]#
+## end
+
+local function ns_msg_getflag(msg: Message, index: cint): cint <cexport, codename 'ns_msg_getflag'>
+  if index < 0 or index >= 10 then return 0 end
+  return ((@cint)(msg.flags) & flags[index].mask) >> flags[index].shift
+end
+
 local function malformed(): cint <inline>
   nelibc_errno_location()[0] = 90 -- EMSGSIZE
   return -1
