@@ -1,0 +1,29 @@
+-- Import the public table so the generated calls use the same types and
+-- offsets as the embedder. The host supplies a single hardware thread.
+## cinclude '<nelibc_host.h>'
+global Text: type = @*[0]cchar
+global Path: type = @*const [0]cchar
+global Vector: type = @*[0]Text
+global Bytes: type = @*[0]byte
+global HostTLS: type <cimport,nodecl,codename 'nelibc_host_tls'> = @record{
+  start: *const void, filesz: csize, memsz: csize, align: csize
+}
+global Host: type <cimport,nodecl,codename 'nelibc_host'> = @record{
+  context: pointer,
+  console_write: function(pointer, cint, *const void, csize): clong,
+  memory_reserve: function(pointer, csize, csize): pointer,
+  memory_protect: function(pointer, pointer, csize, cint): cint,
+  memory_release: function(pointer, pointer, csize): cint,
+  clock_monotonic: function(pointer, *uint64): cint,
+  clock_realtime: function(pointer, *uint64): cint,
+  sleep: function(pointer, uint64): void,
+  thread_area_set: function(pointer, pointer): cint,
+  exit: function(pointer, cint): void,
+  unsupported: function(pointer, culong): void,
+  environment: Vector,
+  cpu_count: cint,
+  tls: HostTLS
+}
+global HostRef: type = @*const Host
+global NELIBC_HOST_EXIT_BOOT: cint <const,cimport,nodecl>
+global NELIBC_HOST_EXIT_DEADLOCK: cint <const,cimport,nodecl>

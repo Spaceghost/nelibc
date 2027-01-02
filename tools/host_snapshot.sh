@@ -66,6 +66,7 @@ errno src/errno/standalone.nelua
 thread src/thread.nelua
 alloc src/alloc.nelua
 alloc_exports src/alloc/standalone_exports.nelua
+boot_host src/host/boot_host.nelua
 spawn src/spawn_standalone.nelua
 popen src/popen.nelua
 mqueue src/mqueue.nelua
@@ -88,7 +89,6 @@ for c in credential_adapter environment_adapter complex_abi; do
   cp "src/$c.c" "$OUT/src/$c.c"
 done
 cp src/host/syscall_host.c "$OUT/src/syscall_host.c"
-cp src/host/boot_host.c "$OUT/src/boot_host.c"
 cp src/sys/linux_x86_64.S "$OUT/src/linux_x86_64.S"
 cp src/memory_x86_64.S "$OUT/src/memory_x86_64.S"
 cp src/math_core_x86_64.S "$OUT/src/math_core_x86_64.S"

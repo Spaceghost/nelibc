@@ -1,0 +1,75 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+require '../src/host/host_types.nelua'
+
+-- This program has already booted on the test host. Failed attempts to
+-- bind a different table must leave the original thread and environment intact.
+local function nelibc_host_boot(host: HostRef): cint <cimport,nodecl> end
+local function nelibc_host_current(): HostRef <cimport,nodecl> end
+local function nelibc_host_thread_area_current(): pointer <cimport> end
+local environ: Vector <cimport>
+local mapping: [256]byte
+local template: [3]byte = {67, 111, 100}
+local reserved: cint
+local released: cint
+local installed: cint
+local expected: HostRef
+local problem: cint
+
+local function reserve(ctx: pointer, n: csize, align: csize): pointer
+  reserved = reserved + 1
+  if nelibc_host_current() ~= expected then problem = 20 end
+  if n ~= 160 or align ~= 4096 then problem = 21; return nilptr end
+  for i: csize = 0, < #mapping do mapping[i] = 0xff end
+  return &mapping[1]
+end
+
+local function release(ctx: pointer, p: pointer, n: csize): cint
+  if p ~= &mapping[1] or n ~= 160 then problem = 22 end
+  released = released + 1
+  return 0
+end
+
+local function reject(ctx: pointer, tp: pointer): cint
+  installed = installed + 1
+  if (@usize)(tp) % 32 ~= 0 or $(@*pointer)(tp) ~= tp then problem = 23 end
+  local image = (@Bytes)((@usize)(tp) - 64)
+  for i: csize = 0, < #template do
+    if image[i] ~= template[i] then problem = 24 end
+  end
+  for i: csize = #template, < 64 do
+    if image[i] ~= 0 then problem = 25 end
+  end
+  for i: csize = 64 + #pointer, < 128 do
+    if image[i] ~= 0 then problem = 26 end
+  end
+  return -5
+end
+
+local function main(argc: cint, argv: Vector, env: Vector): cint <cexport, codename 'main'>
+  local current = nelibc_host_current()
+  local thread = nelibc_host_thread_area_current()
+  local host: Host = $current
+  expected = &host
+  host.memory_reserve, host.memory_release, host.thread_area_set = reserve, release, reject
+  host.environment = nilptr
+  if nelibc_host_boot(nilptr) ~= -22 then return 1 end
+  host.tls.start, host.tls.filesz, host.tls.memsz, host.tls.align = nilptr, 3, 33, 32
+  if nelibc_host_boot(&host) ~= -22 then return 2 end
+  host.tls.start, host.tls.memsz = &template, 2
+  if nelibc_host_boot(&host) ~= -22 then return 3 end
+  host.tls.memsz, host.tls.align = 33, 31
+  if nelibc_host_boot(&host) ~= -22 then return 4 end
+  host.tls.memsz, host.tls.align = ~0_csize, 32
+  if nelibc_host_boot(&host) ~= -12 then return 5 end
+  host.tls.memsz = ~0_csize - 31
+  if nelibc_host_boot(&host) ~= -12 then return 6 end
+  if reserved ~= 0 then return 7 end
+  host.tls.memsz = 33
+  if nelibc_host_boot(&host) ~= -5 then return 8 end
+  if problem ~= 0 then return problem end
+  if reserved ~= 1 or installed ~= 1 or released ~= 1 then return 9 end
+  if nelibc_host_current() ~= current or environ ~= env then return 10 end
+  if nelibc_host_thread_area_current() ~= thread then return 11 end
+  return 0
+end

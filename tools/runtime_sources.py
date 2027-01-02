@@ -60,6 +60,8 @@ def check_nelua(name, text, errors):
         match = INCLUDE.fullmatch(line)
         if match and match[2] in SYSTEM_HEADERS:
             continue
+        if name == "src/host/host_types.nelua" and match and match[2] == "nelibc_host.h":
+            continue
         if name == "src/string_locale.nelua" and line == "## pragmas.cflags = '-D_GNU_SOURCE'":
             continue
         errors.append(f"{name}:{number}: unreviewed compiler directive: {line[:90]}")

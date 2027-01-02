@@ -1,0 +1,134 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+require './host_types.nelua'
+
+-- The callback host supplies the environment and TLS template directly.
+-- Unlike Linux startup there is no auxiliary vector to inspect.
+local environ: Vector <cexport, codename 'environ'>
+local program_invocation_name: Text <cexport, codename 'program_invocation_name'>
+local program_invocation_short_name: Text <cexport, codename 'program_invocation_short_name'>
+local empty: [1]Text
+local no_arguments: [1]Text
+local bound: HostRef
+local area: pointer
+local Main: type = @function(cint, Vector, Vector): cint
+local TLSLayout: type = @record{start: pointer, filesz: csize, memsz: csize, align: csize}
+local function nelibc_stdio_init(): void <cimport> end
+local function exit(status: cint): void <cimport> end
+local function getenv(name: Path): Text <cimport> end
+local function strrchr(name: Path, c: cint): Text <cimport> end
+
+local function secure_getenv(name: Path): Text <cexport, codename 'secure_getenv'>
+  return getenv(name)
+end
+
+local function nelibc_host_current(): HostRef <cexport, codename 'nelibc_host_current'>
+  return bound
+end
+
+local function nelibc_host_thread_area_current(): pointer <cexport, codename 'nelibc_host_thread_area_current'>
+  return area
+end
+
+local function nelibc_host_thread_area_record(thread: pointer): void
+    <cexport, codename 'nelibc_host_thread_area_record'>
+  area = thread
+end
+
+local function nelibc_host_fail(msg: Path, status: cint): void <cexport, codename 'nelibc_host_fail'>
+  local host = bound
+  if host ~= nilptr and host.console_write ~= nilptr and msg ~= nilptr then
+    local length: csize = 0
+    while msg[length] ~= 0 do length = length + 1 end
+    local pos: csize = 0
+    while pos < length do
+      local n = host.console_write(host.context, 2, &msg[pos], length - pos)
+      if n <= 0 or (@csize)(n) > length - pos then break end
+      pos = pos + (@csize)(n)
+    end
+  end
+  if host ~= nilptr and host.exit ~= nilptr then host.exit(host.context, status) end
+  while true do end
+end
+
+-- thread.nelua asks for the same template when creating another lane.
+local function nelibc_tls_layout(layout: *TLSLayout): void <cexport, codename 'nelibc_tls_layout'>
+  if bound == nilptr then
+    $layout = TLSLayout{align = 16}
+  else
+    local tls = &bound.tls
+    $layout = TLSLayout{(@pointer)(tls.start), tls.filesz, tls.memsz, tls.align}
+  end
+end
+
+local function setup_tls(host: HostRef): cint
+  local tls = &host.tls
+  if tls.filesz > tls.memsz or (tls.filesz > 0 and tls.start == nilptr) then return -22 end
+  local align: csize = tls.align
+  if align ~= 0 and (align & (align - 1)) ~= 0 then return -22 end
+  if align < 16 then align = 16 end
+  -- Local-exec TLS precedes the x86-64 thread pointer. Reserve slack to
+  -- round it up and 64 bytes for the self pointer and Nelibc thread slots.
+  local max = ~0_csize
+  if tls.memsz > max - (align - 1) then return -12 end
+  local rounded: csize = (tls.memsz + align - 1) & ~(align - 1)
+  if rounded > max - align - 64 then return -12 end
+  local length: csize = rounded + align + 64
+  local page_align: csize = align
+  if page_align < 4096 then page_align = 4096 end
+  local mapping = host.memory_reserve(host.context, length, page_align)
+  if mapping == nilptr then return -12 end
+
+  local tp: csize = ((@usize)(mapping) + rounded + align - 1) & ~(align - 1)
+  local image = (@Bytes)(tp - rounded)
+  local source = (@*const [0]byte)(tls.start)
+  for i: csize = 0, < tls.filesz do image[i] = source[i] end
+  for i: csize = tls.filesz, < rounded + 64 do image[i] = 0 end
+  $(@*pointer)(tp) = (@pointer)(tp)
+  local rc = host.thread_area_set(host.context, (@pointer)(tp))
+  if rc ~= 0 then
+    if host.memory_release ~= nilptr then host.memory_release(host.context, mapping, length) end
+    return rc
+  end
+  area = (@pointer)(tp)
+  return 0
+end
+
+local function nelibc_host_boot(host: HostRef): cint <cexport, codename 'nelibc_host_boot'>
+  if host == nilptr or host.console_write == nilptr or host.memory_reserve == nilptr or
+      host.thread_area_set == nilptr or host.exit == nilptr then return -22 end
+  -- Callbacks may inspect the table during boot. Restore the previous
+  -- binding on failure so no caller is left pointing at an invalid table.
+  local previous, old_env = bound, environ
+  bound = host
+  environ = host.environment
+  if environ == nilptr then environ = (@Vector)(&empty) end
+  local rc = setup_tls(host)
+  if rc ~= 0 then
+    bound, environ = previous, old_env
+    return rc
+  end
+  nelibc_stdio_init()
+  return 0
+end
+
+local function nelibc_host_run(host: HostRef, main: Main, argc: cint, argv: Vector): void
+    <cexport, codename 'nelibc_host_run'>
+  if nelibc_host_boot(host) ~= 0 then
+    if host ~= nilptr and host.exit ~= nilptr then host.exit(host.context, NELIBC_HOST_EXIT_BOOT) end
+    while true do end
+  end
+  if argv == nilptr then
+    argv = (@Vector)(&no_arguments)
+    argc = 0
+  end
+  program_invocation_name = nilptr
+  if argc > 0 then program_invocation_name = argv[0] end
+  program_invocation_short_name = program_invocation_name
+  if program_invocation_name ~= nilptr then
+    local slash = strrchr(program_invocation_name, 47)
+    if slash ~= nilptr then program_invocation_short_name = (@Text)(&slash[1]) end
+  end
+  exit(main(argc, argv, environ))
+  while true do end
+end

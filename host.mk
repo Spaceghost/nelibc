@@ -7,12 +7,12 @@ HOST_LINK_FLAGS := -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-s
 
 $(OUT)/host-syscall-zig.o: src/host/syscall_host.c include/nelibc_host.h | $(OUT)
 	$(ZIG) cc $(ZIGFLAGS) $(HOST_CFLAGS) -c $< -o $@
-$(OUT)/host-boot-zig.o: src/host/boot_host.c include/nelibc_host.h | $(OUT)
-	$(ZIG) cc $(ZIGFLAGS) $(HOST_CFLAGS) -c $< -o $@
+$(OUT)/host-boot-zig.o: src/host/boot_host.nelua src/host/host_types.nelua include/nelibc_host.h host.mk | $(OUT)
+	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='$(HOST_CFLAGS)' -o $@ $<
 $(OUT)/host-syscall-gcc.o: src/host/syscall_host.c include/nelibc_host.h | $(OUT)
 	gcc $(HOST_CFLAGS) -fno-tree-loop-distribute-patterns -c $< -o $@
-$(OUT)/host-boot-gcc.o: src/host/boot_host.c include/nelibc_host.h | $(OUT)
-	gcc $(HOST_CFLAGS) -fno-tree-loop-distribute-patterns -c $< -o $@
+$(OUT)/host-boot-gcc.o: src/host/boot_host.nelua src/host/host_types.nelua include/nelibc_host.h host.mk | $(OUT)
+	$(NELUA) -B -r --cc 'gcc' --cflags='$(HOST_CFLAGS) -fno-tree-loop-distribute-patterns' -o $@ $<
 
 # The environment adapter, compiled for the host archive without
 # nelibc_thread_detached_exit: that helper unmaps its own stack and leaves
@@ -99,7 +99,16 @@ host-smoke-gcc: $(OUT)/libnelibc-host-gcc.a tools/host_smoke.c tools/host_linux.
 	gcc $(HOST_LINK_FLAGS) -fno-tree-loop-distribute-patterns tools/host_smoke.c tools/host_linux.c $(OUT)/libnelibc-host-gcc.a -o $(OUT)/host-smoke-gcc
 	$(call host-smoke-run,gcc)
 
-host-matrix: host-check-zig host-check-gcc host-smoke-zig host-smoke-gcc
+# Run the failure cases inside a successfully booted host. Validate TLS
+# size checks, the image and control block, and failed binding cleanup.
+.PHONY: host-boot-check-zig host-boot-check-gcc
+host-boot-check-gcc: private BOOT_EXTRA := -fno-tree-loop-distribute-patterns
+host-boot-check-zig host-boot-check-gcc: host-boot-check-%: $(OUT)/libnelibc-host-%.a tools/host_boot_probe.nelua src/host/host_types.nelua tools/host_linux.c
+	$(NELUA) -B -r --cc '$(STDIO_CC_$*)' --cflags='$(HOST_CFLAGS) $(BOOT_EXTRA)' -o $(OUT)/$@.o tools/host_boot_probe.nelua
+	$(STDIO_CC_$*) $(HOST_LINK_FLAGS) $(BOOT_EXTRA) $(OUT)/$@.o tools/host_linux.c $< -o $(OUT)/$@
+	$(OUT)/$@
+
+host-matrix: host-check-zig host-check-gcc host-smoke-zig host-smoke-gcc host-boot-check-zig host-boot-check-gcc
 
 # Link any Bend-emitted C file, unmodified, against the host profile and run
 # it under the Linux host:

@@ -49,6 +49,12 @@ shape of Drift's `drift_hw`, so one platform layer can supply both.
 
 `nelibc_host_boot(host)` binds the table, builds the initial thread's TLS block
 from the template, installs the thread pointer, and initializes stdio.
+`src/host/boot_host.nelua` checks the TLS template before reserving memory.
+A missing nonempty image, a file size larger than the memory size or an
+invalid alignment returns `-EINVAL`. An unrepresentable reservation returns
+`-ENOMEM`. If `thread_area_set` fails, boot restores the previous binding
+and calls `memory_release` when available. The two `host-boot-check-*`
+targets exercise these paths as part of `make host-matrix`.
 `nelibc_host_run(host, main, argc, argv)` does that and then runs `main`
 through the libc `exit`, so `atexit` handlers run and stdio flushes before
 `host->exit`.
