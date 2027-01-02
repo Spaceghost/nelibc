@@ -3,16 +3,17 @@
 
 local function malloc(size: csize): pointer <cimport> end
 
-local function nelibc_tcc_memcpy(dest: pointer, src: *const void, n: csize): pointer <cimport> end
-## if ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang or ccinfo.is_tcc) then
-local function nelibc_x86_64_rep_memcpy(dest: pointer, src: *const void, n: csize): pointer <cimport> end
+## if ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang) then
 local function nelibc_x86_64_sse_memcpy(dest: pointer, src: *const void, n: csize): pointer <cimport> end
 ## end
 local function nelibc_tcc_sse_memccpy(dest: pointer, src: *const void, value: cint, n: csize): pointer <cimport> end
 local function nelibc_tcc_sse_memmove(dest: pointer, src: *const void, n: csize): pointer <cimport> end
 local function nelibc_tcc_memmove_512(dest: pointer, src: *const void, n: csize): pointer <cimport> end
 local function nelibc_x86_64_sse_memmove(dest: pointer, src: *const void, n: csize): pointer <cimport> end
-local function nelibc_tcc_memset(dest: pointer, value: cint, n: csize): pointer <cimport> end
+## if ccinfo.is_tcc and ccinfo.is_x86_64 then
+local function nelibc_tcc_sse_memset(dest: pointer, value: cint, n: csize): pointer <cimport> end
+local function nelibc_x86_64_rep_memset(dest: pointer, value: cint, n: csize): pointer <cimport> end
+## end
 local function towlower(value: cwchar_t): cwchar_t <cimport> end
 local function towlower_l(value: cwchar_t, locale: pointer): cwchar_t <cimport> end
 local function wcwidth(value: cwchar_t): cint <cimport> end
@@ -32,13 +33,6 @@ local function nelibc_tcc_sse_memrchr(src: *const void, value: cint, n: csize): 
 local function memcpy(dest: pointer, src: *const void, n: csize): pointer <cimport> end
 ## else
 local function memcpy(dest: pointer, src: *const void, n: csize): pointer <cexport, codename 'memcpy'>
-  ## if ccinfo.is_tcc then
-  ## if ccinfo.is_x86_64 then
-  return nelibc_x86_64_rep_memcpy(dest, src, n)
-  ## else
-  return nelibc_tcc_memcpy(dest, src, n)
-  ## end
-  ## else
   ## if ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang) then
   return nelibc_x86_64_sse_memcpy(dest, src, n)
   ## else
@@ -137,7 +131,6 @@ local function memcpy(dest: pointer, src: *const void, n: csize): pointer <cexpo
     d[i] = s[i]
     i = i + 1
   end
-  ## end
   ## end
   return dest
 end
@@ -481,10 +474,11 @@ local function bcopy(source: *const void, dest: pointer, n: csize): void <cexpor
 end
 
 local function memset(dest: pointer, value: cint, n: csize): pointer <cexport, codename 'memset'>
-  ## if ccinfo.is_tcc then
-  return nelibc_tcc_memset(dest, value, n)
-  ## else
-  ## if ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang) then
+  ## if ccinfo.is_tcc and ccinfo.is_x86_64 then
+  -- Avoid the setup cost of rep stosb on short fills.
+  if n <= 256 then return nelibc_tcc_sse_memset(dest, value, n) end
+  return nelibc_x86_64_rep_memset(dest, value, n)
+  ## elseif ccinfo.is_x86_64 and (ccinfo.is_gcc or ccinfo.is_clang) then
   return nelibc_x86_64_sse_memset(dest, value, n)
   ## else
   local d: *[0]byte = (@*[0]byte)(dest)
@@ -506,7 +500,6 @@ local function memset(dest: pointer, value: cint, n: csize): pointer <cexport, c
     i = i + 1
   end
   return dest
-  ## end
   ## end
 end
 

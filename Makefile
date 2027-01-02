@@ -747,7 +747,7 @@ float-diff-zig-musl: zig-musl
 
 float-diff-tcc: tcc
 	$(TCC) -Iinclude -fno-builtin tools/float_diff.c -o $(OUT)/float-diff-host-tcc
-	$(TCC) -Iinclude -fno-builtin tools/float_diff.c $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-float-tcc.o $(OUT)/errno-host-tcc.o -o $(OUT)/float-diff-nelibc-tcc
+	$(TCC) -Iinclude -fno-builtin tools/float_diff.c $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-float-tcc.o $(OUT)/errno-host-tcc.o -o $(OUT)/float-diff-nelibc-tcc
 	$(OUT)/float-diff-host-tcc > $(OUT)/float-diff-host-tcc.csv
 	$(OUT)/float-diff-nelibc-tcc > $(OUT)/float-diff-nelibc-tcc.csv
 	cmp $(OUT)/float-diff-host-tcc.csv $(OUT)/float-diff-nelibc-tcc.csv && echo 'floating-point conversion cases passed (TinyCC/glibc)'
@@ -769,7 +769,7 @@ float-radix-smoke-zig-musl: zig-musl
 	$(OUT)/float-radix-smoke-zig-musl
 
 float-radix-smoke-tcc: tcc
-	$(TCC) -Iinclude -fno-builtin tools/float_radix_smoke.c $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-float-tcc.o $(OUT)/errno-host-tcc.o -o $(OUT)/float-radix-smoke-tcc
+	$(TCC) -Iinclude -fno-builtin tools/float_radix_smoke.c $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-float-tcc.o $(OUT)/errno-host-tcc.o -o $(OUT)/float-radix-smoke-tcc
 	$(OUT)/float-radix-smoke-tcc
 
 
@@ -796,7 +796,7 @@ float-divide-precheck-zig-musl: zig-musl $(OUT)/stdlib_float_divide_test.nelua
 
 float-divide-precheck-tcc: tcc $(OUT)/stdlib_float_divide_test.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/stdlib-float-divide-test-tcc.o $(OUT)/stdlib_float_divide_test.nelua
-	$(TCC) -Iinclude -fno-builtin tools/float_divide_precheck_test.c $(OUT)/stdlib-float-divide-test-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/errno-host-tcc.o -o $(OUT)/float-divide-precheck-tcc
+	$(TCC) -Iinclude -fno-builtin tools/float_divide_precheck_test.c $(OUT)/stdlib-float-divide-test-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/errno-host-tcc.o -o $(OUT)/float-divide-precheck-tcc
 	$(OUT)/float-divide-precheck-tcc
 
 float-divide-precheck-matrix: float-divide-precheck-zig float-divide-precheck-gcc float-divide-precheck-zig-musl float-divide-precheck-tcc
@@ -1001,7 +1001,7 @@ $(OUT)/libnelibc-tcc.a: Makefile tcc $(call shared-objs,tcc) $(OUT)/search-linea
 	$(ZIG) cc $(ZIGFLAGS) -pthread -Iinclude -fno-builtin -fno-sanitize=all -DNELIBC_WITH_UNISTD -DNELIBC_USE_GLIBC_CANCEL_WRAPPERS -DNELIBC_ALLOCATOR_FASTPATH_SAFE -c src/environment_adapter.c -o $(OUT)/environment-adapter-tcc.o
 	$(TCC) -Iinclude -fno-builtin -c src/credential_adapter.c -o $(OUT)/credential-adapter-tcc.o
 	rm -f $@
-	$(AR) rcs $@ $(call hybrid-stdio-objs,tcc) $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-tcc.o $(call shared-objs,tcc) $(OUT)/pty-tcc.o $(OUT)/search-linear-tcc.o $(OUT)/strerror-r-hybrid-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-tcc.o $(OUT)/stdlib-tcc.o $(OUT)/stdlib-float-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-tcc.o $(OUT)/alloc-hybrid-adapter-tcc.o $(OUT)/alloc-hybrid-exports-tcc.o $(OUT)/calloc-hybrid-tcc.o $(OUT)/aligned-alloc-hybrid-tcc.o $(OUT)/posix-memalign-hybrid-tcc.o $(OUT)/atexit-hybrid-tcc.o $(OUT)/rewind-hybrid-tcc.o $(OUT)/fdopen-hybrid-tcc.o $(OUT)/tmpfile-hybrid-tcc.o $(OUT)/stdio-seek-hybrid-tcc.o $(OUT)/stdio-file-lock-hybrid-tcc.o $(OUT)/stdio-fpos-hybrid-tcc.o $(OUT)/stdio-setvbuf-hybrid-tcc.o $(OUT)/stdio-buffer-extras-hybrid-tcc.o $(OUT)/open-memstream-hybrid-tcc.o $(OUT)/fmemopen-hybrid-tcc.o $(OUT)/fopen-hybrid-tcc.o $(OUT)/credential-adapter-tcc.o $(OUT)/stdio-hybrid-tcc.o $(OUT)/fclose-hybrid-tcc.o $(OUT)/alloc-tcc.o $(OUT)/unistd-tcc.o $(OUT)/sys-linux-x86_64-tcc.o $(OUT)/sys-linux-x86_64-tcc-asm.o $(OUT)/sys-ops-tcc.o
+	$(AR) rcs $@ $(call hybrid-stdio-objs,tcc) $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-tcc.o $(call shared-objs,tcc) $(OUT)/pty-tcc.o $(OUT)/search-linear-tcc.o $(OUT)/strerror-r-hybrid-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-tcc.o $(OUT)/stdlib-tcc.o $(OUT)/stdlib-float-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-tcc.o $(OUT)/alloc-hybrid-adapter-tcc.o $(OUT)/alloc-hybrid-exports-tcc.o $(OUT)/calloc-hybrid-tcc.o $(OUT)/aligned-alloc-hybrid-tcc.o $(OUT)/posix-memalign-hybrid-tcc.o $(OUT)/atexit-hybrid-tcc.o $(OUT)/rewind-hybrid-tcc.o $(OUT)/fdopen-hybrid-tcc.o $(OUT)/tmpfile-hybrid-tcc.o $(OUT)/stdio-seek-hybrid-tcc.o $(OUT)/stdio-file-lock-hybrid-tcc.o $(OUT)/stdio-fpos-hybrid-tcc.o $(OUT)/stdio-setvbuf-hybrid-tcc.o $(OUT)/stdio-buffer-extras-hybrid-tcc.o $(OUT)/open-memstream-hybrid-tcc.o $(OUT)/fmemopen-hybrid-tcc.o $(OUT)/fopen-hybrid-tcc.o $(OUT)/credential-adapter-tcc.o $(OUT)/stdio-hybrid-tcc.o $(OUT)/fclose-hybrid-tcc.o $(OUT)/alloc-tcc.o $(OUT)/unistd-tcc.o $(OUT)/sys-linux-x86_64-tcc.o $(OUT)/sys-linux-x86_64-tcc-asm.o $(OUT)/sys-ops-tcc.o
 	$(AR) rcs $@ $(OUT)/math-core-tcc.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
@@ -1587,7 +1587,7 @@ int-diff-tcc: tcc
 	$(TCC) -Iinclude -fno-builtin tools/int_diff.c -o $(OUT)/int-diff-host-tcc
 	$(TCC) -Iinclude -fno-builtin -c tools/int_diff.c -o $(OUT)/int-diff-nelibc-tcc.o
 	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin -c src/environment_adapter.c -o $(OUT)/environment-adapter-int-diff-tcc.o
-	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin $(OUT)/int-diff-nelibc-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-int-diff-tcc.o $(TCC_LIBTCC1) -o $(OUT)/int-diff-nelibc-tcc
+	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin $(OUT)/int-diff-nelibc-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-int-diff-tcc.o $(TCC_LIBTCC1) -o $(OUT)/int-diff-nelibc-tcc
 	$(OUT)/int-diff-host-tcc > $(OUT)/int-diff-host-tcc.csv
 	$(OUT)/int-diff-nelibc-tcc > $(OUT)/int-diff-nelibc-tcc.csv
 	cmp $(OUT)/int-diff-host-tcc.csv $(OUT)/int-diff-nelibc-tcc.csv && echo '1209 integer conversion cases passed (TinyCC/glibc)'
@@ -1699,7 +1699,7 @@ wide-int-diff-tcc: tcc
 	$(TCC) -Iinclude -fno-builtin tools/wide_int_diff.c -o $(OUT)/wide-int-diff-host-tcc
 	$(TCC) -Iinclude -fno-builtin -c tools/wide_int_diff.c -o $(OUT)/wide-int-diff-nelibc-tcc.o
 	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin -c src/environment_adapter.c -o $(OUT)/environment-adapter-wide-int-tcc.o
-	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin $(OUT)/wide-int-diff-nelibc-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-wide-int-tcc.o $(TCC_LIBTCC1) -o $(OUT)/wide-int-diff-nelibc-tcc
+	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin $(OUT)/wide-int-diff-nelibc-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-wide-int-tcc.o $(TCC_LIBTCC1) -o $(OUT)/wide-int-diff-nelibc-tcc
 	$(OUT)/wide-int-diff-host-tcc > $(OUT)/wide-int-diff-host-tcc.csv
 	$(OUT)/wide-int-diff-nelibc-tcc > $(OUT)/wide-int-diff-nelibc-tcc.csv
 	cmp $(OUT)/wide-int-diff-host-tcc.csv $(OUT)/wide-int-diff-nelibc-tcc.csv && echo '1210 wide integer conversion cases passed (TinyCC/glibc)'
@@ -1731,7 +1731,7 @@ wide-string-diff-tcc: tcc
 	$(TCC) -Iinclude -fno-builtin tools/wide_string_diff.c -o $(OUT)/wide-string-diff-host-tcc
 	$(TCC) -Iinclude -fno-builtin -c tools/wide_string_diff.c -o $(OUT)/wide-string-diff-nelibc-tcc.o
 	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin -c src/environment_adapter.c -o $(OUT)/environment-adapter-wide-string-tcc.o
-	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin $(OUT)/wide-string-diff-nelibc-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-wide-string-tcc.o $(TCC_LIBTCC1) -o $(OUT)/wide-string-diff-nelibc-tcc
+	$(ZIG) cc $(ZIGFLAGS) -Iinclude -fno-builtin $(OUT)/wide-string-diff-nelibc-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-wide-string-tcc.o $(TCC_LIBTCC1) -o $(OUT)/wide-string-diff-nelibc-tcc
 	$(OUT)/wide-string-diff-host-tcc > $(OUT)/wide-string-diff-host-tcc.csv
 	$(OUT)/wide-string-diff-nelibc-tcc > $(OUT)/wide-string-diff-nelibc-tcc.csv
 	cmp $(OUT)/wide-string-diff-host-tcc.csv $(OUT)/wide-string-diff-nelibc-tcc.csv && echo '256 wide string and memory cases passed (TinyCC/glibc)'
@@ -1752,7 +1752,7 @@ collation-diff-zig-musl: zig-musl
 
 collation-diff-tcc: tcc
 	$(TCC) -pthread -Iinclude -fno-builtin -c tools/collation_diff.c -o $(OUT)/collation-diff-tcc.o
-	$(ZIG) cc $(ZIGFLAGS) -pthread -Iinclude -fno-builtin $(OUT)/collation-diff-tcc.o $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/errno-host-tcc.o $(TCC_LIBTCC1) -o $(OUT)/collation-diff-tcc
+	$(ZIG) cc $(ZIGFLAGS) -pthread -Iinclude -fno-builtin $(OUT)/collation-diff-tcc.o $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/errno-host-tcc.o $(TCC_LIBTCC1) -o $(OUT)/collation-diff-tcc
 	$(OUT)/collation-diff-tcc --global C
 
 collation-diff-matrix: collation-diff-zig collation-diff-gcc collation-diff-zig-musl collation-diff-tcc
@@ -1777,7 +1777,7 @@ collation-shootout-zig-musl: zig-musl
 
 collation-shootout-tcc: tcc
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-O2 -fno-builtin' -o $(OUT)/string-collation-tcc.o src/string.nelua
-	$(TCC) -pthread -O2 -Iinclude -fno-builtin -DNELIBC_ALLOCATOR_FASTPATH_SAFE -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' tools/collation_bench.c $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-collation-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o -o $(OUT)/collation-shootout-tcc
+	$(TCC) -pthread -O2 -Iinclude -fno-builtin -DNELIBC_ALLOCATOR_FASTPATH_SAFE -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' tools/collation_bench.c $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-collation-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o -o $(OUT)/collation-shootout-tcc
 	$(OUT)/collation-shootout-tcc $(COLLATION_LOCALE) > $(OUT)/collation-shootout-tcc.csv
 	cat $(OUT)/collation-shootout-tcc.csv
 
@@ -1830,7 +1830,7 @@ float-shootout-zig-musl: zig-musl
 
 float-shootout-tcc: tcc
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-O2 -fno-builtin' -o $(OUT)/stdlib-float-bench-tcc.o src/stdlib_float.nelua
-	$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' tools/float_bench.c $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-float-bench-tcc.o $(OUT)/errno-host-tcc.o -o $(OUT)/float-shootout-tcc
+	$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' tools/float_bench.c $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-float-bench-tcc.o $(OUT)/errno-host-tcc.o -o $(OUT)/float-shootout-tcc
 	$(OUT)/float-shootout-tcc > $(OUT)/float-shootout-tcc.csv
 	cat $(OUT)/float-shootout-tcc.csv
 
@@ -1863,7 +1863,7 @@ float-long-shootout-zig-musl: zig-musl
 
 float-long-shootout-tcc: tcc
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-O2 -fno-builtin' -o $(OUT)/stdlib-float-bench-tcc.o src/stdlib_float.nelua
-	$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_LONG_DECIMALS -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' tools/float_bench.c $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-float-bench-tcc.o $(OUT)/errno-host-tcc.o -o $(OUT)/float-long-shootout-tcc
+	$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_LONG_DECIMALS -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' tools/float_bench.c $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-float-bench-tcc.o $(OUT)/errno-host-tcc.o -o $(OUT)/float-long-shootout-tcc
 	$(OUT)/float-long-shootout-tcc > $(OUT)/float-long-shootout-tcc.csv
 	cat $(OUT)/float-long-shootout-tcc.csv
 
@@ -1874,7 +1874,7 @@ float-long-shootout-matrix: float-long-shootout-zig float-long-shootout-gcc floa
 float-shootout-tcc-opt: tcc
 	@for opt in 0 1 2 3; do \
 		$(NELUA) -B -r --cc '$(TCC)' --cflags='-O$$opt -fno-builtin' -o $(OUT)/stdlib-float-opt-O$$opt.o src/stdlib_float.nelua || exit; \
-		$(TCC) -O$$opt -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC -O'$$opt'"' -DBENCH_LIBC='"glibc"' tools/float_bench.c $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-float-opt-O$$opt.o $(OUT)/errno-host-tcc.o -o $(OUT)/float-shootout-opt-O$$opt || exit; \
+		$(TCC) -O$$opt -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC -O'$$opt'"' -DBENCH_LIBC='"glibc"' tools/float_bench.c $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-float-opt-O$$opt.o $(OUT)/errno-host-tcc.o -o $(OUT)/float-shootout-opt-O$$opt || exit; \
 		$(OUT)/float-shootout-opt-O$$opt > $(OUT)/float-shootout-opt-O$$opt.csv || exit; \
 	done
 	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/float-shootout-opt-O0.csv $(OUT)/float-shootout-opt-O1.csv $(OUT)/float-shootout-opt-O2.csv $(OUT)/float-shootout-opt-O3.csv > $(OUT)/float-shootout-tcc-opt.csv
@@ -1913,7 +1913,7 @@ int-shootout-zig-musl: zig-musl
 int-shootout-tcc: tcc
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-O2 -fno-builtin' -o $(OUT)/stdlib-int-bench-tcc.o src/stdlib.nelua
 	$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/int_bench.c -o $(OUT)/int-shootout-host-tcc
-	$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/int_bench.c $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-int-bench-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-smoke-tcc.o -o $(OUT)/int-shootout-nelibc-tcc
+	$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/int_bench.c $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/stdlib-int-bench-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-smoke-tcc.o -o $(OUT)/int-shootout-nelibc-tcc
 	$(OUT)/int-shootout-host-tcc > $(OUT)/int-shootout-host-tcc.csv
 	$(OUT)/int-shootout-nelibc-tcc > $(OUT)/int-shootout-nelibc-tcc.csv
 	{ cat $(OUT)/int-shootout-host-tcc.csv; tail -n +2 $(OUT)/int-shootout-nelibc-tcc.csv; } > $(OUT)/int-shootout-tcc.csv
@@ -2020,14 +2020,13 @@ alloc-shootout-zig-musl: $(OUT) $(OUT)/alloc-hybrid-adapter-zig-musl.o $(OUT)/me
 
 alloc-shootout-tcc: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/libnelibc-tcc.a
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-O2 -fno-builtin' -o $(OUT)/memory-bench-tcc.o src/memory.nelua
-	$(TCC) -c -fno-builtin src/memory_tcc_x86_64.c -o $(OUT)/memory-tcc-helper-bench.o
 	$(ZIG) cc $(ZIGFLAGS) -c -DNELIBC_TCC_PUBLIC_MEMCPY src/memory_x86_64.S -o $(OUT)/memory-tcc-simd-bench.o
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-O2 -fno-builtin' -o $(OUT)/alloc-bench-tcc.o src/alloc.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-O2 -fno-builtin' -o $(OUT)/sys-linux-x86_64-bench-tcc.o src/sys/linux_x86_64.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-O2 -fno-builtin' -o $(OUT)/errno-host-bench-tcc.o src/errno/host.nelua
 	$(ZIG) cc $(ZIGFLAGS) -c src/sys/linux_x86_64.S -o $(OUT)/sys-linux-x86_64-bench-tcc-asm.o
 	$(call linux-ops,tcc,$(OUT)/sys-ops-bench-tcc.o)
-	$(TCC) -O2 -Iinclude -fno-builtin -DNELIBC_ALLOCATOR_FASTPATH_SAFE -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DNELIBC_BENCH_GLIBC tools/alloc_bench.c $(OUT)/alloc-bench-tcc.o $(OUT)/memory-bench-tcc.o $(OUT)/memory-tcc-helper-bench.o $(OUT)/memory-tcc-simd-bench.o $(OUT)/sys-linux-x86_64-bench-tcc.o $(OUT)/sys-linux-x86_64-bench-tcc-asm.o $(OUT)/sys-ops-bench-tcc.o $(OUT)/errno-host-bench-tcc.o $(OUT)/libnelibc-tcc.a -o $(OUT)/alloc-shootout-tcc
+	$(TCC) -O2 -Iinclude -fno-builtin -DNELIBC_ALLOCATOR_FASTPATH_SAFE -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DNELIBC_BENCH_GLIBC tools/alloc_bench.c $(OUT)/alloc-bench-tcc.o $(OUT)/memory-bench-tcc.o $(OUT)/memory-tcc-simd-bench.o $(OUT)/sys-linux-x86_64-bench-tcc.o $(OUT)/sys-linux-x86_64-bench-tcc-asm.o $(OUT)/sys-ops-bench-tcc.o $(OUT)/errno-host-bench-tcc.o $(OUT)/libnelibc-tcc.a -o $(OUT)/alloc-shootout-tcc
 	$(OUT)/alloc-shootout-tcc > $(OUT)/alloc-shootout-tcc.csv
 	cat $(OUT)/alloc-shootout-tcc.csv
 
@@ -2056,7 +2055,7 @@ alloc-thread-shootout-zig-musl: alloc-shootout-zig-musl
 	cat $(OUT)/alloc-thread-shootout-zig-musl.csv
 
 alloc-thread-shootout-tcc: alloc-shootout-tcc
-	$(TCC) -pthread -O2 -Iinclude -fno-builtin -DNELIBC_ALLOCATOR_FASTPATH_SAFE -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' tools/alloc_thread_bench.c $(OUT)/alloc-bench-tcc.o $(OUT)/memory-bench-tcc.o $(OUT)/memory-tcc-helper-bench.o $(OUT)/memory-tcc-simd-bench.o $(OUT)/sys-linux-x86_64-bench-tcc.o $(OUT)/sys-linux-x86_64-bench-tcc-asm.o $(OUT)/sys-ops-bench-tcc.o $(OUT)/errno-host-bench-tcc.o src/environment_adapter.c -o $(OUT)/alloc-thread-shootout-tcc
+	$(TCC) -pthread -O2 -Iinclude -fno-builtin -DNELIBC_ALLOCATOR_FASTPATH_SAFE -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' tools/alloc_thread_bench.c $(OUT)/alloc-bench-tcc.o $(OUT)/memory-bench-tcc.o $(OUT)/memory-tcc-simd-bench.o $(OUT)/sys-linux-x86_64-bench-tcc.o $(OUT)/sys-linux-x86_64-bench-tcc-asm.o $(OUT)/sys-ops-bench-tcc.o $(OUT)/errno-host-bench-tcc.o src/environment_adapter.c -o $(OUT)/alloc-thread-shootout-tcc
 	$(OUT)/alloc-thread-shootout-tcc > $(OUT)/alloc-thread-shootout-tcc.csv
 	cat $(OUT)/alloc-thread-shootout-tcc.csv
 
@@ -2369,7 +2368,6 @@ $(OUT)/sys-ops-tcc.o: src/sys/linux_x86_64_ops.nelua src/sys/linux_numbers.nelua
 tcc: $(OUT) $(OUT)/stdio-host-adapter-tcc.o $(OUT)/alloc-hybrid-adapter-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/alloc-tcc.o $(OUT)/sys-linux-x86_64-tcc.o $(OUT)/sys-linux-x86_64-tcc-asm.o $(OUT)/sys-ops-tcc.o
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/string-tcc.o $(SOURCE)
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/memory-tcc.o src/memory.nelua
-	$(TCC) -c -fno-builtin src/memory_tcc_x86_64.c -o $(OUT)/memory-tcc-helper.o
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin -o $(OUT)/ctype-tcc.o src/ctype.nelua
 	$(NELUA) --print-code -r -D NELIBC_QSORT_HOLE_SIFT=true src/stdlib.nelua > $(OUT)/stdlib-tcc-generated.c
 	$(ZIG) cc $(ZIGFLAGS) -O2 -fno-builtin -Iinclude -fno-sanitize=all -c $(OUT)/stdlib-tcc-generated.c -o $(OUT)/stdlib-tcc.o
@@ -2381,11 +2379,11 @@ tcc: $(OUT) $(OUT)/stdio-host-adapter-tcc.o $(OUT)/alloc-hybrid-adapter-tcc.o $(
 	# TinyCC lacks C TLS; compile the adapter used by TCC smoke programs with Zig cc.
 	$(ZIG) cc $(ZIGFLAGS) -pthread -Iinclude -fno-builtin -fno-sanitize=all -c src/environment_adapter.c -o $(OUT)/environment-adapter-smoke-tcc.o
 	$(TCC) -fno-builtin tools/memory_tcc_diff.c $(OUT)/memory-tcc-simd.o -o $(OUT)/memory-tcc-diff
-	$(TCC) -Iinclude -fno-builtin tools/memory_diff.c $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o -o $(OUT)/memory-diff-tcc
+	$(TCC) -Iinclude -fno-builtin tools/memory_diff.c $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o -o $(OUT)/memory-diff-tcc
 	$(TCC) -pthread -Iinclude -fno-builtin -c tools/abi_smoke.c -o $(OUT)/abi-smoke-tcc.o
-	$(ZIG) cc $(ZIGFLAGS) -pthread -Iinclude -fno-builtin $(OUT)/abi-smoke-tcc.o $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-tcc.o $(OUT)/stdlib-tcc.o $(OUT)/stdlib-float-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-smoke-tcc.o -o $(OUT)/abi-smoke-tcc
+	$(ZIG) cc $(ZIGFLAGS) -pthread -Iinclude -fno-builtin $(OUT)/abi-smoke-tcc.o $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-tcc.o $(OUT)/stdlib-tcc.o $(OUT)/stdlib-float-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/environment-adapter-smoke-tcc.o -o $(OUT)/abi-smoke-tcc
 	$(TCC) -Iinclude -fno-builtin -c tools/lib_stdio_smoke.c -o $(OUT)/lib-stdio-smoke-tcc.o
-	$(ZIG) cc $(ZIGFLAGS) -pthread -Iinclude -fno-builtin $(OUT)/lib-stdio-smoke-tcc.o $(OUT)/stdio-host-adapter-tcc.o $(OUT)/alloc-hybrid-adapter-tcc.o $(OUT)/environment-adapter-smoke-tcc.o $(OUT)/stdio-hybrid-tcc.o $(OUT)/open-memstream-hybrid-tcc.o $(OUT)/fmemopen-hybrid-tcc.o $(OUT)/alloc-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/errno-host-tcc.o $(OUT)/sys-linux-x86_64-tcc.o $(OUT)/sys-linux-x86_64-tcc-asm.o $(OUT)/sys-ops-tcc.o -o $(OUT)/stdio-smoke-tcc
+	$(ZIG) cc $(ZIGFLAGS) -pthread -Iinclude -fno-builtin $(OUT)/lib-stdio-smoke-tcc.o $(OUT)/stdio-host-adapter-tcc.o $(OUT)/alloc-hybrid-adapter-tcc.o $(OUT)/environment-adapter-smoke-tcc.o $(OUT)/stdio-hybrid-tcc.o $(OUT)/open-memstream-hybrid-tcc.o $(OUT)/fmemopen-hybrid-tcc.o $(OUT)/alloc-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/errno-host-tcc.o $(OUT)/sys-linux-x86_64-tcc.o $(OUT)/sys-linux-x86_64-tcc-asm.o $(OUT)/sys-ops-tcc.o -o $(OUT)/stdio-smoke-tcc
 
 smoke-tcc: tcc
 	$(OUT)/memory-tcc-diff
@@ -2446,10 +2444,9 @@ shootout-musl-gcc: bench-musl-gcc
 
 bench-tcc: $(OUT)
 	@$(NELUA) -B -r --cc '$(TCC)' --cflags='-O2 -fno-builtin' -o $(OUT)/memory-bench-tcc.o src/memory.nelua
-	@$(TCC) -O2 -c -fno-builtin src/memory_tcc_x86_64.c -o $(OUT)/memory-bench-tcc-helper.o
 	@$(ZIG) cc $(ZIGFLAGS) -c -DNELIBC_TCC_PUBLIC_MEMCPY src/memory_x86_64.S -o $(OUT)/memory-bench-tcc-simd.o
 	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"libc"' tools/mem_bench.c -o $(OUT)/mem-bench-tcc-libc
-	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/mem_bench.c $(OUT)/memory-bench-tcc.o $(OUT)/memory-bench-tcc-helper.o $(OUT)/memory-bench-tcc-simd.o -o $(OUT)/mem-bench-tcc-nelibc
+	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/mem_bench.c $(OUT)/memory-bench-tcc.o $(OUT)/memory-bench-tcc-simd.o -o $(OUT)/mem-bench-tcc-nelibc
 
 shootout-tcc: bench-tcc
 	@$(OUT)/mem-bench-tcc-libc > $(OUT)/mem-shootout-tcc-libc.csv
@@ -2459,7 +2456,7 @@ shootout-tcc: bench-tcc
 
 shootout-tcc-memcpy-variants: bench-tcc
 	@$(ZIG) cc $(ZIGFLAGS) -c -DNELIBC_TCC_PUBLIC_MEMCPY -DNELIBC_TCC_MEMCPY_REP_ONLY src/memory_x86_64.S -o $(OUT)/memory-tcc-repmovsb-baseline.o
-	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc-repmovsb-baseline"' tools/mem_bench.c $(OUT)/memory-bench-tcc.o $(OUT)/memory-bench-tcc-helper.o $(OUT)/memory-tcc-repmovsb-baseline.o -o $(OUT)/mem-bench-tcc-repmovsb-baseline
+	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc-repmovsb-baseline"' tools/mem_bench.c $(OUT)/memory-bench-tcc.o $(OUT)/memory-tcc-repmovsb-baseline.o -o $(OUT)/mem-bench-tcc-repmovsb-baseline
 	@$(OUT)/mem-bench-tcc-libc > $(OUT)/mem-shootout-tcc-memcpy-libc.csv
 	@$(OUT)/mem-bench-tcc-nelibc > $(OUT)/mem-shootout-tcc-memcpy-sse64.csv
 	@$(OUT)/mem-bench-tcc-repmovsb-baseline > $(OUT)/mem-shootout-tcc-memcpy-repmovsb.csv
@@ -2500,10 +2497,9 @@ memcmp-shootout-zig-musl: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/memory-x86_6
 
 memcmp-shootout-tcc: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/memory-x86_64-sse2-baseline.o
 	@$(NELUA) -B -r --cc '$(TCC)' --cflags='-O2 -fno-builtin' -o $(OUT)/memory-memcmp-tcc.o src/memory.nelua
-	@$(TCC) -O2 -c -fno-builtin src/memory_tcc_x86_64.c -o $(OUT)/memory-memcmp-tcc-helper.o
 	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"libc"' tools/memcmp_bench.c -o $(OUT)/memcmp-bench-tcc-libc
-	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc-sse2"' tools/memcmp_bench.c $(OUT)/memory-memcmp-tcc.o $(OUT)/memory-memcmp-tcc-helper.o $(OUT)/memory-x86_64-sse2-baseline.o -o $(OUT)/memcmp-bench-tcc-sse2
-	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/memcmp_bench.c $(OUT)/memory-memcmp-tcc.o $(OUT)/memory-memcmp-tcc-helper.o $(OUT)/memory-x86_64-simd.o -o $(OUT)/memcmp-bench-tcc-nelibc
+	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc-sse2"' tools/memcmp_bench.c $(OUT)/memory-memcmp-tcc.o $(OUT)/memory-x86_64-sse2-baseline.o -o $(OUT)/memcmp-bench-tcc-sse2
+	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/memcmp_bench.c $(OUT)/memory-memcmp-tcc.o $(OUT)/memory-x86_64-simd.o -o $(OUT)/memcmp-bench-tcc-nelibc
 	@$(OUT)/memcmp-bench-tcc-libc > $(OUT)/memcmp-shootout-tcc-libc.csv
 	@$(OUT)/memcmp-bench-tcc-sse2 > $(OUT)/memcmp-shootout-tcc-sse2.csv
 	@$(OUT)/memcmp-bench-tcc-nelibc > $(OUT)/memcmp-shootout-tcc-nelibc.csv
@@ -2553,9 +2549,8 @@ strstr-shootout-zig-musl: $(OUT) $(OUT)/memory-x86_64-simd.o
 strstr-shootout-tcc: $(OUT) $(OUT)/memory-x86_64-simd.o
 	@$(NELUA) -B -r --cc '$(TCC)' --cflags='-O2 -fno-builtin' -o $(OUT)/string-strstr-tcc.o src/string.nelua
 	@$(NELUA) -B -r --cc '$(TCC)' --cflags='-O2 -fno-builtin' -o $(OUT)/memory-strstr-tcc.o src/memory.nelua
-	@$(TCC) -O2 -c -fno-builtin src/memory_tcc_x86_64.c -o $(OUT)/memory-strstr-tcc-helper.o
 	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"libc"' tools/strstr_bench.c -o $(OUT)/strstr-bench-tcc-libc
-	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/strstr_bench.c $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-strstr-tcc.o $(OUT)/memory-strstr-tcc.o $(OUT)/memory-strstr-tcc-helper.o $(OUT)/memory-x86_64-simd.o -o $(OUT)/strstr-bench-tcc-nelibc
+	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/strstr_bench.c $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-strstr-tcc.o $(OUT)/memory-strstr-tcc.o $(OUT)/memory-x86_64-simd.o -o $(OUT)/strstr-bench-tcc-nelibc
 	@$(OUT)/strstr-bench-tcc-libc > $(OUT)/strstr-shootout-tcc-libc.csv
 	@$(OUT)/strstr-bench-tcc-nelibc > $(OUT)/strstr-shootout-tcc-nelibc.csv
 	@{ cat $(OUT)/strstr-shootout-tcc-libc.csv; tail -n +2 $(OUT)/strstr-shootout-tcc-nelibc.csv; } > $(OUT)/strstr-shootout-tcc.csv
@@ -2613,7 +2608,7 @@ strcasecmp-shootout-zig-musl: zig-musl
 strcasecmp-shootout-tcc: tcc
 	@$(NELUA) -B -r --cc '$(TCC)' --cflags='-O2 -fno-builtin' -o $(OUT)/string-strcasecmp-tcc.o src/string.nelua
 	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/strcasecmp_bench.c -o $(OUT)/strcasecmp-bench-tcc-libc
-	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' -DBENCH_NELIBC tools/strcasecmp_bench.c $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-strcasecmp-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o -o $(OUT)/strcasecmp-bench-tcc-nelibc
+	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' -DBENCH_NELIBC tools/strcasecmp_bench.c $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-strcasecmp-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o -o $(OUT)/strcasecmp-bench-tcc-nelibc
 	@$(OUT)/strcasecmp-bench-tcc-libc --exhaustive > $(OUT)/strcasecmp-exhaustive-tcc-libc.csv
 	@$(OUT)/strcasecmp-bench-tcc-nelibc --exhaustive > $(OUT)/strcasecmp-exhaustive-tcc-nelibc.csv
 	@cmp $(OUT)/strcasecmp-exhaustive-tcc-libc.csv $(OUT)/strcasecmp-exhaustive-tcc-nelibc.csv && echo '3,670,016 prefix-pattern byte cases matched (TinyCC/glibc)'
@@ -2647,7 +2642,7 @@ strcasecmp-perf-matrix: strcasecmp-shootout-matrix
 	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/strcasecmp_perf.c -o $(OUT)/strcasecmp-perf-zig-musl-libc
 	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"nelibc"' -DBENCH_NELIBC tools/strcasecmp_perf.c $(OUT)/string-locale-zig-musl.o $(OUT)/string-locale-lock-zig-musl.o $(OUT)/string-strcasecmp-zig-musl.o $(OUT)/memory-zig-musl.o $(OUT)/memory-x86_64-simd.o -o $(OUT)/strcasecmp-perf-zig-musl-nelibc
 	@$(TCC) -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/strcasecmp_perf.c -o $(OUT)/strcasecmp-perf-tcc-libc
-	@$(TCC) -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' -DBENCH_NELIBC tools/strcasecmp_perf.c $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-strcasecmp-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o -o $(OUT)/strcasecmp-perf-tcc-nelibc
+	@$(TCC) -O2 -fno-builtin -Iinclude -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' -DBENCH_NELIBC tools/strcasecmp_perf.c $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-strcasecmp-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o -o $(OUT)/strcasecmp-perf-tcc-nelibc
 	@for row in zig-libc zig-nelibc gcc-libc gcc-nelibc zig-musl-libc zig-musl-nelibc tcc-libc tcc-nelibc; do $(OUT)/strcasecmp-perf-$$row > $(OUT)/strcasecmp-perf-$$row.csv || exit $$?; done
 	@awk 'FNR == 1 && NR > 1 { next } { print }' $(OUT)/strcasecmp-perf-zig-libc.csv $(OUT)/strcasecmp-perf-zig-nelibc.csv $(OUT)/strcasecmp-perf-gcc-libc.csv $(OUT)/strcasecmp-perf-gcc-nelibc.csv $(OUT)/strcasecmp-perf-zig-musl-libc.csv $(OUT)/strcasecmp-perf-zig-musl-nelibc.csv $(OUT)/strcasecmp-perf-tcc-libc.csv $(OUT)/strcasecmp-perf-tcc-nelibc.csv > $(OUT)/strcasecmp-perf-matrix.csv
 	@cat $(OUT)/strcasecmp-perf-matrix.csv
@@ -2682,7 +2677,7 @@ strverscmp-shootout-zig-musl: zig-musl
 strverscmp-shootout-tcc: tcc
 	@$(NELUA) -B -r --cc '$(TCC)' --cflags='-O2 -fno-builtin' -o $(OUT)/string-strverscmp-tcc.o src/string.nelua
 	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/strverscmp_bench.c -o $(OUT)/strverscmp-tcc-libc
-	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/strverscmp_bench.c $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-strverscmp-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o -o $(OUT)/strverscmp-tcc-nelibc
+	@$(TCC) -O2 -Iinclude -fno-builtin -DBENCH_COMPILER='"TinyCC"' -DBENCH_LIBC='"glibc"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/strverscmp_bench.c $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-strverscmp-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o -o $(OUT)/strverscmp-tcc-nelibc
 	@$(OUT)/strverscmp-tcc-libc > $(OUT)/strverscmp-shootout-tcc-libc.csv
 	@$(OUT)/strverscmp-tcc-nelibc > $(OUT)/strverscmp-shootout-tcc-nelibc.csv
 	@{ cat $(OUT)/strverscmp-shootout-tcc-libc.csv; tail -n +2 $(OUT)/strverscmp-shootout-tcc-nelibc.csv; } > $(OUT)/strverscmp-shootout-tcc.csv
@@ -3235,7 +3230,7 @@ syscall-tcc: tcc $(OUT)/memory-x86_64-simd.o $(OUT)/fcntl-tcc.o
 	@$(TCC) -pthread -Iinclude -fno-builtin -Dmax_align_t='long double' -DNELIBC_TESTING -c tools/syscall_smoke.c -o $(OUT)/syscall-smoke-tcc.o
 	@$(TCC) -Iinclude -fno-builtin -Dmax_align_t='long double' -DNELIBC_TESTING -c src/credential_adapter.c -o $(OUT)/credential-adapter-syscall-tcc.o
 	@$(TCC) -Iinclude -fno-builtin -Dmax_align_t='long double' -DNELIBC_TESTING -c tools/syscall_interpose_smoke.c -o $(OUT)/syscall-interpose-smoke-tcc.o
-	$(ZIG) cc $(ZIGFLAGS) -pthread -Iinclude -fno-builtin $(OUT)/syscall-smoke-tcc.o $(OUT)/fcntl-tcc.o $(OUT)/credential-adapter-syscall-tcc.o $(OUT)/stdio-host-adapter-tcc.o $(OUT)/alloc-hybrid-adapter-tcc.o $(OUT)/syscall-interpose-smoke-tcc.o $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-tcc.o $(OUT)/stdlib-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/unistd-smoke-tcc.o $(OUT)/stdio-hybrid-tcc.o $(OUT)/open-memstream-hybrid-tcc.o $(OUT)/fmemopen-hybrid-tcc.o $(OUT)/alloc-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/sys-linux-x86_64-tcc.o $(OUT)/sys-linux-x86_64-tcc-asm.o $(OUT)/sys-ops-tcc.o $(OUT)/environment-adapter-smoke-tcc.o $(TCC_LIBTCC1) -o $(OUT)/syscall-smoke-tcc
+	$(ZIG) cc $(ZIGFLAGS) -pthread -Iinclude -fno-builtin $(OUT)/syscall-smoke-tcc.o $(OUT)/fcntl-tcc.o $(OUT)/credential-adapter-syscall-tcc.o $(OUT)/stdio-host-adapter-tcc.o $(OUT)/alloc-hybrid-adapter-tcc.o $(OUT)/syscall-interpose-smoke-tcc.o $(OUT)/string-locale-tcc.o $(OUT)/string-locale-lock-tcc.o $(OUT)/string-tcc.o $(OUT)/stdlib-tcc.o $(OUT)/memory-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/unistd-smoke-tcc.o $(OUT)/stdio-hybrid-tcc.o $(OUT)/open-memstream-hybrid-tcc.o $(OUT)/fmemopen-hybrid-tcc.o $(OUT)/alloc-tcc.o $(OUT)/errno-host-tcc.o $(OUT)/sys-linux-x86_64-tcc.o $(OUT)/sys-linux-x86_64-tcc-asm.o $(OUT)/sys-ops-tcc.o $(OUT)/environment-adapter-smoke-tcc.o $(TCC_LIBTCC1) -o $(OUT)/syscall-smoke-tcc
 
 smoke-syscall-tcc: syscall-tcc
 	NELIBC_GETENV_PROBE=visible $(OUT)/syscall-smoke-tcc
@@ -3379,7 +3374,6 @@ standalone-tcc: $(OUT) $(OUT)/alloc-exports-standalone-tcc.o $(OUT)/memory-tcc-s
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector -DNELIBC_STANDALONE' -o $(OUT)/string-standalone-tcc.o src/string.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/string-locale-standalone-tcc.o src/string_locale_standalone.nelua
 	$(NELUA) -C -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/memory-standalone-tcc.o src/memory.nelua
-	$(TCC) -c -ffreestanding -fno-builtin src/memory_tcc_x86_64.c -o $(OUT)/memory-tcc-standalone-helper.o
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/ctype-standalone-tcc.o src/ctype.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector -ftls-model=local-exec' -o $(OUT)/stdlib-standalone-tcc.o src/stdlib.nelua
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector' -o $(OUT)/locale-standalone-tcc.o src/locale_standalone.nelua
@@ -3411,7 +3405,7 @@ standalone-tcc: $(OUT) $(OUT)/alloc-exports-standalone-tcc.o $(OUT)/memory-tcc-s
 	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c src/environment_adapter.c -o $(OUT)/environment-adapter-standalone-tcc.o
 	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -Iinclude -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c tools/syscall_smoke.c -o $(OUT)/syscall-smoke-standalone-tcc.o
 	$(TCC) -DNELIBC_STANDALONE -Iinclude -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c tools/syscall_interpose_smoke.c -o $(OUT)/syscall-interpose-smoke-standalone-tcc.o
-	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Iinclude $(OUT)/syscall-smoke-standalone-tcc.o $(OUT)/credential-adapter-standalone-tcc.o $(OUT)/syscall-interpose-smoke-standalone-tcc.o $(OUT)/string-locale-standalone-tcc.o $(OUT)/string-standalone-tcc.o $(OUT)/memory-standalone-tcc.o $(OUT)/memory-tcc-standalone-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-standalone-tcc.o $(OUT)/stdlib-standalone-tcc.o $(OUT)/locale-standalone-tcc.o $(OUT)/stdlib-exit-standalone-tcc.o $(OUT)/search-standalone-tcc.o $(OUT)/regex-standalone-tcc.o $(OUT)/pwd-standalone-tcc.o $(OUT)/termios-standalone-tcc.o $(OUT)/extras-standalone-tcc.o $(OUT)/iconv-standalone-tcc.o $(OUT)/stdlib-float-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc-asm.o $(OUT)/sys-ops-standalone-tcc.o $(OUT)/start-linux-x86_64-standalone-tcc.o $(OUT)/errno-standalone-tcc.o $(OUT)/tls-fixture-standalone-tcc.o $(OUT)/tls-alignment-fixture-standalone-tcc.o $(OUT)/thread-standalone-tcc.o $(OUT)/alloc-standalone-tcc.o $(OUT)/alloc-exports-standalone-tcc.o $(OUT)/spawn-standalone-tcc.o $(OUT)/unistd-standalone-tcc.o $(OUT)/stdio-standalone-tcc.o $(OUT)/environment-adapter-standalone-tcc.o $(OUT)/setjmp-x86_64.o $(call syscall-smoke-objs,tcc) $(TCC_LIBTCC1) -o $(OUT)/standalone-tcc
+	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Iinclude $(OUT)/syscall-smoke-standalone-tcc.o $(OUT)/credential-adapter-standalone-tcc.o $(OUT)/syscall-interpose-smoke-standalone-tcc.o $(OUT)/string-locale-standalone-tcc.o $(OUT)/string-standalone-tcc.o $(OUT)/memory-standalone-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-standalone-tcc.o $(OUT)/stdlib-standalone-tcc.o $(OUT)/locale-standalone-tcc.o $(OUT)/stdlib-exit-standalone-tcc.o $(OUT)/search-standalone-tcc.o $(OUT)/regex-standalone-tcc.o $(OUT)/pwd-standalone-tcc.o $(OUT)/termios-standalone-tcc.o $(OUT)/extras-standalone-tcc.o $(OUT)/iconv-standalone-tcc.o $(OUT)/stdlib-float-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc-asm.o $(OUT)/sys-ops-standalone-tcc.o $(OUT)/start-linux-x86_64-standalone-tcc.o $(OUT)/errno-standalone-tcc.o $(OUT)/tls-fixture-standalone-tcc.o $(OUT)/tls-alignment-fixture-standalone-tcc.o $(OUT)/thread-standalone-tcc.o $(OUT)/alloc-standalone-tcc.o $(OUT)/alloc-exports-standalone-tcc.o $(OUT)/spawn-standalone-tcc.o $(OUT)/unistd-standalone-tcc.o $(OUT)/stdio-standalone-tcc.o $(OUT)/environment-adapter-standalone-tcc.o $(OUT)/setjmp-x86_64.o $(call syscall-smoke-objs,tcc) $(TCC_LIBTCC1) -o $(OUT)/standalone-tcc
 	@test -z "$$(nm -u $(OUT)/standalone-tcc)"
 
 exit-smoke-standalone-zig: $(OUT)/libnelibc-standalone-zig.a tools/exit_smoke.c
@@ -3501,7 +3495,7 @@ $(TCC_RUNTIME_OBJS): $(TCC_LIBTCC1) | $(OUT)
 
 $(OUT)/libnelibc-standalone-tcc.a: standalone-tcc $(OUT)/dl_standalone-standalone-tcc.o $(call standalone-objs,tcc) $(TCC_RUNTIME_OBJS) src/spawn_standalone.nelua src/fenv_standalone.nelua include/fenv.h $(OUT)/fenv-standalone-tcc.o $(OUT)/complex-abi-x86_64.o
 	rm -f $@
-	$(AR) rcs $@ $(OUT)/string-locale-standalone-tcc.o $(OUT)/string-standalone-tcc.o $(call standalone-objs,tcc) $(OUT)/memory-standalone-tcc.o $(OUT)/memory-tcc-standalone-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-standalone-tcc.o $(OUT)/stdlib-standalone-tcc.o $(OUT)/locale-standalone-tcc.o $(OUT)/stdlib-exit-standalone-tcc.o $(OUT)/search-standalone-tcc.o $(OUT)/regex-standalone-tcc.o $(OUT)/pwd-standalone-tcc.o $(OUT)/termios-standalone-tcc.o $(OUT)/wordexp-standalone-tcc.o $(OUT)/crypt-standalone-tcc.o $(OUT)/extras-standalone-tcc.o $(OUT)/iconv-standalone-tcc.o $(OUT)/stdlib-float-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc-asm.o $(OUT)/sys-ops-standalone-tcc.o $(OUT)/start-linux-x86_64-standalone-tcc.o $(OUT)/errno-standalone-tcc.o $(OUT)/thread-standalone-tcc.o $(OUT)/alloc-standalone-tcc.o $(OUT)/alloc-exports-standalone-tcc.o $(OUT)/spawn-standalone-tcc.o $(OUT)/unistd-standalone-tcc.o $(OUT)/stdio-standalone-tcc.o $(OUT)/credential-adapter-standalone-tcc.o $(OUT)/environment-adapter-standalone-tcc.o $(TCC_RUNTIME_OBJS)
+	$(AR) rcs $@ $(OUT)/string-locale-standalone-tcc.o $(OUT)/string-standalone-tcc.o $(call standalone-objs,tcc) $(OUT)/memory-standalone-tcc.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-standalone-tcc.o $(OUT)/stdlib-standalone-tcc.o $(OUT)/locale-standalone-tcc.o $(OUT)/stdlib-exit-standalone-tcc.o $(OUT)/search-standalone-tcc.o $(OUT)/regex-standalone-tcc.o $(OUT)/pwd-standalone-tcc.o $(OUT)/termios-standalone-tcc.o $(OUT)/wordexp-standalone-tcc.o $(OUT)/crypt-standalone-tcc.o $(OUT)/extras-standalone-tcc.o $(OUT)/iconv-standalone-tcc.o $(OUT)/stdlib-float-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc-asm.o $(OUT)/sys-ops-standalone-tcc.o $(OUT)/start-linux-x86_64-standalone-tcc.o $(OUT)/errno-standalone-tcc.o $(OUT)/thread-standalone-tcc.o $(OUT)/alloc-standalone-tcc.o $(OUT)/alloc-exports-standalone-tcc.o $(OUT)/spawn-standalone-tcc.o $(OUT)/unistd-standalone-tcc.o $(OUT)/stdio-standalone-tcc.o $(OUT)/credential-adapter-standalone-tcc.o $(OUT)/environment-adapter-standalone-tcc.o $(TCC_RUNTIME_OBJS)
 	$(AR) rcs $@ $(OUT)/math-core-tcc.o $(OUT)/fenv-standalone-tcc.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
 	$(AR) rcs $@ $(OUT)/dl_standalone-standalone-tcc.o

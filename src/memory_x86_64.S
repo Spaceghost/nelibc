@@ -2231,6 +2231,9 @@ nelibc_x86_64_sse_memset:
   movb %cl, (%rdi)
 .Lmemset_done:
   ret
+.globl nelibc_x86_64_rep_memset
+.type nelibc_x86_64_rep_memset,@function
+nelibc_x86_64_rep_memset:
 .Lmemset_rep:
   movb %sil, %al
   movq %rdi, %r8
@@ -2238,6 +2241,7 @@ nelibc_x86_64_sse_memset:
   rep stosb
   movq %r8, %rax
   ret
+.size nelibc_x86_64_rep_memset, .-nelibc_x86_64_rep_memset
 #ifndef NELIBC_DISABLE_AVX2
 .Lmemset_avx:
   vmovd %esi, %xmm0
