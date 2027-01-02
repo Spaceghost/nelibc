@@ -1,0 +1,63 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- A single archive member supplies the process globals and the services
+-- shared by stdlib, stdio and unistd. Small consumers can omit unistd.
+global function env_copy(dst: pointer, src: *const void, size: csize): pointer <cimport 'memcpy'> end
+global function env_sys3(op: culong, a: culong, b: culong, c: culong): clong
+    <cimport 'nelibc_sys3',cattribute 'weak'> end
+
+## if not NELIBC_STANDALONE then
+## cinclude '<pthread.h>'
+global function env_once(control: *cint, init: function(): void): cint <cimport 'pthread_once',nodecl> end
+local function dlsym(handle: pointer, name: cstring): pointer <cimport> end
+global function next_symbol(name: cstring): pointer <inline>
+  return dlsym((@pointer)(~0_usize), name) -- RTLD_NEXT
+end
+## if not NELIBC_STATIC_MUSL then
+require './env/host.nelua'
+## end
+## end
+require './env/threads.nelua'
+require './env/locale.nelua'
+require './env/multibyte.nelua'
+require './env/cancellation.nelua'
+## if NELIBC_STANDALONE then
+require './string_locale_lock.nelua'
+## end
+
+global getdate_error: cint <cexport, codename 'getdate_err'>
+global option_argument: *cchar <cexport, codename 'optarg'>
+global option_index: cint <cexport, codename 'optind'> = 1
+global option_errors: cint <cexport, codename 'opterr'> = 1
+global option_code: cint <cexport, codename 'optopt'>
+global fastpath: cint <cexport, codename 'nelibc_allocator_fastpath_supported'> =
+    #[not NELIBC_STANDALONE and NELIBC_ALLOCATOR_FASTPATH_SAFE and 1 or 0]#
+
+local function date_error(): *cint <cexport, codename 'nelibc_getdate_err_location'>
+  return &getdate_error
+end
+
+local environ: **cchar <cimport>
+local function vector(): **cchar <cexport, codename 'nelibc_environment_vector'>
+  return environ
+end
+
+local function set_vector(value: **cchar): void <cexport, codename 'nelibc_environment_set_vector'>
+  environ = value
+end
+
+local function pointer_size(): csize <cexport, codename 'nelibc_environment_pointer_size'>
+  return #pointer
+end
+
+-- The standalone header uses an int. Both hybrid targets use opaque
+-- pointer-sized timer handles. Copy only the public type's width.
+local function store_timer(output: pointer, id: cint): void <cexport, codename 'nelibc_timerid_store'>
+  ## if NELIBC_STANDALONE then
+  env_copy(output, &id, #cint)
+  ## else
+  local handle: usize = (@usize)(id)
+  env_copy(output, &handle, #usize)
+  ## end
+end

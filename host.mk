@@ -16,19 +16,6 @@ $(OUT)/host-boot-zig.o $(OUT)/host-boot-gcc.o: $(OUT)/host-boot-%.o: src/host/bo
 $(OUT)/host-context-zig.o $(OUT)/host-context-gcc.o: $(OUT)/host-context-%.o: src/host/context_x86_64.S | $(OUT)
 	$(PROFILE_CC_$*) -c $< -o $@
 
-# The environment adapter, compiled for the host archive without
-# nelibc_thread_detached_exit: that helper unmaps its own stack and leaves
-# through a `syscall` instruction, and the dispatcher's lane version replaces
-# it. Function sections, no debug info (zig cc emits it by default), and no
-# unwind tables leave nothing referencing that section, so objcopy can drop it.
-HOST_ADAPTER_CFLAGS := -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -g0 -ffunction-sections -fno-asynchronous-unwind-tables -fno-unwind-tables
-$(OUT)/environment-adapter-host-zig.o: src/environment_adapter.c | $(OUT)
-	$(ZIG) cc $(ZIGFLAGS) $(HOST_ADAPTER_CFLAGS) -fno-addrsig -c $< -o $(OUT)/environment-adapter-host-zig-full.o
-	$(OBJCOPY) --remove-section=.text.nelibc_thread_detached_exit $(OUT)/environment-adapter-host-zig-full.o $@
-$(OUT)/environment-adapter-host-gcc.o: src/environment_adapter.c | $(OUT)
-	gcc $(HOST_ADAPTER_CFLAGS) -fno-tree-loop-distribute-patterns -c $< -o $(OUT)/environment-adapter-host-gcc-full.o
-	$(OBJCOPY) --remove-section=.text.nelibc_thread_detached_exit $(OUT)/environment-adapter-host-gcc-full.o $@
-
 # The Linux syscall assembly object, compiled for the host archive without
 # its raw syscall section (the bodies behind the weak nelibc_raw_syscall3/6
 # aliases), so the dispatcher is the only definition the linker can pick. The
@@ -43,18 +30,17 @@ $(OUT)/sys-linux-x86_64-host-gcc-asm.o: src/sys/linux_x86_64.S | $(OUT)
 
 # The host archive is the standalone archive with the Linux entry point and
 # the Linux operation backend (src/sys/linux_x86_64_ops.nelua) removed, and the
-# syscall assembly object and environment adapter swapped for the
-# host-compiled ones above. The dispatcher defines nelibc_sys3/6 itself.
+# syscall assembly object swapped for the host-compiled version. The dispatcher defines nelibc_sys3/6 itself.
 # Linux startup owns the initial auxiliary vector. A callback host has none.
 define host-archive
 	cp $< $@
-	$(AR) d $@ start-linux-x86_64-standalone-$(1).o sys-linux-x86_64-standalone-$(1)-asm.o sys-ops-standalone-$(1).o environment-adapter-standalone-$(1).o syscall-standalone-$(1).o auxv_linux-standalone-$(1).o
-	$(AR) rs $@ $(OUT)/sys-linux-x86_64-host-$(1)-asm.o $(OUT)/environment-adapter-host-$(1).o $(OUT)/host-syscall-$(1).o $(OUT)/host-boot-$(1).o $(OUT)/host-context-$(1).o
+	$(AR) d $@ start-linux-x86_64-standalone-$(1).o sys-linux-x86_64-standalone-$(1)-asm.o sys-ops-standalone-$(1).o syscall-standalone-$(1).o auxv_linux-standalone-$(1).o
+	$(AR) rs $@ $(OUT)/sys-linux-x86_64-host-$(1)-asm.o $(OUT)/host-syscall-$(1).o $(OUT)/host-boot-$(1).o $(OUT)/host-context-$(1).o
 endef
 
-$(OUT)/libnelibc-host-zig.a: $(OUT)/libnelibc-standalone-zig.a $(OUT)/host-syscall-zig.o $(OUT)/host-boot-zig.o $(OUT)/host-context-zig.o $(OUT)/environment-adapter-host-zig.o $(OUT)/sys-linux-x86_64-host-zig-asm.o
+$(OUT)/libnelibc-host-zig.a: $(OUT)/libnelibc-standalone-zig.a $(OUT)/host-syscall-zig.o $(OUT)/host-boot-zig.o $(OUT)/host-context-zig.o $(OUT)/sys-linux-x86_64-host-zig-asm.o
 	$(call host-archive,zig)
-$(OUT)/libnelibc-host-gcc.a: $(OUT)/libnelibc-standalone-gcc.a $(OUT)/host-syscall-gcc.o $(OUT)/host-boot-gcc.o $(OUT)/host-context-gcc.o $(OUT)/environment-adapter-host-gcc.o $(OUT)/sys-linux-x86_64-host-gcc-asm.o
+$(OUT)/libnelibc-host-gcc.a: $(OUT)/libnelibc-standalone-gcc.a $(OUT)/host-syscall-gcc.o $(OUT)/host-boot-gcc.o $(OUT)/host-context-gcc.o $(OUT)/sys-linux-x86_64-host-gcc-asm.o
 	$(call host-archive,gcc)
 
 lib-host-zig: $(OUT)/libnelibc-host-zig.a
@@ -160,7 +146,7 @@ host-bend-parallel-zig: $(OUT)/host-bend-parallel.c
 	@echo 'host-bend-parallel-zig: Bend 2 fork-join workers ran as lanes through the nelibc host profile'
 
 # Generated-C snapshot of the host archive (tools/host_snapshot.sh): the
-# Nelua modules lowered to C by the pinned Nelua, the C and assembly sources,
+# Nelua modules lowered to C by the pinned Nelua, assembly sources,
 # the headers, and a plain Makefile. A consumer needs a C compiler, ar, and
 # objcopy only. host-snapshot-check-* rebuilds the archive from the snapshot
 # with that compiler, requires no undefined symbols, and runs the hosted smoke.

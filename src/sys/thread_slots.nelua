@@ -1,0 +1,14 @@
+-- On x86-64 these words begin at the thread pointer. On AArch64 the
+-- runtime places them immediately before the ABI's two-word TCB.
+global function current_tp(): pointer <cimport '__builtin_thread_pointer',nodecl> end
+## if ccinfo.is_arm64 then
+local function nelibc_aarch64_thread_slots(tp: pointer): *[0]pointer <cimport> end
+## end
+
+global function thread_slots(tp: pointer): *[0]pointer <inline>
+  ## if ccinfo.is_arm64 then
+  return nelibc_aarch64_thread_slots(tp)
+  ## else
+  return (@*[0]pointer)(tp)
+  ## end
+end

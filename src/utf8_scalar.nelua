@@ -1,0 +1,65 @@
+-- Shared UTF-8 scalar operations for stdlib and standalone conversions.
+-- The caller has consumed no input and checked that first is non-ASCII.
+global function decode_utf8_scalar(first: cuint, wide: *[0]cint, text: *[0]cchar <const>,
+                                   size: csize): csize <inline>
+  local count: csize
+  local value: cuint
+  if first >= 0xc2 and first <= 0xdf then
+    count = 2
+    value = first & 0x1f
+  elseif first >= 0xe0 and first <= 0xef then
+    count = 3
+    value = first & 0x0f
+  elseif first >= 0xf0 and first <= 0xf4 then
+    count = 4
+    value = first & 0x07
+  else
+    return ~0_csize
+  end
+  if size < count then return ~1_csize end
+  local index: csize = 1
+  while index < count do
+    local continuation: cuint = (@cuint)((@byte)(text[index]))
+    if continuation < 0x80 or continuation > 0xbf then return ~0_csize end
+    if index == 1 and ((first == 0xe0 and continuation < 0xa0) or
+        (first == 0xed and continuation >= 0xa0) or
+        (first == 0xf0 and continuation < 0x90) or
+        (first == 0xf4 and continuation > 0x8f)) then
+      return ~0_csize
+    end
+    value = (value << 6) | (continuation & 0x3f)
+    index = index + 1
+  end
+  if wide ~= nilptr then wide[0] = (@cint)(value) end
+  return count
+end
+
+global function encode_utf8_scalar(output: *[0]cchar, wide: cint): csize <inline>
+  if wide < 0 or wide > 0x10ffff or (wide >= 0xd800 and wide <= 0xdfff) then
+    return ~0_csize
+  end
+  if wide < 0x80 then
+    if output ~= nilptr then output[0] = (@cchar)(wide) end
+    return 1
+  elseif wide < 0x800 then
+    if output ~= nilptr then
+      output[0] = (@cchar)(0xc0 | (wide >> 6))
+      output[1] = (@cchar)(0x80 | (wide & 0x3f))
+    end
+    return 2
+  elseif wide < 0x10000 then
+    if output ~= nilptr then
+      output[0] = (@cchar)(0xe0 | (wide >> 12))
+      output[1] = (@cchar)(0x80 | ((wide >> 6) & 0x3f))
+      output[2] = (@cchar)(0x80 | (wide & 0x3f))
+    end
+    return 3
+  end
+  if output ~= nilptr then
+    output[0] = (@cchar)(0xf0 | (wide >> 18))
+    output[1] = (@cchar)(0x80 | ((wide >> 12) & 0x3f))
+    output[2] = (@cchar)(0x80 | ((wide >> 6) & 0x3f))
+    output[3] = (@cchar)(0x80 | (wide & 0x3f))
+  end
+  return 4
+end

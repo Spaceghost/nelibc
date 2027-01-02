@@ -22,7 +22,7 @@ local function nelibc_strsignal_buffer(): Text <cexport, codename 'nelibc_strsig
   return (@Text)(&buffer)
 end
 
-## if not NELIBC_FREESTANDING and not NELIBC_FALLBACK then
+## if not NELIBC_FREESTANDING and not NELIBC_FALLBACK and not NELIBC_STANDALONE then
 ## cinclude '<pthread.h>'
 local Mutex: type <cimport,nodecl,codename 'pthread_mutex_t'> = @record{}
 local function pthread_mutex_lock(m: *Mutex): cint <cimport,nodecl> end

@@ -1,0 +1,47 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<nelibc_sys.h>'
+
+-- Link only the environment adapter. This sentinel records calls to the
+-- fallback without actually making an IPC or other kernel request.
+local NELIBC_SYS_CLOCK_NANOSLEEP: culong <const,cimport,nodecl>
+local NELIBC_SYS_SHMAT: culong <const,cimport,nodecl>
+local Timespec: type = @record{sec: clong, nsec: clong}
+local function nelibc_cancellable_sys6(op: culong, a: culong, b: culong, c: culong,
+    d: culong, e: culong, f: culong): clong <cimport> end
+local function __errno_location(): *cint <cimport> end
+local forwarded: culong
+local function raw(op: culong, a: culong, b: culong, c: culong, d: culong, e: culong,
+                   f: culong): clong <cexport, codename 'nelibc_sys6'>
+  forwarded = op
+  return -38 -- ENOSYS
+end
+
+local function errno_location(): *cint <cexport, codename 'nelibc_errno_location'>
+  return __errno_location()
+end
+
+local function waitpid_stub(pid: cint, status: *cint, options: cint): cint <cexport, codename 'nelibc_waitpid'>
+  return -1
+end
+
+local function main(): cint <cexport, codename 'main'>
+  local request: Timespec
+  local address = (@culong)(&request)
+  local errno = __errno_location()
+  if nelibc_cancellable_sys6(NELIBC_SYS_CLOCK_NANOSLEEP, 1, 0, address, 0, 0, 0) ~= 0 then return 1 end
+  if forwarded ~= 0 then return 2 end
+
+  -- clock_nanosleep returns EINVAL directly, preserving errno.
+  request.nsec = 1000000000
+  $errno = 7
+  if nelibc_cancellable_sys6(NELIBC_SYS_CLOCK_NANOSLEEP, 1, 0, address, 0, 0, 0) ~= -22 then return 3 end
+  if $errno ~= 7 or forwarded ~= 0 then return 4 end
+
+  -- Linux x86-64 clock_nanosleep is 230, which identifies SHMAT in
+  -- Nelibc's operation table. Only the latter must reach the fallback.
+  request.nsec = 0
+  if nelibc_cancellable_sys6(NELIBC_SYS_SHMAT, 1, 0, address, 0, 0, 0) ~= -38 then return 5 end
+  if forwarded ~= NELIBC_SYS_SHMAT then return 6 end
+  return 0
+end

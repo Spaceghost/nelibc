@@ -1,0 +1,197 @@
+-- Versioned glibc entry points provide deferred cancellation. A missing
+-- symbol leaves the caller free to use its ordinary syscall path.
+-- nelibc_sys operations this module uses; tools/sys_ops.py keeps the block current. (begin)
+local SYS_READ: culong <comptime> = 0
+local SYS_WRITE: culong <comptime> = 1
+local SYS_CLOSE: culong <comptime> = 3
+local SYS_POLL: culong <comptime> = 7
+local SYS_PREAD64: culong <comptime> = 16
+local SYS_PWRITE64: culong <comptime> = 17
+local SYS_READV: culong <comptime> = 18
+local SYS_WRITEV: culong <comptime> = 19
+local SYS_SELECT: culong <comptime> = 22
+local SYS_PAUSE: culong <comptime> = 29
+local SYS_NANOSLEEP: culong <comptime> = 30
+local SYS_CONNECT: culong <comptime> = 37
+local SYS_ACCEPT: culong <comptime> = 38
+local SYS_SENDTO: culong <comptime> = 39
+local SYS_RECVFROM: culong <comptime> = 40
+local SYS_SENDMSG: culong <comptime> = 41
+local SYS_RECVMSG: culong <comptime> = 42
+local SYS_WAIT4: culong <comptime> = 56
+local SYS_FSYNC: culong <comptime> = 61
+local SYS_FDATASYNC: culong <comptime> = 62
+local SYS_CLOCK_NANOSLEEP: culong <comptime> = 151
+local SYS_WAITID: culong <comptime> = 162
+local SYS_OPENAT: culong <comptime> = 163
+local SYS_ACCEPT4: culong <comptime> = 189
+local SYS_PREADV: culong <comptime> = 195
+local SYS_PWRITEV: culong <comptime> = 196
+local SYS_PREADV2: culong <comptime> = 204
+local SYS_PWRITEV2: culong <comptime> = 205
+-- (end nelibc_sys operations)
+
+global NO_HOST_CALL: clong <comptime> = -9223372036854775807_clong - 1
+local function dlvsym(handle: pointer, name: cstring, version: cstring): pointer <cimport> end
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function lookup(name: cstring, version: cstring): pointer <inline>
+  return dlvsym((@pointer)(~0_usize), name, version)
+end
+
+local ReadFn: type = @function(cint, pointer, csize): clong
+local ReadvFn: type = @function(cint, pointer, cint): clong
+local CloseFn: type = @function(cint): cint
+local PollFn: type = @function(pointer, csize, cint): cint
+local AcceptFn: type = @function(cint, pointer, pointer): cint
+local PauseFn: type = @function(): cint
+local NanosleepFn: type = @function(pointer, pointer): cint
+local ConnectFn: type = @function(cint, pointer, cuint): cint
+local OpenatFn: type = @function(cint, pointer, cint, cvarargs): cint
+local Accept4Fn: type = @function(cint, pointer, pointer, cint): cint
+local SendtoFn: type = @function(cint, pointer, csize, cint, pointer, cuint): clong
+local RecvfromFn: type = @function(cint, pointer, csize, cint, pointer, pointer): clong
+local Wait4Fn: type = @function(cint, pointer, cint, pointer): cint
+local WaitidFn: type = @function(cint, cuint, pointer, cint): cint
+local PreadFn: type = @function(cint, pointer, csize, clong): clong
+local PreadvFn: type = @function(cint, pointer, cint, clong): clong
+local Preadv2Fn: type = @function(cint, pointer, cint, clong, cint): clong
+local SelectFn: type = @function(cint, pointer, pointer, pointer, pointer): cint
+local ClockNanosleepFn: type = @function(cint, cint, pointer, pointer): cint
+
+local Host: type = @record{
+  read: ReadFn,
+  write: ReadFn,
+  readv: ReadvFn,
+  writev: ReadvFn,
+  close: CloseFn,
+  poll: PollFn,
+  accept: AcceptFn,
+  pause: PauseFn,
+  nanosleep: NanosleepFn,
+  connect: ConnectFn,
+  fsync: CloseFn,
+  fdatasync: CloseFn,
+  openat: OpenatFn,
+  accept4: Accept4Fn,
+  sendto: SendtoFn,
+  recvfrom: RecvfromFn,
+  sendmsg: ReadvFn,
+  recvmsg: ReadvFn,
+  wait4: Wait4Fn,
+  waitid: WaitidFn,
+  pread: PreadFn,
+  pwrite: PreadFn,
+  preadv: PreadvFn,
+  pwritev: PreadvFn,
+  preadv2: Preadv2Fn,
+  pwritev2: Preadv2Fn,
+  select: SelectFn,
+  clock_nanosleep: ClockNanosleepFn
+}
+local host: Host
+local once: cint
+local function resolve(): void
+  host.read = (@ReadFn)(lookup('__read', 'GLIBC_2.2.5'))
+  host.write = (@ReadFn)(lookup('__write', 'GLIBC_2.2.5'))
+  host.readv = (@ReadvFn)(lookup('readv', 'GLIBC_2.2.5'))
+  host.writev = (@ReadvFn)(lookup('writev', 'GLIBC_2.2.5'))
+  host.close = (@CloseFn)(lookup('__close', 'GLIBC_2.2.5'))
+  host.poll = (@PollFn)(lookup('poll', 'GLIBC_2.2.5'))
+  host.accept = (@AcceptFn)(lookup('accept', 'GLIBC_2.2.5'))
+  host.pause = (@PauseFn)(lookup('pause', 'GLIBC_2.2.5'))
+  host.nanosleep = (@NanosleepFn)(lookup('nanosleep', 'GLIBC_2.2.5'))
+  host.connect = (@ConnectFn)(lookup('connect', 'GLIBC_2.2.5'))
+  host.fsync = (@CloseFn)(lookup('fsync', 'GLIBC_2.2.5'))
+  host.fdatasync = (@CloseFn)(lookup('fdatasync', 'GLIBC_2.2.5'))
+  host.openat = (@OpenatFn)(lookup('openat', 'GLIBC_2.4'))
+  host.accept4 = (@Accept4Fn)(lookup('accept4', 'GLIBC_2.10'))
+  host.sendto = (@SendtoFn)(lookup('sendto', 'GLIBC_2.2.5'))
+  host.recvfrom = (@RecvfromFn)(lookup('recvfrom', 'GLIBC_2.2.5'))
+  host.sendmsg = (@ReadvFn)(lookup('sendmsg', 'GLIBC_2.2.5'))
+  host.recvmsg = (@ReadvFn)(lookup('recvmsg', 'GLIBC_2.2.5'))
+  host.wait4 = (@Wait4Fn)(lookup('wait4', 'GLIBC_2.2.5'))
+  host.waitid = (@WaitidFn)(lookup('waitid', 'GLIBC_2.2.5'))
+  host.pread = (@PreadFn)(lookup('pread', 'GLIBC_2.2.5'))
+  host.pwrite = (@PreadFn)(lookup('pwrite', 'GLIBC_2.2.5'))
+  host.preadv = (@PreadvFn)(lookup('preadv', 'GLIBC_2.10'))
+  host.pwritev = (@PreadvFn)(lookup('pwritev', 'GLIBC_2.10'))
+  host.preadv2 = (@Preadv2Fn)(lookup('preadv2', 'GLIBC_2.26'))
+  host.pwritev2 = (@Preadv2Fn)(lookup('pwritev2', 'GLIBC_2.26'))
+  host.select = (@SelectFn)(lookup('select', 'GLIBC_2.2.5'))
+  host.clock_nanosleep = (@ClockNanosleepFn)(lookup('clock_nanosleep', 'GLIBC_2.17'))
+end
+
+local function result(status: clong): clong <inline>
+  if status == -1 then return -(@clong)(nelibc_errno_location()[0]) end
+  return status
+end
+
+global function glibc_call3(op: culong, a: culong, b: culong, c: culong): clong
+  env_once(&once, resolve)
+  if op == SYS_READ and host.read ~= nilptr then
+    return result(host.read((@cint)(a), (@pointer)(b), c))
+  elseif op == SYS_WRITE and host.write ~= nilptr then
+    return result(host.write((@cint)(a), (@pointer)(b), c))
+  elseif op == SYS_READV and host.readv ~= nilptr then
+    return result(host.readv((@cint)(a), (@pointer)(b), (@cint)(c)))
+  elseif op == SYS_WRITEV and host.writev ~= nilptr then
+    return result(host.writev((@cint)(a), (@pointer)(b), (@cint)(c)))
+  elseif op == SYS_CLOSE and host.close ~= nilptr then
+    return result(host.close((@cint)(a)))
+  elseif op == SYS_POLL and host.poll ~= nilptr then
+    return result(host.poll((@pointer)(a), b, (@cint)(c)))
+  elseif op == SYS_ACCEPT and host.accept ~= nilptr then
+    return result(host.accept((@cint)(a), (@pointer)(b), (@pointer)(c)))
+  elseif op == SYS_PAUSE and host.pause ~= nilptr then
+    return result(host.pause())
+  elseif op == SYS_NANOSLEEP and host.nanosleep ~= nilptr then
+    return result(host.nanosleep((@pointer)(a), (@pointer)(b)))
+  elseif op == SYS_CONNECT and host.connect ~= nilptr then
+    return result(host.connect((@cint)(a), (@pointer)(b), (@cuint)(c)))
+  elseif op == SYS_FSYNC and host.fsync ~= nilptr then
+    return result(host.fsync((@cint)(a)))
+  elseif op == SYS_FDATASYNC and host.fdatasync ~= nilptr then
+    return result(host.fdatasync((@cint)(a)))
+  end
+  return NO_HOST_CALL
+end
+
+global function glibc_call6(op: culong, a: culong, b: culong, c: culong,
+                            d: culong, e: culong, f: culong): clong
+  env_once(&once, resolve)
+  if op == SYS_OPENAT and host.openat ~= nilptr then
+    return result(host.openat((@cint)(a), (@pointer)(b), (@cint)(c), (@cuint)(d)))
+  elseif op == SYS_ACCEPT4 and host.accept4 ~= nilptr then
+    return result(host.accept4((@cint)(a), (@pointer)(b), (@pointer)(c), (@cint)(d)))
+  elseif op == SYS_SENDTO and host.sendto ~= nilptr then
+    return result(host.sendto((@cint)(a), (@pointer)(b), c, (@cint)(d), (@pointer)(e), (@cuint)(f)))
+  elseif op == SYS_RECVFROM and host.recvfrom ~= nilptr then
+    return result(host.recvfrom((@cint)(a), (@pointer)(b), c, (@cint)(d), (@pointer)(e), (@pointer)(f)))
+  elseif op == SYS_SENDMSG and host.sendmsg ~= nilptr then
+    return result(host.sendmsg((@cint)(a), (@pointer)(b), (@cint)(c)))
+  elseif op == SYS_RECVMSG and host.recvmsg ~= nilptr then
+    return result(host.recvmsg((@cint)(a), (@pointer)(b), (@cint)(c)))
+  elseif op == SYS_WAIT4 and host.wait4 ~= nilptr then
+    return result(host.wait4((@cint)(a), (@pointer)(b), (@cint)(c), (@pointer)(d)))
+  elseif op == SYS_WAITID and host.waitid ~= nilptr then
+    return result(host.waitid((@cint)(a), (@cuint)(b), (@pointer)(c), (@cint)(d)))
+  elseif op == SYS_PREAD64 and host.pread ~= nilptr then
+    return result(host.pread((@cint)(a), (@pointer)(b), c, (@clong)(d)))
+  elseif op == SYS_PWRITE64 and host.pwrite ~= nilptr then
+    return result(host.pwrite((@cint)(a), (@pointer)(b), c, (@clong)(d)))
+  elseif op == SYS_PREADV and host.preadv ~= nilptr then
+    return result(host.preadv((@cint)(a), (@pointer)(b), (@cint)(c), (@clong)(d)))
+  elseif op == SYS_PWRITEV and host.pwritev ~= nilptr then
+    return result(host.pwritev((@cint)(a), (@pointer)(b), (@cint)(c), (@clong)(d)))
+  elseif op == SYS_PREADV2 and host.preadv2 ~= nilptr then
+    return result(host.preadv2((@cint)(a), (@pointer)(b), (@cint)(c), (@clong)(d), (@cint)(f)))
+  elseif op == SYS_PWRITEV2 and host.pwritev2 ~= nilptr then
+    return result(host.pwritev2((@cint)(a), (@pointer)(b), (@cint)(c), (@clong)(d), (@cint)(f)))
+  elseif op == SYS_SELECT and host.select ~= nilptr then
+    return result(host.select((@cint)(a), (@pointer)(b), (@pointer)(c), (@pointer)(d), (@pointer)(e)))
+  elseif op == SYS_CLOCK_NANOSLEEP and host.clock_nanosleep ~= nilptr then
+    -- This call returns the error number directly.
+    return -(@clong)(host.clock_nanosleep((@cint)(a), (@cint)(b), (@pointer)(c), (@pointer)(d)))
+  end
+  return NO_HOST_CALL
+end

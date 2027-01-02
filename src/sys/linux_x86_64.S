@@ -31,6 +31,33 @@ nelibc_raw_syscall6_real:
 /* Weak alias lets the smoke harness inject one syscall result. */
 .weak nelibc_raw_syscall6
 .set nelibc_raw_syscall6, nelibc_raw_syscall6_real
+
+#ifdef NELIBC_STANDALONE
+/* A detached thread cannot keep a stack frame or TLS once it unmaps
+   them. Switch to the cleanup stack and keep all six arguments in
+   registers. syscall clobbers rcx and r11. The host supplies a lane
+   exit instead and never assembles this block. */
+.globl nelibc_thread_detached_exit
+.type nelibc_thread_detached_exit, @function
+nelibc_thread_detached_exit:
+  leaq (%r8,%r9), %rsp
+  movq %rcx, %r10
+  movl $11, %eax              /* munmap(stack, stack_size) */
+  syscall
+  movq %rdx, %rdi
+  movq %r10, %rsi
+  movl $11, %eax              /* munmap(tls, tls_size) */
+  syscall
+  movq %r8, %rdi
+  movq %r9, %rsi
+  movl $11, %eax              /* munmap(cleanup_stack, cleanup_size) */
+  syscall
+  xorl %edi, %edi
+  movl $60, %eax              /* exit(0) */
+  syscall
+  ud2
+.size nelibc_thread_detached_exit, .-nelibc_thread_detached_exit
+#endif
 .text
 
 .globl nelibc_allocator_lock

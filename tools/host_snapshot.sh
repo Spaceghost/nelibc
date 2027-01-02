@@ -1,6 +1,6 @@
 #!/bin/sh
 # Emit a generated-C snapshot of the host profile: every Nelua module of the
-# host archive lowered to C with the pinned Nelua, beside the C and assembly
+# host archive lowered to C with the pinned Nelua, beside the assembly
 # sources it links with and a plain Makefile. A consumer builds
 # libnelibc-host.a from the snapshot with a C compiler, ar, and objcopy; no
 # Nelua is needed.
@@ -79,16 +79,16 @@ stdio_startup_stub src/stdio_startup_stub.nelua
 math_core src/math_core.nelua
 complex_abi src/complex_abi.nelua
 credential_adapter src/credential_adapter.nelua
+environment_adapter src/environment_adapter.nelua
 fenv src/fenv_standalone.nelua
 '
 echo "$MODULES" | while read -r name source; do
   [ -n "$name" ] || continue
   set --
-  case "$name" in unistd|stdio|stdio_lock|credential_adapter) set -- -D NELIBC_STANDALONE=true ;; esac
+  case "$name" in unistd|stdio|stdio_lock|credential_adapter|environment_adapter) set -- -D NELIBC_STANDALONE=true ;; esac
   $NELUA -c -r "$@" -o "$OUT/src/$name.c" "$source"
 done
 
-cp src/environment_adapter.c "$OUT/src/environment_adapter.c"
 cp src/host/context_x86_64.S "$OUT/src/context_x86_64.S"
 cp src/sys/linux_x86_64.S "$OUT/src/linux_x86_64.S"
 cp src/memory_x86_64.S "$OUT/src/memory_x86_64.S"
@@ -119,15 +119,11 @@ CFLAGS_errno := -ftls-model=local-exec
 CFLAGS_dl_standalone := -ftls-model=local-exec
 CFLAGS_syscall_host := -std=c11
 CFLAGS_boot_host := -std=c11
-# Clang-only: no address-significance table, so objcopy can drop a section.
-CLANG_ONLY := $(shell $(CC) --version 2>/dev/null | head -1 | grep -q -i 'clang' && echo -fno-addrsig)
-CFLAGS_environment_adapter := -g0 -ffunction-sections -fno-asynchronous-unwind-tables -fno-unwind-tables $(CLANG_ONLY)
+CFLAGS_environment_adapter := -ftls-model=local-exec
 
-# The generator owns src/. Every copied or generated C source belongs
-# in the archive. Only environment_adapter needs post-processing.
-C_OBJECTS := $(filter-out environment_adapter,$(basename $(notdir $(wildcard src/*.c))))
+# All C files in this directory were generated from the modules above.
+C_OBJECTS := $(basename $(notdir $(wildcard src/*.c)))
 OBJECTS := $(addprefix $(O)/,$(addsuffix .o,$(C_OBJECTS))) \
-  $(O)/environment_adapter_host.o \
   $(O)/linux_x86_64_host.o $(O)/context_x86_64.o $(O)/memory_x86_64.o $(O)/math_core_x86_64.o $(O)/setjmp_x86_64.o
 
 all: $(O)/libnelibc-host.a
@@ -149,12 +145,6 @@ $(O)/linux_x86_64_host.o: src/linux_x86_64.S | $(O)
 	$(CC) -g0 -c $< -o $(O)/linux_x86_64.o
 	$(OBJCOPY) --remove-section=.text.nelibc_raw_syscall --strip-symbol=nelibc_raw_syscall3 --strip-symbol=nelibc_raw_syscall6 --strip-symbol=nelibc_raw_syscall3_real --strip-symbol=nelibc_raw_syscall6_real $(O)/linux_x86_64.o $@
 
-# The environment adapter's nelibc_thread_detached_exit unmaps its own stack
-# and leaves through a `syscall` instruction; the dispatcher's lane version
-# replaces it, so the section goes.
-$(O)/environment_adapter_host.o: $(O)/environment_adapter.o
-	$(OBJCOPY) --remove-section=.text.nelibc_thread_detached_exit $< $@
-
 $(O)/context_x86_64.o: src/context_x86_64.S | $(O)
 	$(CC) -c $< -o $@
 $(O)/memory_x86_64.o: src/memory_x86_64.S | $(O)
@@ -165,7 +155,7 @@ $(O)/setjmp_x86_64.o: src/setjmp_x86_64.S | $(O)
 	$(CC) -c $< -o $@
 
 clean:
-	rm -f $(OBJECTS) $(O)/linux_x86_64.o $(O)/environment_adapter.o $(O)/libnelibc-host.a
+	rm -f $(OBJECTS) $(O)/linux_x86_64.o $(O)/libnelibc-host.a
 
 .PHONY: all clean
 MK

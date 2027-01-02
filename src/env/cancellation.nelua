@@ -1,0 +1,189 @@
+-- Each profile must reach its own cancellation machinery. The ordinary
+-- syscall path returns a negative kernel error to the public wrapper.
+-- nelibc_sys operations this module uses; tools/sys_ops.py keeps the block current. (begin)
+local SYS_RT_SIGACTION: culong <comptime> = 13
+local SYS_RT_SIGPROCMASK: culong <comptime> = 14
+local SYS_FUTEX: culong <comptime> = 137
+-- (end nelibc_sys operations)
+
+## if NELIBC_USE_GLIBC_CANCEL_WRAPPERS then
+require './glibc.nelua'
+## end
+local function nelibc_sys6(op: culong, a: culong, b: culong, c: culong, d: culong,
+                           e: culong, f: culong): clong <cimport,cattribute 'weak'> end
+
+## if NELIBC_STANDALONE then
+local function nelibc_pthread_cancel_signal(): void <cimport> end
+local function nelibc_rt_sigreturn(): void <cimport,cattribute 'weak'> end
+local function pthread_testcancel(): void <cimport,cattribute 'weak'> end
+local function signal_handler(signo: cint): void
+  nelibc_pthread_cancel_signal()
+end
+
+local Action: type = @record{
+  handler: function(cint): void,
+  flags: culong,
+  restorer: function(): void,
+  mask: culong
+}
+local function signal_status(result: clong): cint <inline>
+  if result < 0 and result >= -4095 then return (@cint)(-result) end
+  return 0
+end
+
+local function install(): cint <cexport, codename 'nelibc_thread_cancel_signal_install'>
+  if (@pointer)(nelibc_sys6) == nilptr or (@pointer)(nelibc_rt_sigreturn) == nilptr then return 38 end
+  -- Signal 32 interrupts blocked calls. Set SA_RESTORER without SA_RESTART.
+  local action: Action = {signal_handler, 0x04000000, nelibc_rt_sigreturn, 0}
+  return signal_status(nelibc_sys6(SYS_RT_SIGACTION, 32, (@culong)(&action), 0, #culong, 0, 0))
+end
+
+local function unblock(): cint <cexport, codename 'nelibc_thread_cancel_signal_unblock'>
+  if (@pointer)(nelibc_sys6) == nilptr then return 38 end
+  local mask: culong = 1_culong << 31
+  return signal_status(nelibc_sys6(SYS_RT_SIGPROCMASK, 1, (@culong)(&mask), 0, #culong, 0, 0))
+end
+
+local function enter(): cint <cexport, codename 'nelibc_cancellation_enter'>
+  if (@pointer)(pthread_testcancel) ~= nilptr then pthread_testcancel() end
+  return -1
+end
+
+local function leave(previous: cint): void <cexport, codename 'nelibc_cancellation_leave'>
+  if (@pointer)(pthread_testcancel) ~= nilptr then pthread_testcancel() end
+end
+## else
+local PTHREAD_CANCEL_ASYNCHRONOUS: cint <const,cimport,nodecl>
+local PTHREAD_CANCEL_DEFERRED: cint <const,cimport,nodecl>
+## if NELIBC_WITH_UNISTD then
+local function pthread_testcancel(): void <cimport,nodecl> end
+local function pthread_setcanceltype(kind: cint, old: *cint): cint <cimport,nodecl> end
+## else
+local function pthread_testcancel(): void <cimport,cattribute 'weak'> end
+local function pthread_setcanceltype(kind: cint, old: *cint): cint <cimport,cattribute 'weak'> end
+## end
+
+local function enter(): cint <cexport, codename 'nelibc_cancellation_enter'>
+  ## if not NELIBC_WITH_UNISTD then
+  if (@pointer)(pthread_setcanceltype) == nilptr then return -1 end
+  ## end
+  local previous: cint
+  if pthread_setcanceltype(PTHREAD_CANCEL_ASYNCHRONOUS, &previous) ~= 0 then return -1 end
+  return previous
+end
+
+local function leave(previous: cint): void <cexport, codename 'nelibc_cancellation_leave'>
+  if previous < 0 then return end
+  ## if not NELIBC_WITH_UNISTD then
+  if (@pointer)(pthread_setcanceltype) == nilptr then return end
+  ## end
+  pthread_setcanceltype(previous, nilptr)
+  ## if not NELIBC_WITH_UNISTD then
+  if (@pointer)(pthread_testcancel) == nilptr then return end
+  ## end
+  if previous == PTHREAD_CANCEL_DEFERRED then pthread_testcancel() end
+end
+## end
+
+## if NELIBC_USE_MUSL_SYSCALL_CP then
+local function number(op: culong): culong <cimport 'nelibc_sys_linux_x86_64_number'> end
+local function syscall_cp(nr: culong, a: culong, b: culong, c: culong, d: culong,
+                          e: culong, f: culong): clong <cimport '__syscall_cp'> end
+## end
+
+local function cancel3(op: culong, a: culong, b: culong, c: culong): clong
+    <cexport, codename 'nelibc_cancellable_sys3'>
+  ## if NELIBC_USE_MUSL_SYSCALL_CP then
+  return syscall_cp(number(op), a, b, c, 0, 0, 0)
+  ## else
+  ## if NELIBC_USE_GLIBC_CANCEL_WRAPPERS then
+  local host = glibc_call3(op, a, b, c)
+  if host ~= NO_HOST_CALL then return host end
+  ## end
+  local previous = enter()
+  local result = env_sys3(op, a, b, c)
+  leave(previous)
+  return result
+  ## end
+end
+
+local function cancel6(op: culong, a: culong, b: culong, c: culong, d: culong, e: culong, f: culong): clong
+    <cexport, codename 'nelibc_cancellable_sys6'>
+  ## if NELIBC_USE_MUSL_SYSCALL_CP then
+  return syscall_cp(number(op), a, b, c, d, e, f)
+  ## else
+  ## if NELIBC_USE_GLIBC_CANCEL_WRAPPERS then
+  local host = glibc_call6(op, a, b, c, d, e, f)
+  if host ~= NO_HOST_CALL then return host end
+  ## end
+  local previous = enter()
+  local result = nelibc_sys6(op, a, b, c, d, e, f)
+  leave(previous)
+  return result
+  ## end
+end
+
+## if NELIBC_STANDALONE or NELIBC_WITH_UNISTD then
+local function nelibc_waitpid(pid: cint, status: *cint, options: cint): cint <cimport> end
+local function waitpid(pid: cint, status: *cint, options: cint): cint <cexport, codename 'waitpid'>
+  return nelibc_waitpid(pid, status, options)
+end
+## else
+local function waitpid(pid: cint, status: *cint, options: cint): cint <cimport> end
+## end
+
+local Cleanup: type = @function(pointer): void
+## if NELIBC_STANDALONE then
+local word: cint
+local function exchange(p: *cint, value: cint, order: cint): cint <cimport '__atomic_exchange_n',nodecl> end
+local function load(p: *cint, order: cint): cint <cimport '__atomic_load_n',nodecl> end
+local function store(p: *cint, value: cint, order: cint): void <cimport '__atomic_store_n',nodecl> end
+local function system_lock(): void <cexport, codename 'nelibc_system_lock'>
+  while exchange(&word, 1, 2) ~= 0 do -- acquire
+    while load(&word, 0) ~= 0 do
+      nelibc_sys6(SYS_FUTEX, (@culong)(&word), 128, 1, 0, 0, 0)
+    end
+  end
+end
+local function system_unlock(): void <cexport, codename 'nelibc_system_unlock'>
+  store(&word, 0, 3) -- release
+  nelibc_sys6(SYS_FUTEX, (@culong)(&word), 129, 1, 0, 0, 0)
+end
+
+local Frame: type = @record{routine: Cleanup, arg: pointer, previous: pointer}
+local function push(frame: *Frame, callback: Cleanup, context: pointer): void <cimport '__nelibc_pthread_cleanup_push'> end
+local function pop(frame: *Frame, execute: cint): void <cimport '__nelibc_pthread_cleanup_pop'> end
+## else
+local Mutex: type <cimport,nodecl,codename 'pthread_mutex_t'> = @record{}
+local function pthread_mutex_lock(m: *Mutex): cint <cimport,nodecl> end
+local function pthread_mutex_unlock(m: *Mutex): cint <cimport,nodecl> end
+local mutex: Mutex
+
+local function system_lock(): void <cexport, codename 'nelibc_system_lock'>
+  pthread_mutex_lock(&mutex)
+end
+
+local function system_unlock(): void <cexport, codename 'nelibc_system_unlock'>
+  pthread_mutex_unlock(&mutex)
+end
+
+local function pthread_cleanup_push(callback: Cleanup, context: pointer): void <cimport,nodecl> end
+local function pthread_cleanup_pop(execute: cint): void <cimport,nodecl> end
+## end
+
+local function system_wait(pid: cint, status: *cint, options: cint, cleanup: Cleanup, context: pointer): cint
+    <cexport, codename 'nelibc_system_waitpid'>
+  local result: cint
+  ## if NELIBC_STANDALONE then
+  local frame: Frame
+  push(&frame, cleanup, context)
+  result = waitpid(pid, status, options)
+  pop(&frame, 0)
+  ## else
+  -- Keep the result outside the lexical scope of the two pthread macros.
+  pthread_cleanup_push(cleanup, context)
+  result = waitpid(pid, status, options)
+  pthread_cleanup_pop(0)
+  ## end
+  return result
+end

@@ -1,0 +1,294 @@
+-- A thread owns eighteen aligned slots. For the host profiles the first
+-- request for allocator storage also arranges a destructor at thread exit.
+local Slots: type = @union{alignment: clongdouble, data: [18][256]byte}
+## if ccinfo.is_tcc then
+local slots: Slots <cqualifier '__thread'>
+## else
+local slots: Slots <threadlocal>
+## end
+
+## if not NELIBC_STANDALONE then
+local function pthread_key_create(key: *cuint, destroy: function(pointer): void): cint <cimport,nodecl> end
+local function pthread_setspecific(key: cuint, value: pointer): cint <cimport,nodecl> end
+local function nelibc_allocator_thread_cleanup(state: pointer): void <cimport,cattribute 'weak'> end
+local key: cuint
+local once: cint
+local key_error: cint
+## if ccinfo.is_tcc then
+local registered: boolean <cqualifier '__thread'>
+local initializing: boolean <cqualifier '__thread'>
+## else
+local registered: boolean <threadlocal>
+local initializing: boolean <threadlocal>
+## end
+
+local function destroy(state: pointer): void
+  if (@pointer)(nelibc_allocator_thread_cleanup) ~= nilptr then
+    nelibc_allocator_thread_cleanup(state)
+  end
+end
+
+local function create_key(): void
+  key_error = pthread_key_create(&key, destroy)
+end
+## end
+
+global function env_state(slot: cuint, size: csize): pointer <cexport, codename 'nelibc_thread_state'>
+  if slot >= 18 or size > 256 then return nilptr end
+  ## if not NELIBC_STANDALONE then
+  if slot >= 7 and not registered then
+    -- pthread key setup can itself allocate. A nested request must fall
+    -- use the global pools to avoid reentering pthread_once.
+    if initializing then return nilptr end
+    initializing = true
+    env_once(&once, create_key)
+    registered = key_error == 0 and pthread_setspecific(key, &slots.data) == 0
+    initializing = false
+    if not registered then return nilptr end
+  end
+  ## end
+  return &slots.data[slot]
+end
+
+local ACQUIRE: cint <comptime> = 2
+local RELEASE: cint <comptime> = 3
+local ACQ_REL: cint <comptime> = 4
+local function store(p: *cint, v: cint, order: cint): void <cimport '__atomic_store_n',nodecl> end
+local function cas(p: *cint, expected: *cint, next: cint, weak: boolean, success: cint,
+                   failure: cint): boolean <cimport '__atomic_compare_exchange_n',nodecl> end
+
+local function try_lock(p: *cint): cint <cexport, codename 'nelibc_private_lock_try'>
+  local expected: cint = 0
+  if cas(p, &expected, 1, false, ACQ_REL, ACQUIRE) then return 1 end
+  return 0
+end
+
+local function reset_lock(p: *cint): void <cexport, codename 'nelibc_private_lock_reset'>
+  store(p, 0, RELEASE)
+end
+
+## if NELIBC_STANDALONE then
+require '../sys/thread_slots.nelua'
+-- nelibc_sys operations this module uses; tools/sys_ops.py keeps the block current. (begin)
+local SYS_GETTID: culong <comptime> = 121
+-- (end nelibc_sys operations)
+local function nelibc_pthread_cancel_defer_begin(): void <cimport,cattribute 'weak'> end
+local function nelibc_pthread_cancel_defer_end(): void <cimport,cattribute 'weak'> end
+local function load(p: *cint, order: cint): cint <cimport '__atomic_load_n',nodecl> end
+local function exchange(p: *cint, v: cint, order: cint): cint <cimport '__atomic_exchange_n',nodecl> end
+local function add(p: *cint, v: cint, order: cint): cint <cimport '__atomic_fetch_add',nodecl> end
+local function get_ptr(p: *pointer, order: cint): pointer <cimport '__atomic_load_n',nodecl> end
+local function put_ptr(p: *pointer, value: pointer, order: cint): void <cimport '__atomic_store_n',nodecl> end
+
+local function read_int(p: *cint): cint <cexport, codename 'nelibc_atomic_load_int'>
+  return load(p, ACQUIRE)
+end
+
+local function write_int(p: *cint, value: cint): void <cexport, codename 'nelibc_atomic_store_int'>
+  store(p, value, RELEASE)
+end
+
+local function cas_int(p: *cint, expected: cint, next: cint): cint <cexport, codename 'nelibc_atomic_cas_int'>
+  if cas(p, &expected, next, false, ACQ_REL, ACQUIRE) then return 0 end
+  return 1
+end
+
+local function swap_int(p: *cint, next: cint): cint <cexport, codename 'nelibc_atomic_exchange_int'>
+  return exchange(p, next, ACQ_REL)
+end
+
+local function add_int(p: *cint, delta: cint): cint <cexport, codename 'nelibc_atomic_fetch_add_int'>
+  return add(p, delta, ACQ_REL)
+end
+
+local function read_ptr(p: *pointer): pointer <cexport, codename 'nelibc_atomic_load_pointer'>
+  return get_ptr(p, ACQUIRE)
+end
+
+local function write_ptr(p: *pointer, next: pointer): void <cexport, codename 'nelibc_atomic_store_pointer'>
+  put_ptr(p, next, RELEASE)
+end
+
+local function tid_load(p: *cint): cint <cexport, codename 'nelibc_thread_tid_load'>
+  return load(p, ACQUIRE)
+end
+
+local function identity(): pointer <cexport, codename 'nelibc_thread_current_identity'>
+  local tp = current_tp()
+  local id = thread_slots(tp)[1]
+  if id ~= nilptr then return id end
+  return tp
+end
+
+local function context(): pointer <cexport, codename 'nelibc_thread_current_pthread_context'>
+  return thread_slots(current_tp())[2]
+end
+
+local function set_context(value: pointer): void <cexport, codename 'nelibc_thread_set_pthread_context'>
+  thread_slots(current_tp())[2] = value
+end
+
+local function keys(): pointer <cexport, codename 'nelibc_thread_current_key_values'>
+  return thread_slots(current_tp())[4]
+end
+
+local function set_keys(value: pointer): void <cexport, codename 'nelibc_thread_set_key_values'>
+  thread_slots(current_tp())[4] = value
+end
+
+local uchar_states: [4]cuint <threadlocal>
+local function uchar_state(index: cuint): *cuint <cexport, codename 'nelibc_uchar_state'>
+  return &uchar_states[index]
+end
+
+local cached_tid: cint <threadlocal>
+local function current_tid(): cint <cexport, codename 'nelibc_thread_current_tid'>
+  if cached_tid == 0 then cached_tid = (@cint)(env_sys3(SYS_GETTID, 0, 0, 0)) end
+  return cached_tid
+end
+
+-- CLONE_CHILD_CLEARTID can still write the TID after a thread releases
+-- its handle. Recycle the slot only once both owners have let go.
+local Tid: type = @record{tid: cint, allocated: boolean, released: boolean}
+local TID_COUNT: csize <comptime> = 1024
+local tids: [TID_COUNT]Tid
+local tid_lock: cint
+local function lock_tids(): void <inline>
+  while exchange(&tid_lock, 1, ACQUIRE) ~= 0 do
+    while load(&tid_lock, 0) ~= 0 do end
+  end
+end
+
+local function allocate_tid(): *cint <cexport, codename 'nelibc_thread_tid_slot_alloc'>
+  lock_tids()
+  local i: csize = 0
+  while i < TID_COUNT do
+    local slot = &tids[i]
+    if not slot.allocated or (slot.released and load(&slot.tid, ACQUIRE) == 0) then
+      slot.tid = 0
+      slot.allocated = true
+      slot.released = false
+      reset_lock(&tid_lock)
+      return &slot.tid
+    end
+    i = i + 1
+  end
+  reset_lock(&tid_lock)
+  return nilptr
+end
+
+local function release_tid(p: *cint): void <cexport, codename 'nelibc_thread_tid_slot_release'>
+  if p == nilptr then return end
+  lock_tids()
+  local i: csize = 0
+  while i < TID_COUNT do
+    local slot = &tids[i]
+    if &slot.tid == p then
+      slot.released = true
+      if load(p, ACQUIRE) == 0 then slot.allocated = false end
+      break
+    end
+    i = i + 1
+  end
+  reset_lock(&tid_lock)
+end
+## end
+
+local function prepare_slots(): void <cexport, codename 'nelibc_thread_slots_fork_prepare'>
+  ## if NELIBC_STANDALONE then
+  current_tid()
+  lock_tids()
+  ## end
+end
+
+local function parent_slots(): void <cexport, codename 'nelibc_thread_slots_fork_parent'>
+  ## if NELIBC_STANDALONE then
+  reset_lock(&tid_lock)
+  ## end
+end
+
+local function child_slots(): void <cexport, codename 'nelibc_thread_slots_fork_child'>
+  ## if NELIBC_STANDALONE then
+  -- Only the calling thread survives fork. Its owner ID has changed.
+  local parent = cached_tid
+  cached_tid = 0
+  local child = current_tid()
+  local i: csize = 0
+  while i < TID_COUNT do
+    local slot = &tids[i]
+    if slot.allocated and load(&slot.tid, ACQUIRE) == parent then
+      store(&slot.tid, child, RELEASE)
+    else
+      store(&slot.tid, 0, RELEASE)
+      slot.allocated = false
+    end
+    slot.released = false
+    i = i + 1
+  end
+  reset_lock(&tid_lock)
+  ## end
+end
+
+local function defer_begin(): void <cexport, codename 'nelibc_allocator_cancel_defer_begin'>
+  ## if NELIBC_STANDALONE then
+  if (@pointer)(nelibc_pthread_cancel_defer_begin) ~= nilptr then nelibc_pthread_cancel_defer_begin() end
+  ## end
+end
+
+local function defer_end(): void <cexport, codename 'nelibc_allocator_cancel_defer_end'>
+  ## if NELIBC_STANDALONE then
+  if (@pointer)(nelibc_pthread_cancel_defer_end) ~= nilptr then nelibc_pthread_cancel_defer_end() end
+  ## end
+end
+
+## if NELIBC_STANDALONE then
+-- No callbacks, allocation or I/O under the exit-handler lock.
+local exit_word: cint
+local function exit_lock(): void <cexport, codename 'nelibc_exit_lock'>
+  defer_begin()
+  while try_lock(&exit_word) == 0 do end
+end
+local function exit_unlock(): void <cexport, codename 'nelibc_exit_unlock'>
+  reset_lock(&exit_word)
+  defer_end()
+end
+## end
+
+local function nelibc_allocator_lock(): void <cimport,cattribute 'weak'> end
+local function nelibc_allocator_unlock(): void <cimport,cattribute 'weak'> end
+local function nelibc_stdio_fork_prepare(): void <cimport,cattribute 'weak'> end
+local function nelibc_stdio_fork_parent(): void <cimport,cattribute 'weak'> end
+local function nelibc_stdio_fork_child(): void <cimport,cattribute 'weak'> end
+local function nelibc_thread_fork_prepare(): void <cimport,cattribute 'weak'> end
+local function nelibc_thread_fork_parent(): void <cimport,cattribute 'weak'> end
+local function nelibc_thread_fork_child(): void <cimport,cattribute 'weak'> end
+
+local function fork_prepare(): void <cexport, codename 'nelibc_fork_prepare'>
+  if (@pointer)(nelibc_stdio_fork_prepare) ~= nilptr then nelibc_stdio_fork_prepare() end
+  if (@pointer)(nelibc_thread_fork_prepare) ~= nilptr then nelibc_thread_fork_prepare() end
+  prepare_slots()
+  if (@pointer)(nelibc_allocator_lock) ~= nilptr then nelibc_allocator_lock() end
+  ## if NELIBC_STANDALONE then
+  exit_lock()
+  ## end
+end
+
+local function fork_parent(): void <cexport, codename 'nelibc_fork_parent'>
+  ## if NELIBC_STANDALONE then
+  exit_unlock()
+  ## end
+  if (@pointer)(nelibc_allocator_unlock) ~= nilptr then nelibc_allocator_unlock() end
+  parent_slots()
+  if (@pointer)(nelibc_thread_fork_parent) ~= nilptr then nelibc_thread_fork_parent() end
+  if (@pointer)(nelibc_stdio_fork_parent) ~= nilptr then nelibc_stdio_fork_parent() end
+end
+
+local function fork_child(): void <cexport, codename 'nelibc_fork_child'>
+  child_slots()
+  ## if NELIBC_STANDALONE then
+  exit_unlock()
+  ## end
+  if (@pointer)(nelibc_allocator_unlock) ~= nilptr then nelibc_allocator_unlock() end
+  if (@pointer)(nelibc_thread_fork_child) ~= nilptr then nelibc_thread_fork_child() end
+  if (@pointer)(nelibc_stdio_fork_child) ~= nilptr then nelibc_stdio_fork_child() end
+end

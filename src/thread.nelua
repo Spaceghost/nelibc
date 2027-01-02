@@ -334,6 +334,16 @@ local function munmap(address: pointer, length: csize): cint <cimport> end
 local function unlink(pathname: *const void): cint <cimport> end
 local function strlen(string: *const [0]cchar): csize <cimport,cattribute '__pure__'> end
 
+-- Keep lifecycle checks beside the pthread context so credential changes
+-- always use the same layout as thread creation and detach.
+local function context_detached(): cint <cexport, codename 'nelibc_thread_current_context_detached'>
+  local context = nelibc_thread_current_pthread_context()
+  if context == nilptr then return 0 end
+  local state = nelibc_atomic_load_int(&context.lifecycle)
+  if state == 1 or state == 3 or state == 5 or state == 6 then return 1 end
+  return 0
+end
+
 -- Async cancellation must not run cleanup handlers while this thread owns a
 -- libc lock that those handlers or TLS destructors may need. If the reserved
 -- signal arrives in the protected region, keep it pending and retrigger it

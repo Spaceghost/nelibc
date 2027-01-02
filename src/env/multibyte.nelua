@@ -1,0 +1,94 @@
+-- In the C and UTF-8 locales Nelibc owns the first word of conversion
+-- state. Other locales keep the host's mbstate_t intact between calls.
+local Text: type = @*[0]cchar
+local Wide: type = @*[0]cint
+## if NELIBC_STANDALONE then
+require '../utf8_scalar.nelua'
+## else
+## cinclude '<wchar.h>'
+local State: type <cimport,nodecl,codename 'mbstate_t'> = @record{}
+-- The opaque import has no fields in Nelua. Query the target compiler
+-- for its width, since #State would count the fields of the empty record.
+local function native_sizeof(value: State): csize <cimport 'sizeof',nodecl> end
+local function state_size(state: pointer): csize <inline>
+  return native_sizeof($(@*State)(state))
+end
+local Decode: type = @function(Wide, Text, csize, pointer): csize
+local Encode: type = @function(Text, cint, pointer): csize
+local Initial: type = @function(pointer): cint
+local host_decode: Decode
+local host_encode: Encode
+local host_initial: Initial
+local once: cint
+
+local function resolve(): void
+  host_decode = (@Decode)(next_symbol('mbrtowc'))
+  host_encode = (@Encode)(next_symbol('wcrtomb'))
+  host_initial = (@Initial)(next_symbol('mbsinit'))
+end
+local function clear(dst: pointer, ch: cint, n: csize): pointer <cimport 'memset'> end
+## end
+
+local function reset(state: pointer): void <cexport, codename 'nelibc_multibyte_state_reset'>
+  ## if not NELIBC_STANDALONE then
+  clear(state, 0, state_size(state))
+  ## end
+end
+
+local function copy_state(dst: pointer, src: pointer): void <cexport, codename 'nelibc_multibyte_state_copy'>
+  ## if NELIBC_STANDALONE then
+  env_copy(dst, src, #cuint)
+  ## else
+  env_copy(dst, src, state_size(src))
+  ## end
+end
+
+local function initial(state: pointer): cint <cexport, codename 'nelibc_multibyte_state_initial'>
+  if state == nilptr then return 1 end
+  ## if not NELIBC_STANDALONE then
+  if env_multibyte_mode() == 2 then
+    env_once(&once, resolve)
+    if host_initial ~= nilptr then return host_initial(state) end
+    local bytes = (@*[0]byte)(state)
+    for i: csize = 0, <state_size(state) do
+      if bytes[i] ~= 0 then return 0 end
+    end
+    return 1
+  end
+  ## end
+  local word: cuint
+  env_copy(&word, state, #cuint)
+  if word == 0 then return 1 end
+  return 0
+end
+
+local function decode(state: pointer, wide: Wide, text: Text, size: csize): csize
+    <cexport, codename 'nelibc_multibyte_decode'>
+  ## if NELIBC_STANDALONE then
+  if text == nilptr then return 0 end
+  if size == 0 then return ~1_csize end
+  local ch = (@byte)(text[0])
+  if ch < 0x80 then
+    if wide ~= nilptr then wide[0] = ch end
+    if ch == 0 then return 0 end
+    return 1
+  end
+  if env_multibyte_mode() == 0 then return ~0_csize end
+  return decode_utf8_scalar(ch, wide, text, size)
+  ## else
+  env_once(&once, resolve)
+  if host_decode == nilptr then return ~0_csize end
+  return host_decode(wide, text, size, state)
+  ## end
+end
+
+local function encode(state: pointer, out: Text, wide: cint): csize <cexport, codename 'nelibc_multibyte_encode'>
+  ## if NELIBC_STANDALONE then
+  if wide > 127 and env_multibyte_mode() == 0 then return ~0_csize end
+  return encode_utf8_scalar(out, wide)
+  ## else
+  env_once(&once, resolve)
+  if host_encode == nilptr then return ~0_csize end
+  return host_encode(out, wide, state)
+  ## end
+end

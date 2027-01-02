@@ -111,6 +111,9 @@ OPERATIONS = [
 NELUA_MODULES = [
     "src/unistd.nelua",
     "src/credential_adapter.nelua",
+    "src/env/cancellation.nelua",
+    "src/env/glibc.nelua",
+    "src/env/threads.nelua",
     "src/thread.nelua",
     "src/spawn_standalone.nelua",
     "src/ipc.nelua",

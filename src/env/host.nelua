@@ -1,0 +1,52 @@
+-- Resolve interposed host functions once. A failed lookup must not
+-- recurse into the corresponding Nelibc entry point.
+local LocaleConv: type = @function(): pointer
+local SetLocale: type = @function(cint, *const [0]cchar): *[0]cchar
+local Seek: type = @function(pointer, clong, cint): cint
+local Tell: type = @function(pointer): clong
+local Exit: type = @function(cint): void
+
+local once: cint
+local host_conv: LocaleConv
+local host_locale: SetLocale
+local host_seek: Seek
+local host_tell: Tell
+local host_exit: Exit
+local function resolve(): void
+  host_conv = (@LocaleConv)(next_symbol('localeconv'))
+  host_locale = (@SetLocale)(next_symbol('setlocale'))
+  host_seek = (@Seek)(next_symbol('fseeko'))
+  host_tell = (@Tell)(next_symbol('ftello'))
+  host_exit = (@Exit)(next_symbol('exit'))
+end
+
+local function conv(): pointer <cexport, codename 'nelibc_host_localeconv'>
+  env_once(&once, resolve)
+  if host_conv == nilptr then return nilptr end
+  return host_conv()
+end
+
+local function locale(category: cint, name: *const [0]cchar): *[0]cchar <cexport, codename 'nelibc_host_setlocale'>
+  env_once(&once, resolve)
+  if host_locale == nilptr then return nilptr end
+  return host_locale(category, name)
+end
+
+local function seek(stream: pointer, offset: clong, whence: cint): cint <cexport, codename 'nelibc_host_fseeko'>
+  env_once(&once, resolve)
+  if host_seek == nilptr then return -1 end
+  return host_seek(stream, offset, whence)
+end
+
+local function tell(stream: pointer): clong <cexport, codename 'nelibc_host_ftello'>
+  env_once(&once, resolve)
+  if host_tell == nilptr then return -1 end
+  return host_tell(stream)
+end
+
+local function _Exit(status: cint): void <cimport> end
+local function terminate(status: cint): void <cexport, codename 'nelibc_host_exit'>
+  env_once(&once, resolve)
+  if host_exit ~= nilptr then host_exit(status) end
+  _Exit(status)
+end

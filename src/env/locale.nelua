@@ -1,0 +1,129 @@
+## cinclude '<locale.h>'
+## cinclude '<limits.h>'
+
+local Text: type = @*[0]cchar
+local Locale: type <cimport,nodecl,ctypedef,codename 'lconv'> = @record{
+  decimal_point: Text, thousands_sep: Text, grouping: Text
+}
+local function localeconv(): *Locale <cimport,nodecl> end
+local CHAR_MAX: cint <const,cimport,nodecl>
+
+## if NELIBC_STANDALONE then
+local LC_CTYPE_MASK: cint <const,cimport,nodecl>
+local LC_NUMERIC_MASK: cint <const,cimport,nodecl>
+local LC_TIME_MASK: cint <const,cimport,nodecl>
+local LC_COLLATE_MASK: cint <const,cimport,nodecl>
+global locale_mask: cint <cexport, codename 'nelibc_standalone_locale_mask'>
+
+-- Zero follows the process locale. An explicit per-thread snapshot
+-- stores its category mask plus one, as in locale_standalone.nelua.
+local function current_mask(): cint <cexport, codename 'nelibc_standalone_locale_state'>
+  local active = (@*cint)(env_state(16, #cint))
+  if active ~= nilptr and $active ~= 0 then return $active - 1 end
+  return locale_mask
+end
+
+local function global_collate(): cint <cexport, codename 'nelibc_standalone_global_collate_mode'>
+  if locale_mask & LC_COLLATE_MASK ~= 0 then return 1 end
+  return 0
+end
+
+local function collate(): cint <cexport, codename 'nelibc_standalone_collate_mode'>
+  if current_mask() & LC_COLLATE_MASK ~= 0 then return 1 end
+  return 0
+end
+
+local function numeric_de(): cint <cexport, codename 'nelibc_standalone_numeric_is_de'>
+  if current_mask() & LC_NUMERIC_MASK ~= 0 then return 1 end
+  return 0
+end
+## else
+## cinclude '<langinfo.h>'
+local function nl_langinfo(item: cint): Text <cimport,nodecl> end
+local function strcmp(a: *const [0]cchar, b: *const [0]cchar): cint <cimport> end
+local MON_1: cint <const,cimport,nodecl>
+local CODESET: cint <const,cimport,nodecl>
+
+local function lower(ch: cchar): cchar <inline>
+  if ch >= 65 and ch <= 90 then return ch + 32 end
+  return ch
+end
+
+local function matches(text: Text, name: Text): boolean
+  local i: csize = 0
+  while text[i] ~= 0 and name[i] ~= 0 do
+    if lower(text[i]) ~= lower(name[i]) then return false end
+    i = i + 1
+  end
+  return text[i] == name[i]
+end
+## end
+
+local function german_time(): cint <cexport, codename 'nelibc_time_locale_is_german'>
+  ## if NELIBC_STANDALONE then
+  if current_mask() & LC_TIME_MASK ~= 0 then return 1 end
+  ## else
+  local january = nl_langinfo(MON_1)
+  if january ~= nilptr and strcmp(january, 'Januar') == 0 then return 1 end
+  ## end
+  return 0
+end
+
+local function radix(): cint <cexport, codename 'nelibc_radix_character'>
+  ## if NELIBC_STANDALONE then
+  if numeric_de() ~= 0 then return 44 end
+  ## else
+  local data = localeconv()
+  if data ~= nilptr and data.decimal_point ~= nilptr and data.decimal_point[0] ~= 0 then
+    return (@byte)(data.decimal_point[0])
+  end
+  ## end
+  return 46
+end
+
+local function group_size(position: cint): cint <cexport, codename 'nelibc_grouping_size'>
+  if position < 0 then return -1 end
+  local data = localeconv()
+  if data == nilptr or data.grouping == nilptr then return -1 end
+  local previous: cint = -1
+  for i: cint = 0, <32 do
+    local value: cint = (@byte)(data.grouping[i])
+    if value == CHAR_MAX then return -1 end
+    if value == 0 then return previous end
+    if i == position then return value end
+    previous = value
+  end
+  return -1
+end
+
+local function group_length(): cint <cexport, codename 'nelibc_grouping_separator_length'>
+  local data = localeconv()
+  if data == nilptr or data.thousands_sep == nilptr then return 0 end
+  local n: cint = 0
+  while data.thousands_sep[n] ~= 0 do n = n + 1 end
+  return n
+end
+
+local function group_byte(index: cint): cint <cexport, codename 'nelibc_grouping_separator_byte'>
+  if index < 0 then return 0 end
+  local data = localeconv()
+  if data == nilptr or data.thousands_sep == nilptr then return 0 end
+  local i: cint = 0
+  while i < index and data.thousands_sep[i] ~= 0 do i = i + 1 end
+  return (@byte)(data.thousands_sep[i])
+end
+
+-- 0 is the byte locale, 1 is UTF-8 and 2 delegates to the host codec.
+global function env_multibyte_mode(): cint <cexport, codename 'nelibc_multibyte_mode'>
+  ## if NELIBC_STANDALONE then
+  if current_mask() & LC_CTYPE_MASK ~= 0 then return 1 end
+  return 0
+  ## else
+  local name = nl_langinfo(CODESET)
+  if name == nilptr then return 2 end
+  if matches(name, 'UTF-8') or matches(name, 'UTF8') then return 1 end
+  if matches(name, 'C') or matches(name, 'POSIX') or matches(name, 'ASCII') or
+      matches(name, 'US-ASCII') or matches(name, 'ANSI_X3.4-1968') then return 0 end
+  return 2
+  ## end
+end
