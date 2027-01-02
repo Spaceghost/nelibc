@@ -1,6 +1,6 @@
 # Core gaps and priorities
 
-The [January integration run](integration-gate-20270102.md) covers the
+The [January integration run](integration-gate-20270102-locales.md) covers the
 x86-64 archive matrix and both ARM targets under QEMU. The [API inventory](api-coverage.md)
 tracks exported names. Consumer and conformance tests measure behavior.
 
@@ -12,24 +12,26 @@ tracks exported names. Consumer and conformance tests measure behavior.
 | P1 | C math library | The Nelua slice includes binary32/binary64 math, including `scalb`, `scalbf`, `significand`, and `significandf`, plus x86-64 long-double math, internal binary32/64/80 classification, and all standard standalone x86-64 fenv entry points; hybrid fenv delegates to the host | Expand long-double edge coverage, fenv environment edges, and math quality/performance |
 | P1 | Standalone threads and signals | The 25 C11 thread functions share the pthread runtime. Linux x86-64 and AArch64 also deliver queued signals with payloads. | Exercise cancellation during fork, signal handling and cleanup. Validate native ARM concurrency. |
 | P1 | Resolver and network APIs | Address, host, protocol, network and service lookups share the standalone file and DNS paths. DNS name compression and record parsing are available on caller buffers. | Build on the packet helpers for public resolver query construction, search domains and retry control. |
-| P1 | Header compatibility | Standalone libc-test compiles 73 of 78 API files with GCC and 72 with Zig. | Audit POSIX options in `unistd.h` against actual runtime behavior. Add monetary formatting alongside locale tests. |
+| P1 | Header compatibility | Standalone libc-test compiles 74 of 78 API files with GCC and 73 with Zig. | Audit POSIX options in `unistd.h` against actual runtime behavior. |
 | P1 | Process creation APIs | Standalone `posix_spawn`/`posix_spawnp` handles direct execution, PATH lookup, synchronous setup/exec-error reporting, ordered close/dup2/open/chdir/fchdir file actions, and standard spawn attributes; negative file-action descriptors return `EBADF` | Broaden process/signal/fork interaction audit and successful real-time scheduling coverage where permitted; hybrid profiles continue to use host spawn implementations |
-| P2 | Locale and character data | Standalone locale data supports C plus UTF-8 case/width/classification, C-style C/C.UTF-8 collation, a limited German UTF-8 collation, C/German numeric/monetary conventions, and German `LC_TIME` names/formats; thread and global locale state carry ctype, numeric, monetary, collation, and time categories | Expand Unicode collation weights and add more locale datasets |
+| P2 | Locale and character data | The six categories can differ per thread. Standalone supports C, UTF-8 case and width, limited German collation, and German numbers, prices, messages and time formats. | Expand Unicode collation weights and add more locale datasets. |
 | P2 | Host profile (freestanding consumers) | Writ's freestanding Bend runtime and a Drift-style kernel need the standalone libc without Linux beneath it; `docs/host-profile.md` supplies it as the standalone archive over a `nelibc_host` callback table, with pthreads as cooperative lanes on the host's one hardware thread, fault delivery, a generated-C snapshot, and `make host-matrix`, `host-snapshot-matrix`, and the unmodified Bend 2.0.39 runtime as consumer checks | Kernel (preemptive) threads behind the same table and a QEMU long-mode boot of the Bend corpus beside Drift's reference kernel |
 | P2 | API-surface audit | The generated coverage table only sees declarations in current project headers and smoke references are locators, not proofs | Corrected baseline comparison against musl 1.2.5 is recorded in `docs/musl-1.2.5-api-coverage.csv`; classify the remaining undeclared candidates by program impact and record intentional omissions |
 | P2 | Platform portability | AArch64 has its own operation table, startup and TLS. ARMv7 uses a smaller single-threaded Linux armhf archive. | Run on physical ARM systems, finish the AArch64 math primitives and add time64 support to ARMv7. |
 
 ## Current evidence
 
-[The January results](integration-gate-20270102.md) supersede the historical
-counts below. Standalone GCC and Zig on x86-64 each passed 339 of 343
-runtime tests. The remaining four require dynamic loading. Hybrid GCC and
-Zig had 28 and 32 expected failure entries respectively.
+[The January results](integration-gate-20270102-locales.md) supersede the historical
+counts below. On bak, standalone GCC and Zig each passed 339 of 343 runtime
+tests. The remaining four require dynamic loading. Hybrid GCC and Zig had
+28 and 32 expected failure entries respectively. Fedora's Btrfs root
+also triggered `regression/statvfs` in all four runs.
 
 Standalone programs can [print localized diagnostics](quickstart.md#print-a-message-in-another-language)
 and write to the system log. The reader understands little-endian GNU
-message catalogs. Locale selection through `LC_MESSAGES` currently stops at
-`C`. A next step is to expose the active messages locale per thread.
+message catalogs. The [receipt example](quickstart.md#print-a-receipt-in-two-languages)
+uses the calling thread's `LC_MESSAGES` for the label and an explicit
+`LC_MONETARY` locale for the price.
 The [formatting comparison](../benchmarks/results/2027-01-02-bak/README.md)
 measures short messages and truncation across GCC, Zig and TinyCC.
 
@@ -611,7 +613,7 @@ for standalone mode. Also audit against the current POSIX pthread index,
 including APIs absent from the pinned musl export set.
 
 - The [pinned comparison](api-coverage.md) covers 1,502 names. The three
-  x86-64 standalone archives each export 1,394. The four glibc and musl
+  x86-64 standalone archives each export 1,396. The four glibc and musl
   hybrids supply 925 each, including 26 static-musl wrappers. The default
   Cosmopolitan archive exports 420. Refer to the per-profile inventory for
   host delegation and unresolved gaps.

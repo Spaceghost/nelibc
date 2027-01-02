@@ -155,6 +155,7 @@ make smoke-standalone-armv7-gcc ARMV7_RUN=qemu-arm-static
 | --- | --- |
 | Search a source tree without a shell | [Match names with `glob` and visit files with `nftw`](docs/quickstart.md#find-source-files-without-starting-a-shell) |
 | Show a warning in the user's language | [Run the same program with and without a message catalog](docs/quickstart.md#print-a-message-in-another-language) · [C source](examples/report.c) |
+| Print a price and translate the label | [Build a receipt in English and German](docs/quickstart.md#print-a-receipt-in-two-languages) · [C source](examples/receipt.c) |
 | Start a child process and receive a signal payload | [Launch with `posix_spawnp`](docs/quickstart.md#start-a-child-with-posix_spawnp) · [Send and receive a queued value](docs/quickstart.md#send-a-queued-signal-with-a-value) |
 | Write a network client | [Resolve a hostname](docs/quickstart.md#resolve-a-hostname-with-standalone-nelibc) · [Parse a DNS reply](docs/quickstart.md#read-an-existing-dns-reply) |
 | Run a threaded runtime on your own kernel | [Provide memory, clock and console callbacks](docs/host-profile.md) · [Inspect the C interface](include/nelibc_host.h) |
@@ -190,25 +191,25 @@ interpreter supports statically registered modules and Lua's POSIX facilities.
 
 ## Coverage
 
-**Linux x86-64 · [January 2, 2027](docs/integration-gate-20270102.md)** · [Explore the functions](https://nelua.tech/nelibc/#coverage)
+**Linux x86-64 on bak · [January 2, 2027](docs/integration-gate-20270102-locales.md)** · [Explore the functions](https://nelua.tech/nelibc/#coverage)
 
 | Standalone check | Result | What it measures |
 | --- | ---: | --- |
-| [Function names](docs/musl-1.2.5-api-coverage.csv) | **1,394 / 1,502** | Symbols from the musl 1.2.5 reference inventory |
+| [Function names](docs/musl-1.2.5-api-coverage.csv) | **1,396 / 1,502** | Symbols from the musl 1.2.5 reference inventory |
 | [Runtime tests](docs/libc-test.md#current-results) | **339 / 343** | Functional, regression and math cases with each of GCC and Zig |
-| [Header probes](docs/libc-test.md#current-results) | **73 / 78** GCC · **72 / 78** Zig | Whether programs using each API compile |
-| Public headers | **109 / 109** | Whether GCC and Zig accept each header in isolation |
+| [Header probes](docs/libc-test.md#current-results) | **74 / 78** GCC · **73 / 78** Zig | Whether programs using each API compile |
+| Public headers | **110 / 110** | Whether GCC and Zig accept each header in isolation |
 
-The four remaining runtime cases require dynamic loading. A symbol count
-alone cannot tell you how a function behaves. ARM results are
-[reported separately under QEMU](docs/integration-gate-20270102.md#arm-targets).
+The four remaining runtime cases require dynamic loading. On Fedora, one
+additional test expects a nonzero file count on a Btrfs mount that reports
+zero. See the [two machines and the ARM checks under QEMU](docs/integration-gate-20270102-locales.md).
 
 <details>
 <summary><strong>Compare builds</strong> · Which function names does Nelibc supply?</summary>
 
 | Profile | Direct exports | Linker wrappers | Total of 1,502 |
 | --- | ---: | ---: | ---: |
-| Standalone GCC, Zig or TinyCC | 1,394 | 0 | 1,394 |
+| Standalone GCC, Zig or TinyCC | 1,396 | 0 | 1,396 |
 | GCC, Zig or TinyCC with glibc | 925 | 0 | 925 |
 | Zig with static musl | 899 | 26 | 925 |
 | Cosmopolitan | 420 | 0 | 420 |

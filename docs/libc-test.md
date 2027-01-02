@@ -15,6 +15,12 @@ On bak with libc-test at `63e36e9`, the x86-64 hybrid runs have 28 expected
 failure entries with GCC and 32 with Zig. Both standalone profiles pass 339
 of 343 runtime tests. The remaining four depend on a dynamic loader.
 
+On the Fedora 44 guest, the same standalone tests passed 338 of 343 with
+each compiler. The extra failure was `regression/statvfs`. Btrfs returned
+zero for the root filesystem's inode count through both the kernel and
+glibc. The same failure appeared in both hybrids. The expected lists
+still flag it. See the [per-machine results](integration-gate-20270102-locales.md).
+
 The standalone targets also run `libc-test-api-gcc` and `libc-test-api-zig`.
 These targets compile the 78 individual `api/*.c` probes, excluding the
 aggregate `main.c`, with isolated standalone headers, C99, `_XOPEN_SOURCE=700`,
@@ -35,15 +41,17 @@ definitions and provides its own when the compiler omits them.
 | [December 27](integration-gate-20261227.md) | 67 / 78 | 63 / 78 | 103 / 103 |
 | [December 31](integration-gate-20261231.md) | 71 / 78 | 70 / 78 | 105 / 105 |
 | [January 2](integration-gate-20270102.md) | 73 / 78 | 72 / 78 | 109 / 109 |
+| [January 2 · locales](integration-gate-20270102-locales.md) | 74 / 78 | 73 / 78 | 110 / 110 |
 
-Both compilers now accept `syslog` and `nl_types` in addition to `ftw`,
-`glob`, `signal` and `sys_socket`. The shared gaps are `aio`, `monetary`,
+Both compilers now accept `monetary` as well as `syslog`, `nl_types`, `ftw`,
+`glob`, `signal` and `sys_socket`. The shared gaps are `aio`,
 `utmpx`, POSIX options in `unistd` and the legacy `gets`, `tmpnam` and
 `tempnam` declarations in `stdio`. Zig also rejects the boolean switch
 in `iso646` with `-Wswitch-bool`.
 
-`make smoke-diagnostics smoke-format-bounds smoke-catalog-gnu` checks
-message delivery, bounded formatting and GNU message catalogs.
+`make smoke-diagnostics smoke-format-bounds smoke-catalog-gnu smoke-locale smoke-monetary`
+checks message delivery, bounded formatting, GNU message catalogs, locale
+selection and currency formatting.
 `make smoke-standalone-api smoke-paths smoke-path-errors smoke-signal-api smoke-socket`
 checks behavior in all three x86-64 standalone archives. This includes
 all 65,536 low wait-status words, file type tests with side effects,
@@ -468,9 +476,10 @@ is ASCII); `RADIXCHAR`/`THOUSEP` follow `LC_NUMERIC` (`.`/`""`, or
 `T_FMT`, `T_FMT_AMPM` are the ones `strftime` and `strptime` use (German
 names and `%d.%m.%Y` for `de_DE.UTF-8`; `AM_STR`/`PM_STR` stay `AM`/`PM`
 there because `strftime`'s `%p` prints them); `CRNCYSTR` is `""` in C and
-`+€` for `de_DE.UTF-8` monetary; `LC_MESSAGES` is C only (`^[yY]`,
-`^[nN]`, `yes`, `no`); the `ERA*` and `ALT_DIGITS` items and unknown items
-are `""`. A per-thread locale from `uselocale` is honoured. Hybrid builds
+`+€` for `de_DE.UTF-8` monetary. The original `LC_MESSAGES` data was C
+only (`^[yY]`, `^[nN]`, `yes`, `no`). The January update adds German
+(`^[+1jJyY]`, `^[-0nN]`, `ja`, `nein`). The `ERA*` and `ALT_DIGITS` items
+and unknown items are `""`. A per-thread locale from `uselocale` is honoured. Hybrid builds
 `#include_next` the host's header. libc-test's `common/utf8.c`
 (`t_setutf8`) now builds, and `functional/mbc` and
 `regression/fgetwc-buffering` pass in both runs (gcc 288, zig 289).

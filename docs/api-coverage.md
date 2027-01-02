@@ -89,10 +89,12 @@ The [December 31 run](integration-gate-20261231.md) adds `glob`, `globfree`,
 `ftw`, `nftw` and the twelve remaining `signal.h` names to each standalone
 archive. The hybrid profiles continue to use their host for these names.
 
-The [January 2 run](integration-gate-20270102.md) adds eight functions
-from `<err.h>`, five from `<syslog.h>` and three from `<nl_types.h>`.
-These 16 additions bring the standalone total to **92.8%**.
-See [the working example](quickstart.md#print-a-message-in-another-language)
+The [first January 2 run](integration-gate-20270102.md) adds eight functions
+from `<err.h>`, five from `<syslog.h>` and three from `<nl_types.h>`. The
+[locale run](integration-gate-20270102-locales.md) adds `strfmon` and
+`strfmon_l`, bringing standalone coverage to **92.9%**. The four glibc and
+musl hybrids delegate these two functions to the host.
+See [the receipt example](quickstart.md#print-a-receipt-in-two-languages)
 and the [interactive inventory](https://nelua.tech/nelibc/#coverage).
 
 | Profile | Direct exports | Linker wrappers | Total of 1,502 |
@@ -102,26 +104,26 @@ and the [interactive inventory](https://nelua.tech/nelibc/#coverage).
 | GCC/glibc | 925 | 0 | 925 |
 | TinyCC/glibc | 925 | 0 | 925 |
 | Zig/musl | 899 | 26 | 925 |
-| Zig standalone | 1,394 | 0 | 1,394 |
-| GCC standalone | 1,394 | 0 | 1,394 |
-| TinyCC standalone | 1,394 | 0 | 1,394 |
+| Zig standalone | 1,396 | 0 | 1,396 |
+| GCC standalone | 1,396 | 0 | 1,396 |
+| TinyCC standalone | 1,396 | 0 | 1,396 |
 
 `nelibc_exports` lists direct definitions. `nelibc_wrappers` records the
 static musl linker routes and `host_delegated` lists intentional host choices
 by profile. These columns can overlap on the same row across profiles.
 `status` groups the baseline into 925 functions supplied in at least one
-hybrid profile (`implemented`), 469 additional standalone functions
-(`standalone-only`) and 108 undeclared names (`not-declared`).
+hybrid profile (`implemented`), 471 additional standalone functions
+(`standalone-only`) and 106 undeclared names (`not-declared`).
 For example, standalone `fork` and `pthread_atfork` are implemented in Nelibc,
 while the glibc and musl hybrids use their host's fork handlers.
 
 The separate `build/api-coverage.csv` includes names outside the pinned
-baseline. Of its 1,478 rows, one is an internal export (`__execvpe`).
-All 1,477 declarations have standalone exports. There are still 132 rows
+baseline. Of its 1,480 rows, one is an internal export (`__execvpe`).
+All 1,479 declarations have standalone exports. There are still 132 rows
 with a hybrid omission that has no recorded delegation in at least one
 profile. They remain visible for review. The largest undeclared groups
 in the musl comparison are `unistd.h` (12), `libintl.h` (9) and
-`shadow.h` (9). All pinned names from `err.h`, `syslog.h`, `nl_types.h`,
+`shadow.h` (9). All pinned names from `monetary.h`, `err.h`, `syslog.h`, `nl_types.h`,
 `signal.h`, `glob.h`, `ftw.h`,
 `netdb.h` and real-valued `math.h` have standalone exports.
 
@@ -456,19 +458,23 @@ matching Unicode database version. Case conversion uses simple one-codepoint
 mappings. Classification follows Unicode letter/number categories, casing,
 whitespace, and printability properties, with ASCII-only classes in `C`;
 `wctype`/`iswctype`, their `_l` forms, all wide classifier `_l` forms, and
-`towlower_l`/`towupper_l` use explicit locale handles. Standalone `newlocale`
-constructs static handles for supported combinations of `C`/`C.UTF-8`
-`LC_CTYPE`, `C`/`de_DE.UTF-8` `LC_NUMERIC` and `LC_MONETARY`, plus
-`C`/`C.UTF-8`/`de_DE.UTF-8` `LC_COLLATE` and `C`/`de_DE.UTF-8` `LC_TIME`. Standalone
-`uselocale` switches the calling thread's ctype, numeric, monetary, collation,
-and time state. Process-global `setlocale` supports German collation and time
-alongside C and C.UTF-8; `LC_ALL` reports and accepts the supported category
-combinations. `duplocale(LC_GLOBAL_LOCALE)` snapshots the selected global
-collation and time categories. Floating parsing/formatting, grouping, `strcoll`,
-`strxfrm`, `strftime`/`strptime`, and their POSIX `_l` forms accept the
-selected locale; the `_l` forms temporarily switch only the calling thread
-and restore its prior locale before returning. `localeconv` results are kept
-in per-thread storage.
+`towlower_l`/`towupper_l` use explicit locale handles.
+
+Standalone `newlocale` selects one of 96 category combinations. Character
+handling selects C or UTF-8. Collation selects C, C.UTF-8 or de_DE.UTF-8.
+Numbers, money, time and messages each select C or German conventions.
+`uselocale` switches all six categories for the calling thread.
+`setlocale(LC_ALL, NULL)` returns a restorable description of the global
+settings and `duplocale(LC_GLOBAL_LOCALE)` snapshots them. Empty names
+consult `LC_ALL`, the category variable and `LANG` in order.
+
+Floating parsing and formatting, grouping, `strcoll`, `strxfrm`,
+`strftime`/`strptime` and [`strfmon`](implementation-catalog.md#monetary-formatting)
+use the selected categories. Their `_l` forms accept explicit handles and
+leave the caller's previous locale in place. `catopen` with `NL_CAT_LOCALE`
+uses the calling thread's `LC_MESSAGES`. `localeconv` results are kept in
+per-thread storage.
+
 German time data currently covers localized weekday/month names and `%c`/`%x`
 formats. German collation assigns base-letter primary weights and accent
 secondary weights to Latin-1 and precomposed, canonically decomposable Latin

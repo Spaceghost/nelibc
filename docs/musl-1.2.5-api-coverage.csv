@@ -1253,8 +1253,8 @@ strdup,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;g
 strerror,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
 strerror_l,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
 strerror_r,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
-strfmon,monetary.h,,,not-declared,,
-strfmon_l,monetary.h,,,not-declared,,
+strfmon,monetary.h,monetary.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
+strfmon_l,monetary.h,monetary.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 strftime,time.h,time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
 strftime_l,time.h,time.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone,implemented,,
 strlcat,string.h,string.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,

@@ -29,6 +29,7 @@ HOST_DELEGATED = {
         "glob", "globfree", "ftw", "nftw",
         "warn", "warnx", "vwarn", "vwarnx", "err", "errx", "verr", "verrx",
         "catopen", "catgets", "catclose",
+        "strfmon", "strfmon_l",
         "openlog", "closelog", "syslog", "vsyslog", "setlogmask",
         "__libc_current_sigrtmin", "__libc_current_sigrtmax", "bsd_signal",
         "psiginfo", "psignal", "sigqueue", "sighold", "sigignore",

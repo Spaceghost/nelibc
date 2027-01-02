@@ -47,6 +47,43 @@ supply both APIs. The hybrids use their host libc.
   callbacks, allocation failures and directory read errors. The AArch64
   consumer is `make smoke-paths-aarch64-gcc`.
 
+## Monetary formatting
+
+[The standalone formatter](../src/monetary.nelua) implements
+[`strfmon` and `strfmon_l`](https://man7.org/linux/man-pages/man3/strfmon.3p.html)
+using the same decimal conversion as `printf`. The C and C.UTF-8 monetary
+conventions have no symbol or grouping and use a decimal point. German
+uses a comma for the radix and a dot between groups of three. Both default
+to two fractional digits. Changing `LC_NUMERIC` leaves money unchanged.
+
+| Format | Amount | German result |
+| --- | ---: | --- |
+| `%n` | 1234.50 | `1.234,50 €` |
+| `%(i` | -1234.25 | `(1.234,25 EUR)` |
+| `%^!+i` | -1234.25 | `-1234,25` |
+| `%.0n` | 999.75 | `1.000 €` |
+| `%=*#5n` | -123.50 | `-***123,50 €` |
+
+The parser accepts `%%`, width, left and right precision, numeric fill,
+grouping suppression, sign or parentheses, symbol suppression and left
+justification. The GNU `L` modifier reads a `long double` without narrowing.
+Binary80 on x86-64 and binary128 on AArch64 take the existing long-double
+path. Rounding uses nearest with ties to even. Checking the total in bytes
+before field output keeps large widths from allocating large buffers.
+A short buffer returns -1 with `E2BIG`. Malformed conversions return -1
+with `EINVAL`.
+
+With left precision and parentheses, the positive entry reserves both
+sign positions for alignment. The [POSIX examples](https://man7.org/linux/man-pages/man3/strfmon.3p.html)
+show this padding. On Fedora, glibc omitted the trailing space. Nelibc
+uses the sign bit when formatting negative zero. Amounts in other locales
+and arbitrary grouping patterns are outside the current implementation.
+
+`make smoke-monetary smoke-locale` exercises all three standalone archives.
+`make diff-monetary` compares finite amounts to glibc in C. Use
+`make diff-monetary MONETARY_LOCALE=de_DE.UTF-8` where the host has German
+locale data. See the [receipt example](quickstart.md#print-a-receipt-in-two-languages).
+
 ## Signal delivery
 
 [The standalone signal header](../include/signal.h) describes Linux
@@ -108,8 +145,10 @@ to select an exact file. Otherwise the reader searches the colon-separated
 `/usr/share/locale/%L/%N.cat`. The templates accept `%N` for the catalog
 name, `%L` for the locale, `%l`, `%t` and `%c` for the language, territory and
 codeset, and `%%` for a percent sign. A flag of zero uses `LANG`.
-`NL_CAT_LOCALE` uses `LC_MESSAGES`, which currently returns `C`. Linux
-secure execution ignores the two environment overrides. The callback
+`NL_CAT_LOCALE` uses the calling thread's `LC_MESSAGES`. The choices are
+`C`, `C.UTF-8` and `de_DE.UTF-8`. Changing locales does not change a
+catalog that was already opened. Linux secure execution ignores the
+environment overrides. The callback
 host supplies its own environment. Catalogs do not perform character
 conversion or implement GNU gettext.
 
@@ -847,17 +886,23 @@ use temporary locale objects. `src/string_locale_lock.c` supplies only the
 portable pthread mutex used to protect that cache. `make collation-shootout-matrix` measures host and Nelibc
 `strcoll`/`strxfrm` in global and thread-specific locale modes; set
 `COLLATION_LOCALE=de_DE.utf8` to select another installed locale.
-Standalone Nelibc still uses C-locale unsigned-byte ordering. Its `setlocale`
-shim accepts `C`/`POSIX` for every locale category, `C.UTF-8` for `LC_CTYPE`,
-and `de_DE.UTF-8` (or `de_DE`) for `LC_NUMERIC` and `LC_MONETARY`. `localeconv`, `strtod`, and
-floating `printf` conversions use the selected numeric radix. The POSIX
-apostrophe flag groups integer conversions and fixed-form floating conversions
-using the locale's grouping pattern and separator.
-Mixed `LC_ALL` state is returned in a restorable composite form. German
-monetary data includes the euro symbol, two fractional digits, and German
-placement/sign conventions. Other monetary locales, non-C collation, and
-date/time locale data are not part of the standalone
-runtime. `make locale-format-diff-matrix` compares German grouped integer and
+Standalone Nelibc uses unsigned-byte ordering in C and has a German
+collation table. `setlocale` supports C and POSIX in all six categories,
+UTF-8 character handling in `LC_CTYPE` and German data for `LC_COLLATE`,
+`LC_TIME`, `LC_NUMERIC`, `LC_MONETARY` and `LC_MESSAGES`. The German
+`LC_CTYPE` category is unavailable. Request the categories your program
+uses. `localeconv`, `strtod` and floating `printf` conversions use the
+numeric radix. The apostrophe flag groups integer and fixed-form floating
+conversions. [Money](#monetary-formatting) uses the monetary radix.
+
+The state of all six categories fits in one integer in the existing
+thread slot. A zero slot follows process-global changes. Other values
+select one of 96 immutable combinations. `setlocale(LC_ALL, NULL)`
+returns a restorable composite. When the name is empty, selection tries
+`LC_ALL`, the category variable and `LANG`, in that order, then C. If
+any selected value is unsupported the previous selection stays intact.
+
+`make locale-format-diff-matrix` compares German grouped integer and
 floating formatting, including 4,096 deterministic `%f`, `%e`, and `%g` samples
 plus 512 high-precision `%g` samples, subnormal, exponent-carry, `DBL_MAX`, and
 streamed `%g` precision-100000 cases, with host libc for Zig, GCC, and TinyCC builds.

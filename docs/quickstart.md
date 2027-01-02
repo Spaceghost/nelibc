@@ -266,6 +266,42 @@ For file errors, use `warn("open %s", path)` to include the reason from
 [diagnostics and message catalogs](implementation-catalog.md#diagnostics-and-message-catalogs)
 for system logging, catalog lookup by name and the supported file format.
 
+### Print a receipt in two languages
+
+Use one static Linux x86-64 executable to print a price. The same amount
+appears as `Total 1234.50` in the C locale and `Summe 1.234,50 €` in German.
+The [example](../examples/receipt.c) needs Nelua and GCC to build. GNU
+`gencat` creates the German translation. The standalone runtime supplies
+the currency and number conventions.
+
+```sh
+make lib-standalone-gcc
+gcc -O2 -DNELIBC_STANDALONE -Iinclude -ffreestanding -fno-builtin \
+    -fno-stack-protector -fno-pie -nostdlib -static -no-pie \
+    -Wl,-e,_start,-z,noexecstack examples/receipt.c \
+    build/libnelibc-standalone-gcc.a -o build/receipt
+printf '1 Summe\n' | gencat --new build/de_DE.UTF-8.cat -
+LC_ALL=C NLSPATH='./build/%L.cat' ./build/receipt
+LC_ALL=de_DE.UTF-8 NLSPATH='./build/%L.cat' ./build/receipt
+```
+
+`newlocale` asks for just two categories. `strfmon_l` uses `LC_MONETARY`
+to format the amount. `uselocale` selects the language for the calling
+thread, so `catopen("receipt", NL_CAT_LOCALE)` can use `LC_MESSAGES` to
+replace `%L` in the search path. Missing translations fall back to
+`Total`. You can also choose the language and the number format separately.
+
+```sh
+env -u LC_ALL LC_MESSAGES=de_DE.UTF-8 LC_MONETARY=C \
+    NLSPATH='./build/%L.cat' ./build/receipt
+# Summe 1234.50
+```
+
+`%n` uses the local symbol and `%i` uses the international code. Check for
+a negative return before printing the buffer. `E2BIG` means the formatted
+bytes and their terminating NUL would not fit. A euro sign takes three
+UTF-8 bytes. See [supported locales and formats](implementation-catalog.md#monetary-formatting).
+
 ### Start a child with `posix_spawnp`
 
 The standalone Nelibc implementation supports direct execution and PATH search.
