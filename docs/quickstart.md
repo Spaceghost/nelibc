@@ -713,7 +713,7 @@ such as `FE_DFL_ENV`; `fenv_t` is opaque and arbitrary edited bytes are invalid.
 `catanh*`, `casin*`, `cacos*`, `casinh*`, `cacosh*`, and `cpow*` are the first C
 complex-math replacements. The complex argument and
 return ABI is handled in
-`src/complex_abi.c`. Nelua computes magnitudes with `hypot*`, conjugates the
+[`src/complex_abi.nelua`](../src/complex_abi.nelua). Nelua computes magnitudes with `hypot*`, conjugates the
 imaginary components, applies the projection rule for infinities, and computes
 arguments with `atan2*`. Scaled formulas handle square roots, logarithms,
 inverse sine and cosine, and large complex tangent inputs. Complex exponentials
@@ -724,9 +724,9 @@ logarithm and exponential kernels. `catan*` uses scaled quadratic expressions,
 and `catanh*` reuses it through `atanh(z) = -i atan(i z)`. Run
 `make complex-math-smoke-matrix` to exercise all three precisions in Zig/glibc,
 GCC/glibc, Zig/musl, TinyCC-built Nelua archives, and standalone archives. The
-TinyCC profile uses Zig cc for the caller and ABI adapter because TinyCC does
-not parse C `_Complex`; the math implementation itself is still built by
-TinyCC.
+TinyCC profile uses Zig cc for the caller and the C generated from the ABI
+module because TinyCC does not parse C `_Complex`. TinyCC builds the math
+kernels.
 
 ## Compare supported build profiles
 

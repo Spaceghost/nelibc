@@ -207,8 +207,8 @@ defaults the target generates and runs the hello example.
 `build/libnelibc-host-zig.a` and `build/libnelibc-host-gcc.a` reuse the
 standalone objects. The build removes Linux startup, auxiliary vector
 handling and the Linux syscall backend. It substitutes host versions of
-the assembly helpers and environment adapter, then adds the dispatcher
-and host entry point. `host-check-*` links each archive whole with `-r`
+the assembly helpers and [environment services](../src/env/host.nelua),
+then adds the dispatcher and host entry point. `host-check-*` links each archive whole with `-r`
 and checks for unresolved symbols and unexpected syscall instructions.
 
 `host-smoke-*` is a hosted consumer. `tools/host_linux.c` is the "kernel": it
@@ -291,8 +291,8 @@ work, and are tracked in Writ's freestanding runtime tasks.
 
 `make host-snapshot` runs `tools/host_snapshot.sh`, which lowers every Nelua
 module of the host archive to C with the pinned Nelua (`nelua -c -r`) and
-writes `build/host-snapshot/` with those files, the C and assembly sources
-the archive links with, a copy of `include/`, a `SNAPSHOT` provenance line
+writes `build/host-snapshot/` with that generated C, the reviewed assembly
+sources, a copy of `include/`, a `SNAPSHOT` provenance line
 (Nelibc commit, Nelua version, time), and a plain `Makefile`. A snapshot
 consumer needs a C compiler with Linux UAPI headers, `ar` and `objcopy`.
 

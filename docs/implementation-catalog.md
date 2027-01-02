@@ -227,8 +227,9 @@ The initial C complex-math slice replaces `cabs*`, `creal*`, `cimag*`,
 `cacos*`, `casinh*`, `cacosh*`, and `cpow*`.
 Nelua computes magnitude, conjugation, projection, arguments, complex square
 roots, exponentials, logarithms, circular and hyperbolic trig functions, and
-complex inverse sine, cosine, and hyperbolic functions, plus complex power; a
-small C shim handles the x86-64 complex-value ABI. The inverse tangent uses
+complex inverse sine, cosine, and hyperbolic functions, plus complex power.
+[The Nelua complex interface](../src/complex_abi.nelua) uses native
+`_Complex` signatures and unions to access the two components. The inverse tangent uses
 scaled formulas to avoid squaring large components directly.
 `make complex-math-smoke-matrix` covers four hybrid profiles and three
 standalone archives. TinyCC builds the Nelua core, while
@@ -288,12 +289,12 @@ Nelua-backed `getchar`, `putchar`, `puts`, `fgetc`, `getc`,
 `ungetc`, `fread`, `fwrite`, `fputc`, `fputs`, `freopen`, and `perror`. Run it
 when TinyCC is installed. `make shootout-tcc` and `make shootout-musl-gcc`
 cover TinyCC and a native musl toolchain when installed. The TCC hybrid builds
-most C/Nelua objects with TinyCC; Zig cc compiles Nelua's generated C for the
+most runtime objects with TinyCC. Zig cc compiles Nelua's generated C for the
 formatter and stdlib hot paths and assembles the x86-64 SSE2 memory helper.
 TinyCC 0.9.27 does not support C TLS or link the TLS relocations in the shared
 environment adapter, so Zig cc builds that adapter and performs final links for
-the TCC smoke consumers; their C harnesses and the remaining supported C/Nelua
-objects are still compiled with TinyCC. TCC archive consumers also link
+the TCC smoke consumers; TinyCC compiles their C harnesses and the remaining supported
+runtime objects. TCC archive consumers also link
 TinyCC's `libtcc1.a` for compiler runtime helpers.
 GCC and Zig cc use a bounded SSE2 `memset` path for lengths
 of at least 16 bytes, with Nelua handling shorter fills. The four-way memory
@@ -395,13 +396,13 @@ string, float, and integer CSVs are in
 modular static archives in `build/`. Each archive contains the currently
 implemented memory, string, ctype, integer/float conversion, prefixed Nelua
 allocator, POSIX syscall wrappers, hybrid stdio wrappers, Linux x86-64 syscall
-backend, host errno, locale and environment adapters, and the C ABI adapters
+backend, host errno, locale and environment adapters, and Nelua wrappers
 for variadic `fcntl`/`mremap` and credential setters for that compiler/libc
-pair. The stdio wrappers use each host libc’s `FILE` accessors and
-unlocked operations through a small C adapter. Glibc builds skip FILE locking
+pair. [The stdio adapter](../src/stdio_host_adapter.nelua) uses the host
+libc’s `FILE` accessors and unlocked operations. Glibc builds skip FILE locking
 while `__libc_single_threaded` is true and keep the lock token through each
 operation if a thread starts concurrently; musl keeps its host FILE locks.
-Hybrid archives export `waitpid` through the C ABI adapter and Nelua's
+Hybrid archives export `waitpid` through [the cancellation adapter](../src/env/cancellation.nelua) and Nelua's
 cancellation-aware wait syscall, so host `system()` cleanup handlers run when
 a waiting thread is canceled. Nelua cancellation
 syscalls use host-specific backends: glibc builds resolve versioned
@@ -466,8 +467,8 @@ host `FILE` layout. TinyCC/glibc uses the same forwarding path.
 The musl hybrid routes all four functions through `__wrap_*` entries to their
 `__real_*` implementations, avoiding duplicate symbols from musl's shared
 `fseeko`/`ftello` archive objects.
-Glibc hybrid `fgetpos` and `fsetpos` use glibc's `_IO_*` entry points through a
-C adapter, keeping the host's `fpos_t` representation opaque to Nelua. Musl
+Glibc hybrid `fgetpos` and `fsetpos` pass the caller's opaque `fpos_t`
+pointer to glibc's `_IO_*` entry points. Musl
 keeps its native position functions because its `fpos_t` uses a different
 representation.
 Glibc hybrid `setvbuf` uses `_IO_setvbuf`; hybrid `setbuf` is a Nelua wrapper
@@ -556,7 +557,7 @@ both forms. Standalone headers map XSI calls to the POSIX implementation and
 `make lib-standalone-zig`, `make lib-standalone-gcc`, and
 `make lib-standalone-tcc` build Linux x86-64 standalone archives. The TCC
 target compiles the Nelua runtime modules with TinyCC, then uses Zig cc for the
-x86-64 assembly, C adapters that need GNU atomic builtins, and the freestanding
+x86-64 assembly, Nelua modules that need GNU atomic builtins, and the freestanding
 link. Its archive includes the TinyCC runtime helpers required by its objects.
 TLS fixtures and syscall interposition hooks stay in the separate test harness.
 `make smoke-lib-standalone-matrix` links that harness with each archive under
@@ -966,9 +967,9 @@ TinyCC/glibc.
 `setenv` validates names, honors `overwrite`, and reports `EINVAL` or `ENOMEM`;
 `unsetenv` removes every matching entry and succeeds when none exists.
 `putenv` stores the caller's string directly, so later edits remain visible;
-a string without `=` removes that name. A small C ABI adapter reads and updates
-the vector, and standalone startup initializes it from the initial process
-stack.
+a string without `=` removes that name.
+[The environment adapter](../src/environment_adapter.nelua) reads and updates
+the vector. Standalone startup initializes it from the initial process stack.
 Parsing handles end pointers, invalid bases, unsigned negation, and range errors;
 decimal, octal, and hexadecimal digit loops use radix-specific fast paths.
 `div`, `ldiv`, and `lldiv` return the standard quotient/remainder records with
@@ -1163,7 +1164,7 @@ vectored I/O calls; the header smoke checks the layout and `readv`, `writev`,
 `include/errno.h` forwards the host error constants during bootstrap; in
 standalone mode it uses Nelibc's Linux error-number definitions and maps
 `errno` through Nelibc's own TLS accessor.
-`src/credential_adapter.c` delegates hybrid UID/GID setter calls to the next
+[`src/credential_adapter.nelua`](../src/credential_adapter.nelua) delegates hybrid UID/GID setter calls to the next
 host-libc implementation when `dlsym(RTLD_NEXT)` is available, preserving the
 host's thread-wide credential synchronization. The Zig static musl profile uses
 musl's internal `__setxid` and `__synccall` coordination routines. This profile

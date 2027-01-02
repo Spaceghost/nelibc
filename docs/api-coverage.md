@@ -38,14 +38,11 @@ allocations from both Nelibc and musl paths.
 The scanner extracts source locations in a single pass per file. It skips
 balanced GNU attributes such as `__attribute__((aligned(sizeof(size_t))))`
 on the control-message header so the attribute never counts as an API.
-It handles
-the C declaration forms currently used by these headers. Review new or
-unusual declaration syntax when extending the header set. The implementation
-scanner also recognizes public function names
-passed as the first argument to `DEFINE_*` wrapper macros in C adapters and C
-entry points emitted through Nelua `cemitdefn` blocks (none remain in `src/`
-since the 2026-11-05 `*const` migration; the wide-character wrappers in
-`memory.nelua` are now plain exported Nelua functions).
+It handles the C declaration forms currently used by these headers. Review
+new or unusual declaration syntax when extending the header set. Source
+locations come from Nelua symbols and assembly labels. The archive symbol
+table determines whether each name is present, including functions whose
+names are generated at compile time.
 
 ## Pinned musl API comparison
 
@@ -444,9 +441,9 @@ signal. The consumer blocks `SIGUSR1`, queues it on the calling thread, reads
 its `signalfd_siginfo` record, and restores the original signal mask.
 
 POSIX `timer_create`, `timer_delete`, `timer_getoverrun`, `timer_gettime`, and
-`timer_settime` use Linux x86_64 timer syscalls. A small C ABI adapter stores
-the kernel timer ID in the selected libc's public `timer_t` representation;
-the Nelua wrappers translate it back for each syscall. The standalone headers
+`timer_settime` use Linux x86_64 timer syscalls. [The environment module](../src/environment_adapter.nelua)
+stores the kernel timer ID using the selected libc's public `timer_t` width.
+The Nelua wrappers translate it back for each syscall. The standalone headers
 provide the Linux x86_64 `sigevent` layout. The consumer covers creation with
 `SIGEV_NONE`, arm/read/overrun, and deletion. The kernel supports signal and
 no-notification timers; libc-style `SIGEV_THREAD` callback emulation is not
