@@ -22,6 +22,20 @@ smoke-matrix: math-header-smoke
 $(CHECK_DIR):
 	mkdir -p $@
 
+# Keep the caller identical when comparing the three standalone archives.
+$(CHECK_DIR)/variadic.o: tools/variadic_smoke.nelua | $(CHECK_DIR)
+	$(NELUA) -B -r --cc gcc --cflags='-fno-builtin -ffreestanding -fno-stack-protector -fno-pie' -o $@ $<
+
+VARIADIC_CHECKS := $(addprefix $(CHECK_DIR)/variadic-,$(CHECK_STATIC))
+$(VARIADIC_CHECKS): $(CHECK_DIR)/variadic-%: $(CHECK_DIR)/variadic.o $(OUT)/libnelibc-%.a
+	gcc -nostdlib -static -no-pie -Wl,-e,_start,-z,noexecstack $^ -o $@
+
+.PHONY: smoke-variadic
+smoke-variadic: $(VARIADIC_CHECKS)
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+smoke-matrix: smoke-variadic
+
 $(CHECK_DIR)/%-gcc: tools/%.c $(OUT)/libnelibc-gcc.a | $(CHECK_DIR)
 	gcc $(CHECK_FLAGS) -Iinclude $(filter %.c %.a,$^) -o $@
 $(CHECK_DIR)/%-zig: tools/%.c $(OUT)/libnelibc-zig.a | $(CHECK_DIR)

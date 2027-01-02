@@ -1,7 +1,7 @@
 #ifndef NELIBC_SYS_IPC_WRAPPER_H
 #define NELIBC_SYS_IPC_WRAPPER_H
 
-/* Hybrid builds use the host's <sys/ipc.h>. The standalone profile provides System V IPC in src/ipc_adapter.c (after musl 1.2.5). */
+/* Hybrid builds use the host's <sys/ipc.h>. The standalone profile provides System V IPC in src/ipc.nelua (after musl 1.2.5). */
 #ifdef NELIBC_STANDALONE
 
 #include <sys/types.h>

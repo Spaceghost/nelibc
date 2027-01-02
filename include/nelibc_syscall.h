@@ -516,7 +516,7 @@ int euidaccess(const char *pathname, int mode);
 int isatty(int fd);
 int tcdrain(int fd);
 #ifdef NELIBC_STANDALONE
-/* src/exec_adapter.c and src/syscall_adapter.c (standalone only). */
+/* src/exec.nelua and src/syscall_adapter.c (standalone only). */
 int execl(const char *path, const char *arg, ...);
 int execle(const char *path, const char *arg, ...);
 int execlp(const char *file, const char *arg, ...);

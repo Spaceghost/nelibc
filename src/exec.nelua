@@ -1,0 +1,62 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+require 'C.stdarg'
+
+-- Variadic process functions, after musl 1.2.5 src/process. Keep the
+-- argument vector on the calling thread's stack, even after a fork.
+local Text: type = @*[0]cchar
+local Path: type = @*const [0]cchar
+local Vector: type = @*[0]Text
+local function execve(path: Path, argv: Vector, envp: Vector): cint <cimport> end
+local function execv(path: Path, argv: Vector): cint <cimport> end
+local function execvp(file: Path, argv: Vector): cint <cimport> end
+local function fork(): cint <cimport> end
+local function stack_alloc(bytes: csize): pointer <cimport '__builtin_alloca', nodecl> end
+local function va_copy(dest: cvalist, src: cvalist): void <cimport 'va_copy', nodecl> end
+
+local function run(path: Path, first: Path, args: *cvalist, search: boolean, env: boolean): cint
+  local count: csize = 0
+  if first ~= nilptr then
+    local copy: cvalist <noinit>
+    va_copy(copy, $args)
+    count = 1
+    while C.va_arg(&copy, Text) ~= nilptr do count = count + 1 end
+    C.va_end(copy)
+  end
+  local argv = (@Vector)(stack_alloc((count + 1) * #Text))
+  argv[0] = (@Text)(first)
+  for i: csize = 1, < count do argv[i] = C.va_arg(args, Text) end
+  if count > 0 then argv[count] = C.va_arg(args, Text) end -- null sentinel
+  if env then return execve(path, argv, C.va_arg(args, Vector)) end
+  if search then return execvp(path, argv) end
+  return execv(path, argv)
+end
+
+local function execl(path: Path, first: Path, ...: cvarargs): cint <cexport, codename 'execl'>
+  local args: cvalist <noinit>
+  C.va_start(args, first)
+  local rc = run(path, first, &args, false, false)
+  C.va_end(args)
+  return rc
+end
+
+local function execle(path: Path, first: Path, ...: cvarargs): cint <cexport, codename 'execle'>
+  local args: cvalist <noinit>
+  C.va_start(args, first)
+  local rc = run(path, first, &args, false, true)
+  C.va_end(args)
+  return rc
+end
+
+local function execlp(file: Path, first: Path, ...: cvarargs): cint <cexport, codename 'execlp'>
+  local args: cvalist <noinit>
+  C.va_start(args, first)
+  local rc = run(file, first, &args, true, false)
+  C.va_end(args)
+  return rc
+end
+
+-- Preserve the standalone profile's separate address space for the child.
+local function vfork(): cint <cexport, codename 'vfork'>
+  return fork()
+end

@@ -1,0 +1,107 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- System V IPC, after musl 1.2.5 src/ipc. Both supported 64-bit Linux
+-- targets pass the public IPC structures through to the platform layer.
+require 'C.stdarg'
+require './fs_types.nelua'
+
+-- nelibc_sys operations this module uses; tools/sys_ops.py keeps the block current. (begin)
+local SYS_STAT: culong <comptime> = 4
+local SYS_SHMGET: culong <comptime> = 229
+local SYS_SHMAT: culong <comptime> = 230
+local SYS_SHMCTL: culong <comptime> = 231
+local SYS_SEMGET: culong <comptime> = 232
+local SYS_SEMOP: culong <comptime> = 233
+local SYS_SEMCTL: culong <comptime> = 234
+local SYS_SHMDT: culong <comptime> = 235
+local SYS_MSGGET: culong <comptime> = 236
+local SYS_MSGSND: culong <comptime> = 237
+local SYS_MSGRCV: culong <comptime> = 238
+local SYS_MSGCTL: culong <comptime> = 239
+local SYS_SEMTIMEDOP: culong <comptime> = 240
+-- (end nelibc_sys operations)
+
+local function nelibc_sys3(op: culong, a: culong, b: culong, c: culong): clong <cimport> end
+local function nelibc_sys6(op: culong, a: culong, b: culong, c: culong,
+    d: culong, e: culong, f: culong): clong <cimport> end
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function result(r: clong): clong <inline>
+  if r < 0 and r >= -4095 then
+    nelibc_errno_location()[0] = (@cint)(-r)
+    return -1
+  end
+  return r
+end
+
+local function ftok(path: *const [0]cchar, id: cint): cint <cexport, codename 'ftok'>
+  local st: FileStat <noinit>
+  if result(nelibc_sys3(SYS_STAT, (@culong)(path), (@culong)(&st), 0)) < 0 then return -1 end
+  return (@cint)((st.st_ino & 0xffff) | ((st.st_dev & 255) << 16) | ((@cuint)(id & 255) << 24))
+end
+
+local function msgget(key: cint, flags: cint): cint <cexport, codename 'msgget'>
+  return (@cint)(result(nelibc_sys3(SYS_MSGGET, (@culong)(key), (@culong)(flags), 0)))
+end
+
+local function msgsnd(id: cint, msg: *const void, n: csize, flags: cint): cint
+    <cexport, codename 'msgsnd'>
+  return (@cint)(result(nelibc_sys6(SYS_MSGSND, (@culong)(id), (@culong)(msg), n, (@culong)(flags), 0, 0)))
+end
+
+local function msgrcv(id: cint, msg: pointer, n: csize, kind: clong, flags: cint): clong
+    <cexport, codename 'msgrcv'>
+  return result(nelibc_sys6(SYS_MSGRCV, (@culong)(id), (@culong)(msg), n, (@culong)(kind), (@culong)(flags), 0))
+end
+
+local function msgctl(id: cint, command: cint, buffer: pointer): cint <cexport, codename 'msgctl'>
+  return (@cint)(result(nelibc_sys3(SYS_MSGCTL, (@culong)(id), (@culong)(command), (@culong)(buffer))))
+end
+
+local function semget(key: cint, count: cint, flags: cint): cint <cexport, codename 'semget'>
+  if count < 0 then count = -1 end
+  return (@cint)(result(nelibc_sys3(SYS_SEMGET, (@culong)(key), (@culong)(count), (@culong)(flags))))
+end
+
+local function semop(id: cint, operations: pointer, count: csize): cint <cexport, codename 'semop'>
+  return (@cint)(result(nelibc_sys3(SYS_SEMOP, (@culong)(id), (@culong)(operations), count)))
+end
+
+local function semtimedop(id: cint, operations: pointer, count: csize, timeout: *const void): cint
+    <cexport, codename 'semtimedop'>
+  return (@cint)(result(nelibc_sys6(SYS_SEMTIMEDOP, (@culong)(id), (@culong)(operations),
+      count, (@culong)(timeout), 0, 0)))
+end
+
+local function semctl(id: cint, num: cint, command: cint, ...: cvarargs): cint
+    <cexport, codename 'semctl'>
+  local arg: culong = 0
+  -- Only the commands below have a fourth argument. Ignore IPC_64 when
+  -- selecting it, and preserve the original command for the platform.
+  switch command & ~0x100_cint do
+    case 1, 2, 3, 13, 16, 17, 18, 19, 20 then
+      local args: cvalist <noinit>
+      C.va_start(args, command)
+      arg = C.va_arg(&args, culong)
+      C.va_end(args)
+  end
+  return (@cint)(result(nelibc_sys6(SYS_SEMCTL, (@culong)(id), (@culong)(num),
+      (@culong)(command), arg, 0, 0)))
+end
+
+local function shmget(key: cint, size: csize, flags: cint): cint <cexport, codename 'shmget'>
+  if size > 0x7fffffffffffffff_culong then size = (@csize)(-1) end
+  return (@cint)(result(nelibc_sys3(SYS_SHMGET, (@culong)(key), size, (@culong)(flags))))
+end
+
+local function shmat(id: cint, addr: *const void, flags: cint): pointer <cexport, codename 'shmat'>
+  return (@pointer)(result(nelibc_sys3(SYS_SHMAT, (@culong)(id), (@culong)(addr), (@culong)(flags))))
+end
+
+local function shmdt(addr: *const void): cint <cexport, codename 'shmdt'>
+  return (@cint)(result(nelibc_sys3(SYS_SHMDT, (@culong)(addr), 0, 0)))
+end
+
+local function shmctl(id: cint, command: cint, buffer: pointer): cint <cexport, codename 'shmctl'>
+  return (@cint)(result(nelibc_sys3(SYS_SHMCTL, (@culong)(id), (@culong)(command), (@culong)(buffer))))
+end

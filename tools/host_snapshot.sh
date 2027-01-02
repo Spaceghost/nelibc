@@ -30,6 +30,10 @@ netif src/netif.nelua
 dns_name src/dns_name.nelua
 dl_standalone src/dl_standalone.nelua
 pty_standalone src/pty_standalone.nelua
+fcntl src/fcntl.nelua
+exec src/exec.nelua
+ipc src/ipc.nelua
+semaphore src/semaphore.nelua
 dns_records src/dns_records.nelua
 dns_comp src/dns_comp.nelua
 memory src/memory.nelua
@@ -69,8 +73,8 @@ echo "$MODULES" | while read -r name source; do
   $NELUA -c -r "$@" -o "$OUT/src/$name.c" "$source"
 done
 
-for c in stdio_varargs fcntl_adapter credential_adapter exec_adapter ipc_adapter stdio_extras_adapter stdio_lock_standalone \
-    stdio_startup_stub environment_adapter semaphore_adapter mqueue_adapter \
+for c in stdio_varargs credential_adapter stdio_extras_adapter stdio_lock_standalone \
+    stdio_startup_stub environment_adapter mqueue_adapter \
     complex_abi netdb netdb_dns netdb_files netdb_legacy ifaddrs; do
   cp "src/$c.c" "$OUT/src/$c.c"
 done

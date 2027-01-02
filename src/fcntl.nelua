@@ -1,0 +1,75 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+require 'C.stdarg'
+
+local Flock: type = @record{ kind: cshort, whence: cshort, start: clong, length: clong, pid: cint }
+local F_GETLK: cint <comptime> = 5
+local F_SETLK: cint <comptime> = 6
+local F_SETLKW: cint <comptime> = 7
+local F_RDLCK: cshort <comptime> = 0
+local F_WRLCK: cshort <comptime> = 1
+local F_UNLCK: cshort <comptime> = 2
+local function nelibc_fcntl_argument_kind(command: cint): cint <cimport> end
+local function nelibc_raw_fcntl(fd: cint, command: cint, argument: culong): cint <cimport> end
+local function nelibc_raw_mremap(old: pointer, old_size: csize, size: csize,
+    flags: cint, new: pointer): pointer <cimport> end
+local function nelibc_cancellation_enter(): cint <cimport> end
+local function nelibc_cancellation_leave(previous: cint): void <cimport> end
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function getpid(): cint <cimport> end
+
+local function control(fd: cint, command: cint, arg: culong): cint <inline>
+  if command ~= F_SETLKW then return nelibc_raw_fcntl(fd, command, arg) end
+  local previous = nelibc_cancellation_enter()
+  local rc = nelibc_raw_fcntl(fd, command, arg)
+  nelibc_cancellation_leave(previous)
+  return rc
+end
+
+local function fcntl(fd: cint, command: cint, ...: cvarargs): cint <cexport, codename 'fcntl'>
+  local kind = nelibc_fcntl_argument_kind(command)
+  local value: culong = 0
+  if kind ~= 0 then
+    local args: cvalist <noinit>
+    C.va_start(args, command)
+    switch kind do
+      case 1 then value = (@culong)(C.va_arg(&args, @*Flock))
+      case 2 then value = (@culong)(C.va_arg(&args, pointer))
+      case 3 then value = (@culong)(C.va_arg(&args, @*uint64))
+      else value = (@culong)(C.va_arg(&args, cint))
+    end
+    C.va_end(args)
+  end
+  return control(fd, command, value)
+end
+
+local function lockf(fd: cint, operation: cint, length: clong): cint <cexport, codename 'lockf'>
+  local lock: Flock = {kind = F_WRLCK, whence = 1, length = length} -- SEEK_CUR
+  switch operation do
+    case 3 then -- F_TEST
+      lock.kind = F_RDLCK
+      if control(fd, F_GETLK, (@culong)(&lock)) < 0 then return -1 end
+      if lock.kind == F_UNLCK or lock.pid == getpid() then return 0 end
+      nelibc_errno_location()[0] = 13 -- EACCES
+      return -1
+    case 0 then lock.kind = F_UNLCK -- F_ULOCK
+    case 1 then return control(fd, F_SETLKW, (@culong)(&lock)) -- F_LOCK
+    case 2 then return control(fd, F_SETLK, (@culong)(&lock)) -- F_TLOCK
+    else
+      nelibc_errno_location()[0] = 22 -- EINVAL
+      return -1
+  end
+  return control(fd, F_SETLK, (@culong)(&lock))
+end
+
+local function mremap(old: pointer, old_size: csize, size: csize, flags: cint, ...: cvarargs): pointer
+    <cexport, codename 'mremap'>
+  local new: pointer
+  if (flags & 2) ~= 0 then -- MREMAP_FIXED
+    local args: cvalist <noinit>
+    C.va_start(args, flags)
+    new = C.va_arg(&args, pointer)
+    C.va_end(args)
+  end
+  return nelibc_raw_mremap(old, old_size, size, flags, new)
+end

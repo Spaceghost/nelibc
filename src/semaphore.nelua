@@ -1,0 +1,20 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+require 'C.stdarg'
+
+local function nelibc_sem_open_impl(name: *const [0]cchar, flags: cint, mode: cuint, value: cuint): pointer
+    <cimport> end
+
+local function sem_open(name: *const [0]cchar, flags: cint, ...: cvarargs): pointer
+    <cexport, codename 'sem_open'>
+  local mode: cuint = 0
+  local value: cuint = 0
+  if (flags & 64) ~= 0 then -- O_CREAT
+    local args: cvalist <noinit>
+    C.va_start(args, flags)
+    mode = C.va_arg(&args, cuint)
+    value = C.va_arg(&args, cuint)
+    C.va_end(args)
+  end
+  return nelibc_sem_open_impl(name, flags, mode, value)
+end

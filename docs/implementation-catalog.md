@@ -1020,8 +1020,8 @@ boundaries;
 `src/sys/linux_x86_64.S` adapts the C ABI to the x86_64 kernel register ABI.
 `src/unistd.nelua` exports POSIX `read`, `write`, `pread`, `pwrite`, `preadv`, `pwritev`, `preadv2`, `pwritev2`, `readlink`, `close`, Linux `close_range`, `eventfd` and its GNU read/write helpers, `pipe`, and Linux `pipe2`,
 `isatty` via Linux `TCGETS`, and variadic `ioctl` via the Linux syscall ABI,
-`dup`, `dup2`, Linux-specific `dup3`, and `fcntl` (with its variadic C ABI
-adapter in `src/fcntl_adapter.c`),
+`dup`, `dup2`, Linux-specific `dup3`, and the underlying file control operations used by
+the variadic `fcntl` and `mremap` entry points in `src/fcntl.nelua`,
 `readv`, `writev`,
 `sendfile64` through the same x86_64 syscall implementation as `sendfile`,
 `openat64` through the same x86_64 syscall implementation as `openat`,

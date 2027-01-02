@@ -1,0 +1,99 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- A Nelua consumer of the standalone ABI. Exercise argument lists that
+-- cross the register/stack boundary and commands with no optional word.
+local Text: type = @cstring
+local Vector: type = @*[0]Text
+local function strcmp(a: Text, b: Text): cint <cimport> end
+local function getenv(key: Text): Text <cimport> end
+local function fork(): cint <cimport> end
+local function _exit(status: cint): void <cimport,noreturn> end
+local function waitpid(pid: cint, status: *cint, flags: cint): cint <cimport> end
+local function execl(path: Text, name: Text, ...: cvarargs): cint <cimport> end
+local function execle(path: Text, name: Text, ...: cvarargs): cint <cimport> end
+local function execlp(path: Text, name: Text, ...: cvarargs): cint <cimport> end
+local function semget(key: cint, count: cint, flags: cint): cint <cimport> end
+local function semctl(id: cint, index: cint, op: cint, ...: cvarargs): cint <cimport> end
+local function msgget(key: cint, flags: cint): cint <cimport> end
+local function msgctl(id: cint, command: cint, data: pointer): cint <cimport> end
+local function msgsnd(id: cint, msg: pointer, size: csize, flags: cint): cint <cimport> end
+local function msgrcv(id: cint, msg: pointer, size: csize, kind: clong, flags: cint): clong <cimport> end
+local function shmget(key: cint, size: csize, flags: cint): cint <cimport> end
+local function shmat(id: cint, addr: pointer, flags: cint): pointer <cimport> end
+local function shmctl(id: cint, op: cint, data: pointer): cint <cimport> end
+local function shmdt(addr: pointer): cint <cimport> end
+
+local function ipc(): cint
+  local private: cint <comptime> = 0
+  local create: cint <comptime> = 0x380 -- IPC_CREAT | 0600
+  local remove: cint <comptime> = 0 -- IPC_RMID
+  local sem = semget(private, 1, create)
+  if sem < 0 then return 11 end
+  local set = semctl(sem, 0, 16, 42_culong) -- SETVAL
+  local value = semctl(sem, 0, 12) -- GETVAL
+  if semctl(sem, 0, remove) ~= 0 or set ~= 0 or value ~= 42 then return 12 end
+
+  local q = msgget(private, create)
+  if q < 0 then return 13 end
+  local outgoing: [2]clong = {2, 370}
+  local incoming: [2]clong
+  local sent = msgsnd(q, &outgoing, #clong, 0)
+  local n = msgrcv(q, &incoming, #clong, -2, 0x800) -- IPC_NOWAIT
+  if msgctl(q, remove, nilptr) ~= 0 or sent ~= 0 or n ~= #clong then return 14 end
+  if incoming[0] ~= 2 or incoming[1] ~= 370 then return 15 end
+
+  local id = shmget(private, 4096, create)
+  if id < 0 then return 16 end
+  local addr = shmat(id, nilptr, 0)
+  local removed = shmctl(id, remove, nilptr)
+  if (@isize)(addr) == -1 then return 17 end
+  if shmdt(addr) ~= 0 or removed ~= 0 then return 18 end
+  return 0
+end
+
+local function child(which: cint): void <noreturn>
+  local path: Text = '/proc/self/exe'_cstring
+  local stop: Text = nilptr
+  if which == 0 then
+    execl(path, 'args'_cstring, 'first'_cstring, stop)
+  elseif which == 1 then
+    local env: [2]Text = {'NELIBC_EXEC_LIST=present'_cstring, nilptr}
+    execle(path, 'env'_cstring, '1'_cstring, '2'_cstring, '3'_cstring, '4'_cstring,
+           '5'_cstring, '6'_cstring, '7'_cstring, '8'_cstring, 'end'_cstring, stop, &env)
+  else
+    execlp(path, 'path'_cstring, stop)
+  end
+  _exit(40 + which)
+end
+
+local function main(argc: cint, argv: Vector): cint <cexport, codename 'main'>
+  if strcmp(argv[0], 'args') == 0 then
+    if argc ~= 2 or strcmp(argv[1], 'first') ~= 0 then return 21 end
+    return 0
+  elseif strcmp(argv[0], 'env') == 0 then
+    if argc ~= 10 or strcmp(argv[9], 'end') ~= 0 then return 22 end
+    for i: cint = 1, 8 do
+      local digit = (@*const [0]byte)(argv[i])
+      if digit[0] ~= 48 + i or digit[1] ~= 0 then return 23 end
+    end
+    local marker = getenv('NELIBC_EXEC_LIST')
+    if marker == nilptr or strcmp(marker, 'present') ~= 0 then return 24 end
+    return 0
+  elseif strcmp(argv[0], 'path') == 0 then
+    if argc ~= 1 or argv[1] ~= nilptr then return 25 end
+    return 0
+  end
+
+  local rc = ipc()
+  if rc ~= 0 then return rc end
+  for i: cint = 0, 2 do
+    local pid = fork()
+    if pid < 0 then return 30 end
+    if pid == 0 then child(i) end
+    local status: cint
+    if waitpid(pid, &status, 0) ~= pid then return 31 end
+    if status ~= 0 then return 32 + i end
+  end
+  return 0
+end

@@ -772,7 +772,7 @@ and leaving the handler's mask with savemask 0, and `_setjmp`/`_longjmp`.
 Hybrid builds keep the host's `<setjmp.h>`.
 
 Small POSIX families for the standalone profile (`src/extras_standalone.nelua`,
-`src/exec_adapter.c`, `src/syscall_adapter.c`, after musl 1.2.5):
+`src/exec.nelua`, `src/syscall_adapter.c`, after musl 1.2.5):
 `<libgen.h>` `basename`/`dirname`; the 48-bit generators (`drand48` ...
 `lcong48`, default state 0 as in musl, so `lrand48()` gives 0, 2116118,
 89401895); `random`/`srandom`/`initstate`/`setstate` (musl's state words,
@@ -788,7 +788,7 @@ calls. Eight standalone libc-tests pass with both compilers
 `regression/lrand48-signextend`, `statvfs`, `execle-env`,
 `syscall-sign-extend`): gcc 25 and zig 24 failing, all expected.
 
-System V IPC (`src/ipc_adapter.c`, after musl): `ftok`, `msgget`/`msgsnd`/
+System V IPC (`src/ipc.nelua`, after musl): `ftok`, `msgget`/`msgsnd`/
 `msgrcv`/`msgctl`, `semget`/`semop`/`semtimedop`/`semctl` (the `union semun`
 argument read only for the commands that take one), `shmget`/`shmat`/`shmdt`/
 `shmctl`, with `<sys/ipc.h>`, `<sys/msg.h>`, `<sys/sem.h>` and `<sys/shm.h>`

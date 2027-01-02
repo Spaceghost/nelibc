@@ -1,7 +1,7 @@
 #ifndef NELIBC_SYS_MSG_WRAPPER_H
 #define NELIBC_SYS_MSG_WRAPPER_H
 
-/* Hybrid builds use the host's <sys/msg.h>. The standalone profile: src/ipc_adapter.c, the kernel's x86-64 struct msqid64_ds. */
+/* Hybrid builds use the host's <sys/msg.h>. The standalone profile: src/ipc.nelua, the kernel's x86-64 struct msqid64_ds. */
 #ifdef NELIBC_STANDALONE
 
 #include <sys/ipc.h>

@@ -1,7 +1,7 @@
 #ifndef NELIBC_SYS_SEM_WRAPPER_H
 #define NELIBC_SYS_SEM_WRAPPER_H
 
-/* Hybrid builds use the host's <sys/sem.h>. The standalone profile: src/ipc_adapter.c, the kernel's x86-64 struct semid64_ds; union semun is for the program to declare, as POSIX says. */
+/* Hybrid builds use the host's <sys/sem.h>. The standalone profile: src/ipc.nelua, the kernel's x86-64 struct semid64_ds; union semun is for the program to declare, as POSIX says. */
 #ifdef NELIBC_STANDALONE
 
 #include <sys/ipc.h>
