@@ -14,9 +14,9 @@ permissions:
 
 jobs:
   libcbench:
-    uses: Spaceghost/libcBench/.github/workflows/nelibc.yml@07f22704704e993e6a859e841adcc801d1852425
+    uses: Spaceghost/libcBench/.github/workflows/nelibc.yml@86499777393bf25e5c764e0e49530451d7b9e5a7
     with:
-      harness_ref: 07f22704704e993e6a859e841adcc801d1852425
+      harness_ref: 86499777393bf25e5c764e0e49530451d7b9e5a7
       full: ${{ github.event_name == 'release' || inputs.full }}
 
   report:
