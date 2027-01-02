@@ -78,18 +78,17 @@ stdio_lock src/stdio_lock.nelua
 stdio_startup_stub src/stdio_startup_stub.nelua
 math_core src/math_core.nelua
 complex_abi src/complex_abi.nelua
+credential_adapter src/credential_adapter.nelua
 fenv src/fenv_standalone.nelua
 '
 echo "$MODULES" | while read -r name source; do
   [ -n "$name" ] || continue
   set --
-  case "$name" in unistd|stdio|stdio_lock) set -- -D NELIBC_STANDALONE=true ;; esac
+  case "$name" in unistd|stdio|stdio_lock|credential_adapter) set -- -D NELIBC_STANDALONE=true ;; esac
   $NELUA -c -r "$@" -o "$OUT/src/$name.c" "$source"
 done
 
-for c in credential_adapter environment_adapter; do
-  cp "src/$c.c" "$OUT/src/$c.c"
-done
+cp src/environment_adapter.c "$OUT/src/environment_adapter.c"
 cp src/host/context_x86_64.S "$OUT/src/context_x86_64.S"
 cp src/sys/linux_x86_64.S "$OUT/src/linux_x86_64.S"
 cp src/memory_x86_64.S "$OUT/src/memory_x86_64.S"

@@ -110,6 +110,7 @@ OPERATIONS = [
 
 NELUA_MODULES = [
     "src/unistd.nelua",
+    "src/credential_adapter.nelua",
     "src/thread.nelua",
     "src/spawn_standalone.nelua",
     "src/ipc.nelua",
