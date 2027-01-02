@@ -888,8 +888,9 @@ end
 
 local function nelibc_strsignal_buffer(): *[0]cchar <cimport> end
 
--- Linux signal descriptions in glibc's wording; 32 and 33 are the libc's
--- internal realtime signals and SIGRTMIN is 34, as glibc reports them.
+-- Keep the glibc wording but number realtime signals from the runtime's
+-- public minimum, as in the signal-set functions in unistd.nelua.
+local FIRST_REALTIME: cint <comptime> = #[tonumber(NELIBC_SIGRTMIN) or 34]#
 local function nelibc_signal_description(signal: cint): *[0]cchar
   switch signal do
   case 1 then return "Hangup"
@@ -964,9 +965,9 @@ local function strsignal(signal: cint): *cchar <cexport, codename 'strsignal'>
   if fixed ~= nilptr then return (@*cchar)(fixed) end
   local buffer: *[0]cchar = nelibc_strsignal_buffer()
   local index: csize = 0
-  if signal >= 34 and signal <= 64 then
+  if signal >= FIRST_REALTIME and signal <= 64 then
     index = nelibc_append_text(buffer, index, "Real-time signal ")
-    index = nelibc_append_int(buffer, index, signal - 34)
+    index = nelibc_append_int(buffer, index, signal - FIRST_REALTIME)
   else
     index = nelibc_append_text(buffer, index, "Unknown signal ")
     index = nelibc_append_int(buffer, index, signal)

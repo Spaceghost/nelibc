@@ -1910,19 +1910,30 @@ static int timezone_parse_probe(void) {
   return 0;
 }
 
-/* 32 and 33 are the libc's internal realtime signals; sets never carry them. */
+/* The runtime owns [32, SIGRTMIN). Use the consumer's header as the oracle
+ * and check the low word too, so sigismember cannot hide a stray bit. */
 static int signal_set_internal_probe(void) {
-  sigset_t set;
+  const int first = SIGRTMIN;
+  sigset_t set, saved, current;
+  struct sigaction action;
+  unsigned long bits;
   if (sigemptyset(&set) != 0) return 1;
-  errno = 0;
-  if (sigaddset(&set, 32) != -1 || errno != EINVAL) return 2;
-  errno = 0;
-  if (sigaddset(&set, 33) != -1 || errno != EINVAL) return 3;
-  if (sigismember(&set, 33) != 0) return 4;
-  if (sigfillset(&set) != 0 || sigismember(&set, 32) != 0 || sigismember(&set, 33) != 0 ||
-      sigismember(&set, SIGUSR1) != 1 || sigismember(&set, 34) != 1 ||
-      sigismember(&set, 64) != 1) return 5;
-  if (sigdelset(&set, 33) != 0 || sigdelset(&set, 34) != 0 || sigismember(&set, 34) != 0) return 6;
+  for (int n = 32; n < first; ++n) {
+    errno = 0;
+    if (sigaddset(&set, n) != -1 || errno != EINVAL || sigismember(&set, n)) return 2;
+    errno = 0;
+    if (sigaction(n, NULL, &action) != -1 || errno != EINVAL) return 3;
+  }
+  if (sigaddset(&set, first) || sigaction(first, NULL, &action)) return 4;
+  if (sigprocmask(SIG_BLOCK, &set, &saved)) return 5;
+  int rc = sigprocmask(SIG_BLOCK, NULL, &current);
+  if (sigprocmask(SIG_SETMASK, &saved, NULL) || rc || sigismember(&current, first) != 1) return 6;
+  if (sigfillset(&set) || sigismember(&set, SIGUSR1) != 1 ||
+      sigismember(&set, first) != 1 || sigismember(&set, SIGRTMAX) != 1) return 7;
+  memcpy(&bits, &set, sizeof bits);
+  for (int n = 32; n < first; ++n)
+    if (sigismember(&set, n) || (bits & (1UL << (n - 1)))) return 8;
+  if (sigdelset(&set, 33) || sigdelset(&set, first) || sigismember(&set, first)) return 9;
   return 0;
 }
 
@@ -1944,8 +1955,9 @@ static int string_locale_object_probe(void) {
   if (strcmp(strsignal(SIGINT), "Interrupt") != 0 ||
       strcmp(strsignal(SIGSEGV), "Segmentation fault") != 0 ||
       strcmp(strsignal(SIGSYS), "Bad system call") != 0 ||
-      strcmp(strsignal(34), "Real-time signal 0") != 0 ||
-      strcmp(strsignal(64), "Real-time signal 30") != 0 ||
+      strcmp(strsignal(SIGRTMIN), "Real-time signal 0") != 0 ||
+      strcmp(strsignal(SIGRTMAX), SIGRTMIN == 35 ? "Real-time signal 29" : "Real-time signal 30") != 0 ||
+      (SIGRTMIN == 35 && strcmp(strsignal(34), "Unknown signal 34") != 0) ||
       strcmp(strsignal(0), "Unknown signal 0") != 0 ||
       strcmp(strsignal(33), "Unknown signal 33") != 0 ||
       strcmp(strsignal(-7), "Unknown signal -7") != 0 ||

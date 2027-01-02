@@ -25,6 +25,9 @@ THREAD_NELUA_CPPFLAGS := -DNELIBC_STANDALONE -Iinclude
 
 PATHCONF_PATHS ?= . /proc /dev/shm /boot
 SOURCE := src/string.nelua
+# The musl hybrid reserves a third realtime signal. Both string descriptions
+# and signal masks must match the SIGRTMIN in the consumer's <signal.h>.
+MUSL_SIGNALS := -D NELIBC_SIGRTMIN=35
 COLLATION_LOCALE ?= C
 MATH_CORE_RENAMES := --redefine-sym fabs=nelibc_fabs --redefine-sym fabsf=nelibc_fabsf \
 	--redefine-sym hypotl=nelibc_hypotl --redefine-sym nextafterl=nelibc_nextafterl \
@@ -418,7 +421,7 @@ smoke-zig: zig
 	$(OUT)/abi-smoke-zig
 
 zig-musl: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/string-locale-zig-musl.o $(OUT)/string-locale-lock-zig-musl.o $(OUT)/math-core-zig-musl.o
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/string-zig-musl.o $(SOURCE)
+	$(NELUA) $(MUSL_SIGNALS) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/string-zig-musl.o $(SOURCE)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/memory-zig-musl.o src/memory.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/ctype-zig-musl.o src/ctype.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin -DNELIBC_QSORT_HOLE_SIFT' -o $(OUT)/stdlib-zig-musl.o src/stdlib.nelua
@@ -955,7 +958,7 @@ $(OUT)/libnelibc-zig-musl.a: Makefile zig-musl $(call network-objs,zig-musl) $(O
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/open-memstream-hybrid-zig-musl.o src/open_memstream_hybrid.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/fmemopen-hybrid-zig-musl.o src/fmemopen_hybrid.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/fopen-hybrid-zig-musl.o src/fopen_hybrid.nelua
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/unistd-zig-musl.o src/unistd.nelua
+	$(NELUA) $(MUSL_SIGNALS) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/unistd-zig-musl.o src/unistd.nelua
 	$(OBJCOPY) $(HYBRID_HOST_SYMBOLS) $(OUT)/unistd-zig-musl.o $(OUT)/unistd-zig-musl.o.host && mv $(OUT)/unistd-zig-musl.o.host $(OUT)/unistd-zig-musl.o
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/stdio-hybrid-zig-musl.o src/stdio_hybrid_musl.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/atexit-musl-hybrid-zig-musl.o src/atexit_musl_hybrid.nelua
@@ -1423,7 +1426,7 @@ strtok-shootout-gcc: $(OUT)/libnelibc-gcc.a
 	cat $(OUT)/strtok-shootout-gcc.csv
 
 strtok-shootout-zig-musl: $(OUT)/libnelibc-zig-musl.a
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -O2 -fno-builtin' -o $(OUT)/string-strtok-zig-musl.o src/string.nelua
+	$(NELUA) $(MUSL_SIGNALS) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -O2 -fno-builtin' -o $(OUT)/string-strtok-zig-musl.o src/string.nelua
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -pthread -Iinclude -fno-builtin -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/strtok_bench.c -o $(OUT)/strtok-zig-musl-host
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -pthread -Iinclude -fno-builtin $(MUSL_STDIO_WRAP_FLAGS) -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"nelibc"' -DBENCH_NELIBC_STRTOK_R tools/strtok_bench.c $(OUT)/string-strtok-zig-musl.o $(OUT)/libnelibc-zig-musl.a -o $(OUT)/strtok-zig-musl-nelibc
 	$(OUT)/strtok-zig-musl-host > $(OUT)/strtok-shootout-zig-musl-host.csv
@@ -1790,7 +1793,7 @@ collation-shootout-gcc: gcc
 	cat $(OUT)/collation-shootout-gcc.csv
 
 collation-shootout-zig-musl: zig-musl
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -O2 -fno-builtin' -o $(OUT)/string-collation-zig-musl.o src/string.nelua
+	$(NELUA) $(MUSL_SIGNALS) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -O2 -fno-builtin' -o $(OUT)/string-collation-zig-musl.o src/string.nelua
 	$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -Iinclude -fno-builtin -DNELIBC_STATIC_MUSL -Wl,--wrap=free -Wl,--wrap=realloc -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' tools/collation_bench.c $(OUT)/string-locale-zig-musl.o $(OUT)/string-locale-lock-zig-musl.o $(OUT)/string-collation-zig-musl.o $(OUT)/memory-zig-musl.o $(OUT)/memory-x86_64-simd.o -o $(OUT)/collation-shootout-zig-musl
 	$(OUT)/collation-shootout-zig-musl $(COLLATION_LOCALE) > $(OUT)/collation-shootout-zig-musl.csv
 	cat $(OUT)/collation-shootout-zig-musl.csv
@@ -2362,7 +2365,7 @@ unistd-cancel-standalone-matrix: unistd-cancel-standalone-zig unistd-cancel-stan
 .PHONY: unistd-cancel-zig unistd-cancel-gcc unistd-cancel-zig-musl unistd-cancel-tcc unistd-cancel-matrix
 
 musl: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/string-locale-musl.o $(OUT)/string-locale-lock-musl.o
-	$(NELUA) -B -r --cc musl-gcc --cflags=-fno-builtin -o $(OUT)/string-musl.o $(SOURCE)
+	$(NELUA) $(MUSL_SIGNALS) -B -r --cc musl-gcc --cflags=-fno-builtin -o $(OUT)/string-musl.o $(SOURCE)
 	$(NELUA) -B -r --cc musl-gcc --cflags=-fno-builtin -o $(OUT)/memory-musl.o src/memory.nelua
 	$(NELUA) -B -r --cc musl-gcc --cflags=-fno-builtin -o $(OUT)/ctype-musl.o src/ctype.nelua
 	$(NELUA) -B -r --cc musl-gcc --cflags=-fno-builtin -o $(OUT)/stdlib-musl.o src/stdlib.nelua
@@ -2566,7 +2569,7 @@ strstr-shootout-gcc: $(OUT) $(OUT)/memory-x86_64-simd.o
 	@cat $(OUT)/strstr-shootout-gcc.csv
 
 strstr-shootout-zig-musl: $(OUT) $(OUT)/memory-x86_64-simd.o
-	@$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -O2 -fno-builtin' -o $(OUT)/string-strstr-zig-musl.o src/string.nelua
+	@$(NELUA) $(MUSL_SIGNALS) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -O2 -fno-builtin' -o $(OUT)/string-strstr-zig-musl.o src/string.nelua
 	@$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -O2 -fno-builtin' -o $(OUT)/memory-strstr-zig-musl.o src/memory.nelua
 	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -Iinclude -fno-builtin -DNELIBC_STATIC_MUSL -Wl,--wrap=free -Wl,--wrap=realloc -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"libc"' tools/strstr_bench.c -o $(OUT)/strstr-bench-zig-musl-libc
 	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -Iinclude -fno-builtin -DNELIBC_STATIC_MUSL -Wl,--wrap=free -Wl,--wrap=realloc -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/strstr_bench.c $(OUT)/string-locale-zig-musl.o $(OUT)/string-locale-lock-zig-musl.o $(OUT)/string-strstr-zig-musl.o $(OUT)/memory-strstr-zig-musl.o $(OUT)/memory-x86_64-simd.o -o $(OUT)/strstr-bench-zig-musl-nelibc
@@ -2621,7 +2624,7 @@ strcasecmp-shootout-gcc: gcc
 	@cat $(OUT)/strcasecmp-shootout-gcc.csv
 
 strcasecmp-shootout-zig-musl: zig-musl
-	@$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -O2 -fno-builtin' -o $(OUT)/string-strcasecmp-zig-musl.o src/string.nelua
+	@$(NELUA) $(MUSL_SIGNALS) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -O2 -fno-builtin' -o $(OUT)/string-strcasecmp-zig-musl.o src/string.nelua
 	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -Iinclude -fno-builtin -DNELIBC_STATIC_MUSL -Wl,--wrap=free -Wl,--wrap=realloc -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/strcasecmp_bench.c -o $(OUT)/strcasecmp-bench-zig-musl-libc
 	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -Iinclude -fno-builtin -DNELIBC_STATIC_MUSL -Wl,--wrap=free -Wl,--wrap=realloc -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"nelibc"' -DBENCH_NELIBC tools/strcasecmp_bench.c $(OUT)/string-locale-zig-musl.o $(OUT)/string-locale-lock-zig-musl.o $(OUT)/string-strcasecmp-zig-musl.o $(OUT)/memory-zig-musl.o $(OUT)/memory-x86_64-simd.o -o $(OUT)/strcasecmp-bench-zig-musl-nelibc
 	@$(OUT)/strcasecmp-bench-zig-musl-libc --exhaustive > $(OUT)/strcasecmp-exhaustive-zig-musl-libc.csv
@@ -2696,7 +2699,7 @@ strverscmp-shootout-gcc: gcc
 	@cat $(OUT)/strverscmp-shootout-gcc.csv
 
 strverscmp-shootout-zig-musl: zig-musl
-	@$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -O2 -fno-builtin' -o $(OUT)/string-strverscmp-zig-musl.o src/string.nelua
+	@$(NELUA) $(MUSL_SIGNALS) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -O2 -fno-builtin' -o $(OUT)/string-strverscmp-zig-musl.o src/string.nelua
 	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -Iinclude -fno-builtin -DNELIBC_STATIC_MUSL -Wl,--wrap=free -Wl,--wrap=realloc -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"host-libc"' tools/strverscmp_bench.c -o $(OUT)/strverscmp-zig-musl-libc
 	@$(ZIG) cc $(ZIGFLAGS) -target x86_64-linux-musl -static -O2 -Iinclude -fno-builtin -DNELIBC_STATIC_MUSL -Wl,--wrap=free -Wl,--wrap=realloc -DBENCH_COMPILER='"Zig cc"' -DBENCH_LIBC='"musl"' -DBENCH_IMPLEMENTATION='"nelibc"' tools/strverscmp_bench.c $(OUT)/string-locale-zig-musl.o $(OUT)/string-locale-lock-zig-musl.o $(OUT)/string-strverscmp-zig-musl.o $(OUT)/memory-zig-musl.o $(OUT)/memory-x86_64-simd.o -o $(OUT)/strverscmp-zig-musl-nelibc
 	@$(OUT)/strverscmp-zig-musl-libc > $(OUT)/strverscmp-shootout-zig-musl-libc.csv
@@ -3225,14 +3228,14 @@ smoke-syscall-gcc: syscall-gcc
 
 syscall-zig-musl: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/string-locale-zig-musl.o $(OUT)/string-locale-lock-zig-musl.o
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/memory-syscall-zig-musl.o src/memory.nelua
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/string-syscall-zig-musl.o src/string.nelua
+	$(NELUA) $(MUSL_SIGNALS) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/string-syscall-zig-musl.o src/string.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/stdlib-syscall-zig-musl.o src/stdlib.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/sys-linux-x86_64-zig-musl.o src/sys/linux_x86_64.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/errno-host-zig-musl.o src/errno/host.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/alloc-zig-musl.o src/alloc.nelua
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/unistd-zig-musl.o src/unistd.nelua
+	$(NELUA) $(MUSL_SIGNALS) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/unistd-zig-musl.o src/unistd.nelua
 	$(OBJCOPY) $(HYBRID_HOST_SYMBOLS) $(OUT)/unistd-zig-musl.o $(OUT)/unistd-zig-musl.o.host && mv $(OUT)/unistd-zig-musl.o.host $(OUT)/unistd-zig-musl.o
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -D NELIBC_TESTING=true -o $(OUT)/unistd-smoke-zig-musl.o src/unistd.nelua
+	$(NELUA) $(MUSL_SIGNALS) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -D NELIBC_TESTING=true -o $(OUT)/unistd-smoke-zig-musl.o src/unistd.nelua
 	$(OBJCOPY) $(HYBRID_HOST_SYMBOLS) $(OUT)/unistd-smoke-zig-musl.o $(OUT)/unistd-smoke-zig-musl.o.host && mv $(OUT)/unistd-smoke-zig-musl.o.host $(OUT)/unistd-smoke-zig-musl.o
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/stdio-hybrid-zig-musl.o src/stdio_hybrid_musl.nelua
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -o $(OUT)/open-memstream-hybrid-zig-musl.o src/open_memstream_hybrid.nelua

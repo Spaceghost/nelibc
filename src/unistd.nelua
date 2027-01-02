@@ -856,9 +856,14 @@ local Timeval: type = @record{tv_sec: clong, tv_usec: clong}
 local Utimbuf: type = @record{actime: clong, modtime: clong}
 local Sigset: type = @record{bits: [16]culong}
 
--- Linux consumes one word. Signals 32 and 33 belong to the runtime, and
--- padding in the public sigset_t never represents additional signals.
-local APPLICATION_SIGNALS: culong <comptime> = ~(3_culong << 31)
+-- Linux consumes one word. Reserve [32, SIGRTMIN) for the runtime, including
+-- signal 34 on musl. Padding in sigset_t never represents more signals.
+local FIRST_REALTIME: cint <comptime> = #[tonumber(NELIBC_SIGRTMIN) or 34]#
+local APPLICATION_SIGNALS: culong <comptime> = ~(((1_culong << (FIRST_REALTIME - 32)) - 1) << 31)
+local function reserved_signal(signo: cint): boolean <inline>
+  return signo >= 32 and signo < FIRST_REALTIME
+end
+
 local function signal_bits(set: *const void): culong <inline>
   return ((@*Sigset)(set)).bits[0] & APPLICATION_SIGNALS
 end
@@ -6916,7 +6921,7 @@ local function nelibc_rt_sigreturn(): void <cimport> end
 
 -- Convert the public action to Linux's 8-byte kernel sigset ABI.
 local function sigaction(signal: cint, action: *const void, old_action: pointer): cint <cexport, codename 'sigaction'>
-  if signal == 32 or signal == 33 then
+  if reserved_signal(signal) then
     nelibc_errno_location()[0] = 22_cint -- EINVAL: reserved signal
     return -1_cint
   end
@@ -7078,7 +7083,7 @@ local function sigandset(dest: pointer, left: *const void, right: *const void): 
 end
 
 local function sigaddset(set: pointer, signal: cint): cint <cexport, codename 'sigaddset'>
-  if signal < 1 or signal > 64 or signal == 32 or signal == 33 then
+  if signal < 1 or signal > 64 or reserved_signal(signal) then
     nelibc_errno_location()[0] = 22_cint
     return -1_cint
   end
@@ -7105,7 +7110,7 @@ end
 ## if NELIBC_STANDALONE then
 -- Hybrids keep the host's realtime signal range and its sigpause ABI.
 local function __libc_current_sigrtmin(): cint <cexport, codename '__libc_current_sigrtmin'>
-  return 34
+  return FIRST_REALTIME
 end
 
 local function __libc_current_sigrtmax(): cint <cexport, codename '__libc_current_sigrtmax'>
@@ -7121,7 +7126,7 @@ local QueuedInfo: type = @record{
 }
 
 local function sigqueue(pid: cint, signo: cint, value: Sigval): cint <cexport, codename 'sigqueue'>
-  if signo < 0 or signo > 64 or signo == 32 or signo == 33 then
+  if signo < 0 or signo > 64 or reserved_signal(signo) then
     nelibc_errno_location()[0] = 22 -- EINVAL
     return -1
   end
@@ -7196,7 +7201,7 @@ end
 
 local function sigpause(signo: cint): cint <cexport, codename 'sigpause'>
   local mask: Sigset
-  if signo == 32 or signo == 33 then
+  if reserved_signal(signo) then
     nelibc_errno_location()[0] = 22 -- EINVAL
     return -1
   end
