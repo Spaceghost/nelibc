@@ -22,19 +22,21 @@ smoke-matrix: math-header-smoke
 $(CHECK_DIR):
 	mkdir -p $@
 
-# Keep the caller identical when comparing the three standalone archives.
-$(CHECK_DIR)/variadic.o: tools/variadic_smoke.nelua | $(CHECK_DIR)
-	$(NELUA) -B -r --cc gcc --cflags='-fno-builtin -ffreestanding -fno-stack-protector -fno-pie' -o $@ $<
+# Compile each Nelua consumer once and link it against all three archives.
+define nelua-standalone-check
+$(CHECK_DIR)/$(1).o: tools/$(1)_smoke.nelua profile-checks.mk | $(CHECK_DIR)
+	$$(NELUA) -B -r --cc gcc --cflags='-DNELIBC_STANDALONE -Iinclude -fno-builtin -ffreestanding -fno-stack-protector -fno-pie' -o $$@ $$<
 
-VARIADIC_CHECKS := $(addprefix $(CHECK_DIR)/variadic-,$(CHECK_STATIC))
-$(VARIADIC_CHECKS): $(CHECK_DIR)/variadic-%: $(CHECK_DIR)/variadic.o $(OUT)/libnelibc-%.a
-	gcc -nostdlib -static -no-pie -Wl,-e,_start,-z,noexecstack $^ -o $@
+$(addprefix $(CHECK_DIR)/$(1)-,$(CHECK_STATIC)): $(CHECK_DIR)/$(1)-%: $(CHECK_DIR)/$(1).o $(OUT)/libnelibc-%.a
+	gcc -nostdlib -static -no-pie -Wl,-e,_start,-z,noexecstack $$^ -o $$@
 
-.PHONY: smoke-variadic
-smoke-variadic: $(VARIADIC_CHECKS)
-	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+.PHONY: smoke-$(1)
+smoke-$(1): $(addprefix $(CHECK_DIR)/$(1)-,$(CHECK_STATIC))
+	@set -e; for exe in $$^; do echo "Running $$$$exe"; "$$$$exe"; done
 
-smoke-matrix: smoke-variadic
+smoke-matrix: smoke-$(1)
+endef
+$(foreach test,variadic streams,$(eval $(call nelua-standalone-check,$(test))))
 
 $(CHECK_DIR)/%-gcc: tools/%.c $(OUT)/libnelibc-gcc.a | $(CHECK_DIR)
 	gcc $(CHECK_FLAGS) -Iinclude $(filter %.c %.a,$^) -o $@

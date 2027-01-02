@@ -1,0 +1,16 @@
+-- Shared layout of posix_spawn_file_actions_t and its linked actions.
+global SpawnAction: type = @record{
+  next: *SpawnAction,
+  kind: cint,
+  fd: cint,
+  newfd: cint,
+  flags: cint,
+  mode: cuint,
+  pathname: *[0]cchar
+}
+global SpawnFileActions: type = @record{
+  first: *SpawnAction,
+  last: *SpawnAction,
+  magic: cuint,
+  reserved: [44]cuchar
+}

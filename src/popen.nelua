@@ -1,0 +1,112 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+require './spawn_types.nelua'
+
+-- After musl 1.2.5 src/stdio/popen.c and pclose.c. Keep child pids
+-- outside FILE. Each new child closes earlier popen streams before exec.
+local Text: type = @*[0]cchar
+local Path: type = @*const [0]cchar
+local Entry: type = @record{stream: pointer, pid: cint, next: *Entry}
+local head: *Entry
+local lock: cint
+
+local function malloc(size: csize): pointer <cimport> end
+local function free(p: pointer): void <cimport> end
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function nelibc_private_lock_try(word: *cint): cint <cimport> end
+local function nelibc_private_lock_reset(word: *cint): void <cimport> end
+local function nelibc_environment_vector(): *[0]Text <cimport> end
+local function nelibc_raw_fcntl(fd: cint, command: cint, arg: culong): cint <cimport> end
+local function pipe2(fds: *[0]cint, flags: cint): cint <cimport> end
+local function fdopen(fd: cint, mode: Path): pointer <cimport> end
+local function close(fd: cint): cint <cimport> end
+local function fileno(stream: pointer): cint <cimport> end
+local function fclose(stream: pointer): cint <cimport> end
+local function waitpid(pid: cint, status: *cint, options: cint): cint <cimport> end
+local function posix_spawn_file_actions_init(actions: *SpawnFileActions): cint <cimport> end
+local function posix_spawn_file_actions_destroy(actions: *SpawnFileActions): cint <cimport> end
+local function posix_spawn_file_actions_addclose(actions: *SpawnFileActions, fd: cint): cint <cimport> end
+local function posix_spawn_file_actions_adddup2(actions: *SpawnFileActions, fd: cint, dest: cint): cint <cimport> end
+local function posix_spawn(pid: *cint, path: Path, actions: *SpawnFileActions, attrs: pointer,
+    argv: *[0]Text, envp: *[0]Text): cint <cimport> end
+
+local function launch(entry: *Entry, cmd: Path, fd: cint, dest: cint): cint
+  local actions: SpawnFileActions
+  local err = posix_spawn_file_actions_init(&actions)
+  if err ~= 0 then return err end
+  defer posix_spawn_file_actions_destroy(&actions) end
+  local prev = head
+  while prev ~= nilptr do
+    err = posix_spawn_file_actions_addclose(&actions, fileno(prev.stream))
+    if err ~= 0 then return err end
+    prev = prev.next
+  end
+  err = posix_spawn_file_actions_adddup2(&actions, fd, dest)
+  if err ~= 0 then return err end
+  local args: [4]Text = {'sh', '-c', (@Text)(cmd), nilptr}
+  return posix_spawn(&entry.pid, '/bin/sh', &actions, nilptr, &args[0], nelibc_environment_vector())
+end
+
+local function popen(cmd: Path, mode: Path): pointer <cexport, codename 'popen'>
+  local op: cint = 0
+  local cloexec = false
+  local access: Path = 'r'
+  if mode[0] == 119 then op = 1; access = 'w'
+  elseif mode[0] ~= 114 then nelibc_errno_location()[0] = 22; return nilptr end
+  local i: csize = 1
+  while mode[i] ~= 0 do
+    if mode[i] ~= 101 then nelibc_errno_location()[0] = 22; return nilptr end
+    cloexec = true
+    i = i + 1
+  end
+  local entry = (@*Entry)(malloc(#Entry))
+  if entry == nilptr then return nilptr end
+  local pipefd: [2]cint
+  if pipe2(&pipefd[0], 0x80000) ~= 0 then free(entry); return nilptr end
+  local stream = fdopen(pipefd[op], access)
+  if stream == nilptr then
+    local err = nelibc_errno_location()[0]
+    close(pipefd[0])
+    close(pipefd[1])
+    free(entry)
+    nelibc_errno_location()[0] = err
+    return nilptr
+  end
+  while nelibc_private_lock_try(&lock) == 0 do end
+  local err = launch(entry, cmd, pipefd[1 - op], 1 - op)
+  close(pipefd[1 - op])
+  if err == 0 then
+    entry.stream = stream
+    entry.next = head
+    head = entry
+    if not cloexec then nelibc_raw_fcntl(pipefd[op], 2, 0) end -- F_SETFD
+  end
+  nelibc_private_lock_reset(&lock)
+  if err == 0 then return stream end
+  fclose(stream)
+  free(entry)
+  nelibc_errno_location()[0] = err
+  return nilptr
+end
+
+local function pclose(stream: pointer): cint <cexport, codename 'pclose'>
+  while nelibc_private_lock_try(&lock) == 0 do end
+  local link = &head
+  while $link ~= nilptr and ($link).stream ~= stream do link = &($link).next end
+  local entry = $link
+  if entry ~= nilptr then
+    -- Do not let a concurrent popen inherit the pipe while fclose flushes.
+    nelibc_raw_fcntl(fileno(stream), 2, 1)
+    $link = entry.next
+  end
+  nelibc_private_lock_reset(&lock)
+  if entry == nilptr then nelibc_errno_location()[0] = 10; return -1 end -- ECHILD
+  local pid = entry.pid
+  free(entry)
+  fclose(stream)
+  local status: cint
+  while waitpid(pid, &status, 0) < 0 do
+    if nelibc_errno_location()[0] ~= 4 then return -1 end -- EINTR
+  end
+  return status
+end

@@ -1,0 +1,81 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<stdio.h>'
+
+local Text: type = @cstring
+local Mount: type = @record{fsname: Text, dir: Text, kind: Text, opts: Text, freq: cint, passno: cint}
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function strcmp(a: Text, b: Text): cint <cimport> end
+local function close(fd: cint): cint <cimport> end
+local function fcntl(fd: cint, command: cint, ...: cvarargs): cint <cimport> end
+local function fork(): cint <cimport> end
+local function _exit(status: cint): void <cimport,noreturn> end
+local function waitpid(pid: cint, status: *cint, flags: cint): cint <cimport> end
+local function popen(cmd: Text, mode: Text): pointer <cimport,nodecl> end
+local function pclose(f: pointer): cint <cimport,nodecl> end
+local function tmpfile(): pointer <cimport,nodecl> end
+local function fileno(f: pointer): cint <cimport,nodecl> end
+local function rewind(f: pointer): void <cimport,nodecl> end
+local function fgetc(f: pointer): cint <cimport,nodecl> end
+local function fputs(s: Text, f: pointer): cint <cimport,nodecl> end
+local function addmntent(f: pointer, entry: *Mount): cint <cimport> end
+local function getmntent(f: pointer): *Mount <cimport> end
+local function getmntent_r(f: pointer, entry: *Mount, buf: *cchar, len: cint): *Mount <cimport> end
+local function hasmntopt(entry: *Mount, opt: Text): Text <cimport> end
+local function endmntent(f: pointer): cint <cimport> end
+
+local function mounts(): cint
+  local f = tmpfile()
+  if f == nilptr then return 10 end
+  defer endmntent(f) end
+  if fputs('# ignored\n \n', f) < 0 then return 11 end
+  local item: Mount = {'#dev\\disk', '/mnt/a b\tc', 'tmpfs', 'rw,nosuid,uid=5', 2, 3}
+  if addmntent(f, &item) ~= 0 then return 12 end
+  if fputs('dev /a\\040b tmpfs noauto\nlast / run rw', f) < 0 then return 13 end
+  rewind(f)
+  local read = getmntent(f)
+  if read == nilptr or strcmp(read.fsname, item.fsname) ~= 0 or strcmp(read.dir, item.dir) ~= 0 or
+     strcmp(read.kind, item.kind) ~= 0 or strcmp(read.opts, item.opts) ~= 0 or
+     read.freq ~= 2 or read.passno ~= 3 then return 14 end
+  if hasmntopt(read, 'suid') ~= nilptr or hasmntopt(read, 'uid') == nilptr or
+     strcmp(hasmntopt(read, 'uid'), 'uid=5') ~= 0 then return 15 end
+  local line: [96]cchar
+  if getmntent_r(f, &item, &line[0], #line) ~= &item or strcmp(item.dir, '/a b') ~= 0 or
+      item.freq ~= 0 or item.passno ~= 0 then return 16 end
+  if getmntent(f) == nilptr or strcmp(read.fsname, 'last') ~= 0 or getmntent(f) ~= nilptr then return 17 end
+  rewind(f)
+  if getmntent_r(f, &item, &line[0], 16) ~= nilptr or nelibc_errno_location()[0] ~= 34 then return 18 end
+  if getmntent_r(f, &item, &line[0], #line) ~= &item or strcmp(item.fsname, 'dev') ~= 0 then return 19 end
+  return 0
+end
+
+local function pipes(): cint
+  if popen('exit 1', 'r+') ~= nilptr or nelibc_errno_location()[0] ~= 22 then return 20 end
+  local a = popen('printf q; exit 7', 're')
+  if a == nilptr or fcntl(fileno(a), 1) ~= 1 then return 21 end
+  local b = popen('read line && test "$line" = nelibc', 'w')
+  if b == nilptr or fcntl(fileno(b), 1) ~= 0 then return 22 end
+  if fgetc(a) ~= 113 or pclose(a) ~= 7 * 256 then return 23 end
+  if fputs('nelibc\n', b) < 0 or pclose(b) ~= 0 then return 24 end
+
+  -- With both descriptors closed pipe2 hands us 0 and 1. Spawn's
+  -- dup2(1,1) must still leave the child with a usable stdout.
+  local pid = fork()
+  if pid < 0 then return 25 end
+  if pid == 0 then
+    close(0)
+    close(1)
+    local f = popen('printf z', 'r')
+    if f == nilptr or fgetc(f) ~= 122 or pclose(f) ~= 0 then _exit(1) end
+    _exit(0)
+  end
+  local status: cint
+  if waitpid(pid, &status, 0) ~= pid or status ~= 0 then return 26 end
+  return 0
+end
+
+local function main(): cint <cexport, codename 'main'>
+  local rc = mounts()
+  if rc ~= 0 then return rc end
+  return pipes()
+end

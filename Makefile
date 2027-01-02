@@ -157,9 +157,9 @@ MUSL_STDIO_WRAP_FLAGS ?= -Wl,-u,nelibc_hybrid_free -Wl,--wrap=fread -Wl,--wrap=f
 NETWORK_MODULES := inet dns_name dns_records dns_comp
 SHARED_MODULES := $(NETWORK_MODULES) netif pty_standalone fcntl
 PATH_MODULES := glob ftw catalog
-STANDALONE_MODULES := $(SHARED_MODULES) $(PATH_MODULES) err syslog monetary auxv_linux inet_globals ipc exec semaphore
+STANDALONE_MODULES := $(SHARED_MODULES) $(PATH_MODULES) err syslog monetary auxv_linux inet_globals ipc exec semaphore popen mntent
 # The direct syscall smoke also links these members without building the archive.
-syscall-smoke-objs = $(addprefix $(OUT)/,$(addsuffix -standalone-$(1).o,auxv_linux inet_globals dl_standalone dns_name exec ipc fcntl))
+syscall-smoke-objs = $(addprefix $(OUT)/,$(addsuffix -standalone-$(1).o,auxv_linux inet_globals dl_standalone dns_name exec ipc fcntl popen mntent))
 standalone-objs = $(addprefix $(OUT)/,$(addsuffix -standalone-$(1).o,$(STANDALONE_MODULES)))
 shared-objs = $(addprefix $(OUT)/,$(addsuffix -$(1).o,$(SHARED_MODULES)))
 GLIBC_SHARED_FLAGS := -D NELIBC_GLIBC_ETHER=true -D NELIBC_GLIBC_RESOLV=true -D NELIBC_GLIBC_PTY=true
@@ -171,19 +171,23 @@ $(call shared-objs,zig-musl): $(OUT)/%-zig-musl.o: src/%.nelua | $(OUT)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-target x86_64-linux-musl -fno-builtin' -D NELIBC_MUSL_RESOLV=true -o $@ $<
 $(call shared-objs,tcc): $(OUT)/%-tcc.o: src/%.nelua | $(OUT)
 	$(NELUA) -B -r --cc '$(TCC)' --cflags=-fno-builtin $(GLIBC_SHARED_FLAGS) -o $@ $<
-# These modules import the standalone stdio declarations and stderr macro.
-DIAGNOSTIC_OBJECTS := $(foreach p,standalone-gcc standalone-zig standalone-tcc aarch64-gcc,$(addprefix $(OUT)/,$(addsuffix -$(p).o,err syslog)))
-$(DIAGNOSTIC_OBJECTS): include/stdio.h include/nelibc_stdio_standalone.h
-$(DIAGNOSTIC_OBJECTS): private STANDALONE_HEADERS := -DNELIBC_STANDALONE -Iinclude
-$(OUT)/err-aarch64-gcc.o $(OUT)/syslog-aarch64-gcc.o: private AARCH64_NELUA_FLAGS += -Iinclude
-$(call standalone-objs,zig): $(OUT)/%-standalone-zig.o: src/%.nelua | $(OUT)
+# These modules import the standalone stdio declarations.
+STDIO_HEADER_OBJECTS := $(foreach p,standalone-gcc standalone-zig standalone-tcc aarch64-gcc,$(addprefix $(OUT)/,$(addsuffix -$(p).o,err syslog mntent)))
+$(STDIO_HEADER_OBJECTS): include/stdio.h include/nelibc_stdio_standalone.h
+$(STDIO_HEADER_OBJECTS): private STANDALONE_HEADERS := -DNELIBC_STANDALONE -Iinclude
+$(OUT)/err-aarch64-gcc.o $(OUT)/syslog-aarch64-gcc.o $(OUT)/mntent-aarch64-gcc.o: private AARCH64_NELUA_FLAGS += -Iinclude
+$(call standalone-objs,zig): $(OUT)/%-standalone-zig.o: src/%.nelua Makefile | $(OUT)
 	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector $(STANDALONE_HEADERS)' -o $@ $<
-$(call standalone-objs,gcc): $(OUT)/%-standalone-gcc.o: src/%.nelua | $(OUT)
+$(call standalone-objs,gcc): $(OUT)/%-standalone-gcc.o: src/%.nelua Makefile | $(OUT)
 	$(NELUA) -B -r --cc gcc --cflags='-U_FORTIFY_SOURCE -fno-builtin -ffreestanding -fno-stack-protector -fno-tree-loop-distribute-patterns $(STANDALONE_HEADERS)' -o $@ $<
-$(call standalone-objs,tcc): $(OUT)/%-standalone-tcc.o: src/%.nelua | $(OUT)
+$(call standalone-objs,tcc): $(OUT)/%-standalone-tcc.o: src/%.nelua Makefile | $(OUT)
 	$(NELUA) -B -r --cc '$(TCC)' --cflags='-fno-builtin -ffreestanding -fno-stack-protector $(STANDALONE_HEADERS)' -o $@ $<
 
 $(foreach p,standalone-gcc standalone-zig standalone-tcc aarch64-gcc,$(addprefix $(OUT)/,$(addsuffix -$(p).o,$(PATH_MODULES)))): src/fs_types.nelua src/path_buffer.nelua
+
+$(foreach p,standalone-gcc standalone-zig standalone-tcc aarch64-gcc,$(OUT)/popen-$(p).o): src/spawn_types.nelua
+$(OUT)/spawn_standalone-aarch64-gcc.o: src/spawn_types.nelua
+$(OUT)/thread-aarch64-gcc.o $(OUT)/unistd-aarch64-gcc.o: src/shm_path.nelua
 
 NETWORK_VARIANTS := gcc zig zig-musl tcc standalone-gcc standalone-zig standalone-tcc
 $(foreach p,$(NETWORK_VARIANTS) aarch64-gcc armv7,$(OUT)/inet-$(p).o $(OUT)/dns_records-$(p).o): src/dns_fields.nelua
@@ -647,8 +651,7 @@ AARCH64_LIBC_NELUA_OBJECTS := $(addprefix $(OUT)/,$(addsuffix -aarch64-gcc.o,\
 	iconv_standalone spawn_standalone dl_standalone))
 STANDALONE_ADAPTERS := netdb netdb_dns netdb_files netdb_legacy ifaddrs
 AARCH64_LIBC_ADAPTERS := $(addprefix $(OUT)/,$(addsuffix -aarch64-gcc.o,\
-	mqueue_adapter \
-	stdio_extras_adapter syscall_adapter $(STANDALONE_ADAPTERS)))
+	mqueue_adapter syscall_adapter $(STANDALONE_ADAPTERS)))
 
 $(OUT)/stdio-aarch64-gcc.o: private AARCH64_NELUA_DEFINES += -D NELIBC_STANDALONE=true
 $(AARCH64_STDIO_NELUA_OBJECTS) $(AARCH64_LIBC_NELUA_OBJECTS): $(OUT)/%-aarch64-gcc.o: src/%.nelua Makefile | $(OUT)
@@ -3327,7 +3330,7 @@ standalone-zig: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/setjmp-x86_64.o $(call
 	$(ZIG) cc $(ZIGFLAGS) -c src/sys/linux_x86_64.S -o $(OUT)/sys-linux-x86_64-standalone-zig-asm.o
 	$(ZIG) cc $(ZIGFLAGS) -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c src/sys/linux_x86_64_ops.c -o $(OUT)/sys-ops-standalone-zig.o
 	$(ZIG) cc $(ZIGFLAGS) -c src/sys/start_linux_x86_64_standalone.S -o $(OUT)/start-linux-x86_64-standalone-zig.o
-	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Iinclude -DNELIBC_TESTING tools/syscall_smoke.c src/stdio_startup_stub.c src/credential_adapter.c src/stdio_lock_standalone.c tools/syscall_interpose_smoke.c $(OUT)/string-locale-standalone-zig.o $(OUT)/string-standalone-zig.o $(OUT)/memory-standalone-zig.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-standalone-zig.o $(OUT)/stdlib-standalone-zig.o $(OUT)/locale-standalone-zig.o $(OUT)/stdlib-exit-standalone-zig.o $(OUT)/search-standalone-zig.o $(OUT)/regex-standalone-zig.o $(OUT)/pwd-standalone-smoke-zig.o $(OUT)/termios-standalone-zig.o $(OUT)/extras-standalone-zig.o $(OUT)/iconv-standalone-zig.o $(OUT)/stdlib-float-standalone-zig.o $(OUT)/sys-linux-x86_64-standalone-zig.o $(OUT)/sys-linux-x86_64-standalone-zig-asm.o $(OUT)/sys-ops-standalone-zig.o $(OUT)/start-linux-x86_64-standalone-zig.o $(OUT)/errno-standalone-zig.o $(OUT)/tls-fixture-standalone-zig.o $(OUT)/tls-alignment-fixture-standalone-zig.o $(OUT)/thread-standalone-zig.o $(OUT)/alloc-standalone-zig.o $(OUT)/alloc-exports-standalone-zig.o $(OUT)/spawn-standalone-zig.o $(OUT)/unistd-standalone-smoke-zig.o $(OUT)/stdio-standalone-zig.o $(OUT)/stdio-varargs-standalone-zig.o $(OUT)/setjmp-x86_64.o src/syscall_adapter.c src/stdio_extras_adapter.c $(call syscall-smoke-objs,zig) src/environment_adapter.c -o $(OUT)/standalone-zig
+	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Iinclude -DNELIBC_TESTING tools/syscall_smoke.c src/stdio_startup_stub.c src/credential_adapter.c src/stdio_lock_standalone.c tools/syscall_interpose_smoke.c $(OUT)/string-locale-standalone-zig.o $(OUT)/string-standalone-zig.o $(OUT)/memory-standalone-zig.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-standalone-zig.o $(OUT)/stdlib-standalone-zig.o $(OUT)/locale-standalone-zig.o $(OUT)/stdlib-exit-standalone-zig.o $(OUT)/search-standalone-zig.o $(OUT)/regex-standalone-zig.o $(OUT)/pwd-standalone-smoke-zig.o $(OUT)/termios-standalone-zig.o $(OUT)/extras-standalone-zig.o $(OUT)/iconv-standalone-zig.o $(OUT)/stdlib-float-standalone-zig.o $(OUT)/sys-linux-x86_64-standalone-zig.o $(OUT)/sys-linux-x86_64-standalone-zig-asm.o $(OUT)/sys-ops-standalone-zig.o $(OUT)/start-linux-x86_64-standalone-zig.o $(OUT)/errno-standalone-zig.o $(OUT)/tls-fixture-standalone-zig.o $(OUT)/tls-alignment-fixture-standalone-zig.o $(OUT)/thread-standalone-zig.o $(OUT)/alloc-standalone-zig.o $(OUT)/alloc-exports-standalone-zig.o $(OUT)/spawn-standalone-zig.o $(OUT)/unistd-standalone-smoke-zig.o $(OUT)/stdio-standalone-zig.o $(OUT)/stdio-varargs-standalone-zig.o $(OUT)/setjmp-x86_64.o src/syscall_adapter.c $(call syscall-smoke-objs,zig) src/environment_adapter.c -o $(OUT)/standalone-zig
 	@test -z "$$(nm -u $(OUT)/standalone-zig)"
 
 smoke-standalone-zig: standalone-zig
@@ -3366,7 +3369,7 @@ standalone-gcc: $(OUT) $(OUT)/memory-x86_64-simd.o $(OUT)/setjmp-x86_64.o $(call
 	gcc -c src/sys/linux_x86_64.S -o $(OUT)/sys-linux-x86_64-standalone-gcc-asm.o
 	gcc -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c src/sys/linux_x86_64_ops.c -o $(OUT)/sys-ops-standalone-gcc.o
 	gcc -c src/sys/start_linux_x86_64_standalone.S -o $(OUT)/start-linux-x86_64-standalone-gcc.o
-	gcc -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -fno-tree-loop-distribute-patterns -Wl,-e,_start -Wl,--build-id=none -Iinclude -DNELIBC_TESTING tools/syscall_smoke.c src/stdio_startup_stub.c src/credential_adapter.c src/stdio_lock_standalone.c tools/syscall_interpose_smoke.c $(OUT)/string-locale-standalone-gcc.o $(OUT)/string-standalone-gcc.o $(OUT)/memory-standalone-gcc.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-standalone-gcc.o $(OUT)/stdlib-standalone-gcc.o $(OUT)/locale-standalone-gcc.o $(OUT)/stdlib-exit-standalone-gcc.o $(OUT)/search-standalone-gcc.o $(OUT)/regex-standalone-gcc.o $(OUT)/pwd-standalone-smoke-gcc.o $(OUT)/termios-standalone-gcc.o $(OUT)/extras-standalone-gcc.o $(OUT)/iconv-standalone-gcc.o $(OUT)/stdlib-float-standalone-gcc.o $(OUT)/sys-linux-x86_64-standalone-gcc.o $(OUT)/sys-linux-x86_64-standalone-gcc-asm.o $(OUT)/sys-ops-standalone-gcc.o $(OUT)/start-linux-x86_64-standalone-gcc.o $(OUT)/errno-standalone-gcc.o $(OUT)/tls-fixture-standalone-gcc.o $(OUT)/tls-alignment-fixture-standalone-gcc.o $(OUT)/thread-standalone-gcc.o $(OUT)/alloc-standalone-gcc.o $(OUT)/alloc-exports-standalone-gcc.o $(OUT)/spawn-standalone-gcc.o $(OUT)/unistd-standalone-smoke-gcc.o $(OUT)/stdio-standalone-gcc.o $(OUT)/stdio-varargs-standalone-gcc.o $(OUT)/setjmp-x86_64.o src/syscall_adapter.c src/stdio_extras_adapter.c $(call syscall-smoke-objs,gcc) src/environment_adapter.c -o $(OUT)/standalone-gcc
+	gcc -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -fno-tree-loop-distribute-patterns -Wl,-e,_start -Wl,--build-id=none -Iinclude -DNELIBC_TESTING tools/syscall_smoke.c src/stdio_startup_stub.c src/credential_adapter.c src/stdio_lock_standalone.c tools/syscall_interpose_smoke.c $(OUT)/string-locale-standalone-gcc.o $(OUT)/string-standalone-gcc.o $(OUT)/memory-standalone-gcc.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-standalone-gcc.o $(OUT)/stdlib-standalone-gcc.o $(OUT)/locale-standalone-gcc.o $(OUT)/stdlib-exit-standalone-gcc.o $(OUT)/search-standalone-gcc.o $(OUT)/regex-standalone-gcc.o $(OUT)/pwd-standalone-smoke-gcc.o $(OUT)/termios-standalone-gcc.o $(OUT)/extras-standalone-gcc.o $(OUT)/iconv-standalone-gcc.o $(OUT)/stdlib-float-standalone-gcc.o $(OUT)/sys-linux-x86_64-standalone-gcc.o $(OUT)/sys-linux-x86_64-standalone-gcc-asm.o $(OUT)/sys-ops-standalone-gcc.o $(OUT)/start-linux-x86_64-standalone-gcc.o $(OUT)/errno-standalone-gcc.o $(OUT)/tls-fixture-standalone-gcc.o $(OUT)/tls-alignment-fixture-standalone-gcc.o $(OUT)/thread-standalone-gcc.o $(OUT)/alloc-standalone-gcc.o $(OUT)/alloc-exports-standalone-gcc.o $(OUT)/spawn-standalone-gcc.o $(OUT)/unistd-standalone-smoke-gcc.o $(OUT)/stdio-standalone-gcc.o $(OUT)/stdio-varargs-standalone-gcc.o $(OUT)/setjmp-x86_64.o src/syscall_adapter.c $(call syscall-smoke-objs,gcc) src/environment_adapter.c -o $(OUT)/standalone-gcc
 	@test -z "$$(nm -u $(OUT)/standalone-gcc)"
 
 smoke-standalone-gcc: standalone-gcc
@@ -3415,7 +3418,7 @@ standalone-tcc: $(OUT) $(OUT)/memory-tcc-simd.o $(OUT)/setjmp-x86_64.o $(call sy
 	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c src/environment_adapter.c -o $(OUT)/environment-adapter-standalone-tcc.o
 	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -Iinclude -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c tools/syscall_smoke.c -o $(OUT)/syscall-smoke-standalone-tcc.o
 	$(TCC) -DNELIBC_STANDALONE -Iinclude -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c tools/syscall_interpose_smoke.c -o $(OUT)/syscall-interpose-smoke-standalone-tcc.o
-	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Iinclude $(OUT)/syscall-smoke-standalone-tcc.o $(OUT)/stdio-startup-stub-standalone-tcc.o $(OUT)/credential-adapter-standalone-tcc.o $(OUT)/stdio-lock-standalone-tcc.o $(OUT)/syscall-interpose-smoke-standalone-tcc.o $(OUT)/string-locale-standalone-tcc.o $(OUT)/string-standalone-tcc.o $(OUT)/memory-standalone-tcc.o $(OUT)/memory-tcc-standalone-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-standalone-tcc.o $(OUT)/stdlib-standalone-tcc.o $(OUT)/locale-standalone-tcc.o $(OUT)/stdlib-exit-standalone-tcc.o $(OUT)/search-standalone-tcc.o $(OUT)/regex-standalone-tcc.o $(OUT)/pwd-standalone-tcc.o $(OUT)/termios-standalone-tcc.o $(OUT)/extras-standalone-tcc.o $(OUT)/iconv-standalone-tcc.o $(OUT)/stdlib-float-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc-asm.o $(OUT)/sys-ops-standalone-tcc.o $(OUT)/start-linux-x86_64-standalone-tcc.o $(OUT)/errno-standalone-tcc.o $(OUT)/tls-fixture-standalone-tcc.o $(OUT)/tls-alignment-fixture-standalone-tcc.o $(OUT)/thread-standalone-tcc.o $(OUT)/alloc-standalone-tcc.o $(OUT)/alloc-exports-standalone-tcc.o $(OUT)/spawn-standalone-tcc.o $(OUT)/unistd-standalone-tcc.o $(OUT)/stdio-standalone-tcc.o $(OUT)/stdio-varargs-standalone-tcc.o $(OUT)/environment-adapter-standalone-tcc.o $(OUT)/setjmp-x86_64.o src/syscall_adapter.c src/stdio_extras_adapter.c $(call syscall-smoke-objs,tcc) $(TCC_LIBTCC1) -o $(OUT)/standalone-tcc
+	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Iinclude $(OUT)/syscall-smoke-standalone-tcc.o $(OUT)/stdio-startup-stub-standalone-tcc.o $(OUT)/credential-adapter-standalone-tcc.o $(OUT)/stdio-lock-standalone-tcc.o $(OUT)/syscall-interpose-smoke-standalone-tcc.o $(OUT)/string-locale-standalone-tcc.o $(OUT)/string-standalone-tcc.o $(OUT)/memory-standalone-tcc.o $(OUT)/memory-tcc-standalone-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-standalone-tcc.o $(OUT)/stdlib-standalone-tcc.o $(OUT)/locale-standalone-tcc.o $(OUT)/stdlib-exit-standalone-tcc.o $(OUT)/search-standalone-tcc.o $(OUT)/regex-standalone-tcc.o $(OUT)/pwd-standalone-tcc.o $(OUT)/termios-standalone-tcc.o $(OUT)/extras-standalone-tcc.o $(OUT)/iconv-standalone-tcc.o $(OUT)/stdlib-float-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc-asm.o $(OUT)/sys-ops-standalone-tcc.o $(OUT)/start-linux-x86_64-standalone-tcc.o $(OUT)/errno-standalone-tcc.o $(OUT)/tls-fixture-standalone-tcc.o $(OUT)/tls-alignment-fixture-standalone-tcc.o $(OUT)/thread-standalone-tcc.o $(OUT)/alloc-standalone-tcc.o $(OUT)/alloc-exports-standalone-tcc.o $(OUT)/spawn-standalone-tcc.o $(OUT)/unistd-standalone-tcc.o $(OUT)/stdio-standalone-tcc.o $(OUT)/stdio-varargs-standalone-tcc.o $(OUT)/environment-adapter-standalone-tcc.o $(OUT)/setjmp-x86_64.o src/syscall_adapter.c $(call syscall-smoke-objs,tcc) $(TCC_LIBTCC1) -o $(OUT)/standalone-tcc
 	@test -z "$$(nm -u $(OUT)/standalone-tcc)"
 
 exit-smoke-standalone-zig: $(OUT)/libnelibc-standalone-zig.a tools/exit_smoke.c
@@ -3488,13 +3491,12 @@ $(OUT)/libnelibc-standalone-zig.a: standalone-zig $(OUT)/dl_standalone-standalon
 	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c src/stdio_startup_stub.c -o $(OUT)/stdio-startup-stub-standalone-zig.o
 	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -c src/environment_adapter.c -o $(OUT)/environment-adapter-standalone-zig.o
 	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -Iinclude -c src/mqueue_adapter.c -o $(OUT)/mqueue-adapter-standalone-zig.o
-	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -Iinclude -c src/stdio_extras_adapter.c -o $(OUT)/stdio-extras-adapter-standalone-zig.o
 	$(ZIG) cc $(ZIGFLAGS) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -Iinclude -c src/syscall_adapter.c -o $(OUT)/syscall-adapter-standalone-zig.o
 	rm -f $@
 	$(AR) rcs $@ $(OUT)/string-locale-standalone-zig.o $(OUT)/string-standalone-zig.o $(call standalone-objs,zig) $(OUT)/memory-standalone-zig.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-standalone-zig.o $(OUT)/stdlib-standalone-zig.o $(OUT)/locale-standalone-zig.o $(OUT)/stdlib-exit-standalone-zig.o $(OUT)/search-standalone-zig.o $(OUT)/regex-standalone-zig.o $(OUT)/pwd-standalone-zig.o $(OUT)/termios-standalone-zig.o $(OUT)/wordexp-standalone-zig.o $(OUT)/crypt-standalone-zig.o $(OUT)/extras-standalone-zig.o $(OUT)/iconv-standalone-zig.o $(OUT)/stdlib-float-standalone-zig.o $(OUT)/sys-linux-x86_64-standalone-zig.o $(OUT)/sys-linux-x86_64-standalone-zig-asm.o $(OUT)/sys-ops-standalone-zig.o $(OUT)/start-linux-x86_64-standalone-zig.o $(OUT)/errno-standalone-zig.o $(OUT)/thread-standalone-zig.o $(OUT)/alloc-standalone-zig.o $(OUT)/alloc-exports-standalone-zig.o $(OUT)/spawn-standalone-zig.o $(OUT)/unistd-standalone-zig.o $(OUT)/stdio-standalone-zig.o $(OUT)/stdio-varargs-standalone-zig.o $(OUT)/credential-adapter-standalone-zig.o $(OUT)/stdio-lock-standalone-zig.o $(OUT)/stdio-startup-stub-standalone-zig.o $(OUT)/environment-adapter-standalone-zig.o $(OUT)/mqueue-adapter-standalone-zig.o
 	$(AR) rcs $@ $(OUT)/math-core-zig.o $(OUT)/fenv-standalone-zig.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
-	$(AR) rcs $@ $(OUT)/syscall-adapter-standalone-zig.o $(OUT)/stdio-extras-adapter-standalone-zig.o $(call standalone-adapters,zig) $(OUT)/dl_standalone-standalone-zig.o
+	$(AR) rcs $@ $(OUT)/syscall-adapter-standalone-zig.o $(call standalone-adapters,zig) $(OUT)/dl_standalone-standalone-zig.o
 	$(AR) rcs $@ $(OUT)/setjmp-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
 
@@ -3507,13 +3509,12 @@ $(OUT)/libnelibc-standalone-gcc.a: standalone-gcc $(OUT)/dl_standalone-standalon
 	gcc -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -fno-tree-loop-distribute-patterns -c src/stdio_startup_stub.c -o $(OUT)/stdio-startup-stub-standalone-gcc.o
 	gcc -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -fno-tree-loop-distribute-patterns -c src/environment_adapter.c -o $(OUT)/environment-adapter-standalone-gcc.o
 	gcc -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -fno-tree-loop-distribute-patterns -Iinclude -c src/mqueue_adapter.c -o $(OUT)/mqueue-adapter-standalone-gcc.o
-	gcc -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -fno-tree-loop-distribute-patterns -Iinclude -c src/stdio_extras_adapter.c -o $(OUT)/stdio-extras-adapter-standalone-gcc.o
 	gcc -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -fno-tree-loop-distribute-patterns -Iinclude -c src/syscall_adapter.c -o $(OUT)/syscall-adapter-standalone-gcc.o
 	rm -f $@
 	$(AR) rcs $@ $(OUT)/string-locale-standalone-gcc.o $(OUT)/string-standalone-gcc.o $(call standalone-objs,gcc) $(OUT)/memory-standalone-gcc.o $(OUT)/memory-x86_64-simd.o $(OUT)/ctype-standalone-gcc.o $(OUT)/stdlib-standalone-gcc.o $(OUT)/locale-standalone-gcc.o $(OUT)/stdlib-exit-standalone-gcc.o $(OUT)/search-standalone-gcc.o $(OUT)/regex-standalone-gcc.o $(OUT)/pwd-standalone-gcc.o $(OUT)/termios-standalone-gcc.o $(OUT)/wordexp-standalone-gcc.o $(OUT)/crypt-standalone-gcc.o $(OUT)/extras-standalone-gcc.o $(OUT)/iconv-standalone-gcc.o $(OUT)/stdlib-float-standalone-gcc.o $(OUT)/sys-linux-x86_64-standalone-gcc.o $(OUT)/sys-linux-x86_64-standalone-gcc-asm.o $(OUT)/sys-ops-standalone-gcc.o $(OUT)/start-linux-x86_64-standalone-gcc.o $(OUT)/errno-standalone-gcc.o $(OUT)/thread-standalone-gcc.o $(OUT)/alloc-standalone-gcc.o $(OUT)/alloc-exports-standalone-gcc.o $(OUT)/spawn-standalone-gcc.o $(OUT)/unistd-standalone-gcc.o $(OUT)/stdio-standalone-gcc.o $(OUT)/stdio-varargs-standalone-gcc.o $(OUT)/credential-adapter-standalone-gcc.o $(OUT)/stdio-lock-standalone-gcc.o $(OUT)/stdio-startup-stub-standalone-gcc.o $(OUT)/environment-adapter-standalone-gcc.o $(OUT)/mqueue-adapter-standalone-gcc.o
 	$(AR) rcs $@ $(OUT)/math-core-gcc.o $(OUT)/fenv-standalone-gcc.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
-	$(AR) rcs $@ $(OUT)/syscall-adapter-standalone-gcc.o $(OUT)/stdio-extras-adapter-standalone-gcc.o $(call standalone-adapters,gcc) $(OUT)/dl_standalone-standalone-gcc.o
+	$(AR) rcs $@ $(OUT)/syscall-adapter-standalone-gcc.o $(call standalone-adapters,gcc) $(OUT)/dl_standalone-standalone-gcc.o
 	$(AR) rcs $@ $(OUT)/setjmp-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
 
@@ -3531,12 +3532,11 @@ $(call standalone-adapters,tcc): $(OUT)/%-standalone-tcc.o: src/%.c $(STANDALONE
 $(OUT)/libnelibc-standalone-tcc.a: standalone-tcc $(OUT)/dl_standalone-standalone-tcc.o $(call standalone-adapters,tcc) $(call standalone-objs,tcc) $(TCC_RUNTIME_OBJS) src/spawn_standalone.nelua src/fenv_standalone.nelua include/fenv.h $(OUT)/fenv-standalone-tcc.o $(OUT)/complex-abi-x86_64.o $(OUT)/mqueue-adapter-standalone-tcc.o
 	rm -f $@
 	$(TCC) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -Iinclude -c src/mqueue_adapter.c -o $(OUT)/mqueue-adapter-standalone-tcc.o
-	$(TCC) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -Iinclude -c src/stdio_extras_adapter.c -o $(OUT)/stdio-extras-adapter-standalone-tcc.o
 	$(TCC) -DNELIBC_STANDALONE -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -Iinclude -c src/syscall_adapter.c -o $(OUT)/syscall-adapter-standalone-tcc.o
 	$(AR) rcs $@ $(OUT)/string-locale-standalone-tcc.o $(OUT)/string-standalone-tcc.o $(call standalone-objs,tcc) $(OUT)/memory-standalone-tcc.o $(OUT)/memory-tcc-standalone-helper.o $(OUT)/memory-tcc-simd.o $(OUT)/ctype-standalone-tcc.o $(OUT)/stdlib-standalone-tcc.o $(OUT)/locale-standalone-tcc.o $(OUT)/stdlib-exit-standalone-tcc.o $(OUT)/search-standalone-tcc.o $(OUT)/regex-standalone-tcc.o $(OUT)/pwd-standalone-tcc.o $(OUT)/termios-standalone-tcc.o $(OUT)/wordexp-standalone-tcc.o $(OUT)/crypt-standalone-tcc.o $(OUT)/extras-standalone-tcc.o $(OUT)/iconv-standalone-tcc.o $(OUT)/stdlib-float-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc.o $(OUT)/sys-linux-x86_64-standalone-tcc-asm.o $(OUT)/sys-ops-standalone-tcc.o $(OUT)/start-linux-x86_64-standalone-tcc.o $(OUT)/errno-standalone-tcc.o $(OUT)/thread-standalone-tcc.o $(OUT)/alloc-standalone-tcc.o $(OUT)/alloc-exports-standalone-tcc.o $(OUT)/spawn-standalone-tcc.o $(OUT)/unistd-standalone-tcc.o $(OUT)/stdio-standalone-tcc.o $(OUT)/stdio-varargs-standalone-tcc.o $(OUT)/credential-adapter-standalone-tcc.o $(OUT)/stdio-lock-standalone-tcc.o $(OUT)/stdio-startup-stub-standalone-tcc.o $(OUT)/environment-adapter-standalone-tcc.o $(OUT)/mqueue-adapter-standalone-tcc.o $(TCC_RUNTIME_OBJS)
 	$(AR) rcs $@ $(OUT)/math-core-tcc.o $(OUT)/fenv-standalone-tcc.o
 	$(AR) rcs $@ $(OUT)/math-core-x86_64.o
-	$(AR) rcs $@ $(OUT)/syscall-adapter-standalone-tcc.o $(OUT)/stdio-extras-adapter-standalone-tcc.o $(call standalone-adapters,tcc) $(OUT)/dl_standalone-standalone-tcc.o
+	$(AR) rcs $@ $(OUT)/syscall-adapter-standalone-tcc.o $(call standalone-adapters,tcc) $(OUT)/dl_standalone-standalone-tcc.o
 	$(AR) rcs $@ $(OUT)/setjmp-x86_64.o
 	$(AR) rcs $@ $(OUT)/complex-abi-x86_64.o
 

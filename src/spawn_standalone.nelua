@@ -62,24 +62,11 @@ local function syscall_result(result: clong): clong <inline>
   return result
 end
 
-local SpawnAction: type = @record{
-  next: *SpawnAction,
-  kind: cint,
-  fd: cint,
-  newfd: cint,
-  flags: cint,
-  mode: cuint,
-  pathname: *[0]cchar
-}
+require './spawn_types.nelua'
+
 local SpawnCandidate: type = @record{
   next: *SpawnCandidate,
   pathname: *[0]cchar
-}
-local SpawnFileActions: type = @record{
-  first: *SpawnAction,
-  last: *SpawnAction,
-  magic: cuint,
-  reserved: [44]cuchar
 }
 local spawn_actions_magic: cuint <comptime> = 0x4e535041_cuint
 local spawn_attributes_magic: cuint <comptime> = 0x4e535054_cuint
@@ -364,8 +351,13 @@ local function nelibc_spawn_apply_actions(actions: *SpawnFileActions,
     if action.kind == 1_cint then
       result = nelibc_sys3(SYS_CLOSE, (@culong)(action.fd), 0_culong, 0_culong)
     elseif action.kind == 2_cint then
-      result = nelibc_sys3(SYS_DUP2, (@culong)(action.fd),
-          (@culong)(action.newfd), 0_culong)
+      if action.fd == action.newfd then
+        -- A spawn dup2 action must clear FD_CLOEXEC even for a self-dup.
+        result = nelibc_sys3(SYS_FCNTL, (@culong)(action.fd), 2_culong, 0_culong)
+      else
+        result = nelibc_sys3(SYS_DUP2, (@culong)(action.fd),
+            (@culong)(action.newfd), 0_culong)
+      end
     elseif action.kind == 3_cint then
       result = nelibc_sys6(SYS_OPENAT, 0xffffffffffffff9c_culong,
           (@culong)((@usize)(action.pathname)), (@culong)(action.flags),

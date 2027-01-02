@@ -61,6 +61,8 @@ errno src/errno/standalone.nelua
 thread src/thread.nelua
 alloc src/alloc.nelua
 spawn src/spawn_standalone.nelua
+popen src/popen.nelua
+mntent src/mntent.nelua
 unistd src/unistd.nelua
 stdio src/stdio.nelua
 math_core src/math_core.nelua
@@ -73,7 +75,7 @@ echo "$MODULES" | while read -r name source; do
   $NELUA -c -r "$@" -o "$OUT/src/$name.c" "$source"
 done
 
-for c in stdio_varargs credential_adapter stdio_extras_adapter stdio_lock_standalone \
+for c in stdio_varargs credential_adapter stdio_lock_standalone \
     stdio_startup_stub environment_adapter mqueue_adapter \
     complex_abi netdb netdb_dns netdb_files netdb_legacy ifaddrs; do
   cp "src/$c.c" "$OUT/src/$c.c"

@@ -798,13 +798,14 @@ until it does, they return `ENOSYS` there. `functional/ipc_msg`, `ipc_sem`
 and `ipc_shm` pass with both compilers: gcc 22 and zig 21 failing, all
 expected.
 
-More of the same kind (`src/stdio_extras_adapter.c` and `src/stdio.nelua`,
-after musl): `popen`/`pclose` over `posix_spawn` (the child also closes the
-streams of earlier `popen` calls; the pids live in a list beside the
-streams), `<mntent.h>` (`getmntent[_r]` with musl's `\ooo` unescaping, using
-nelibc's own `sscanf` `%n`, `setmntent`, `endmntent`, `addmntent`,
-`hasmntopt`), `mktemp`, `daemon`, `putc`, `putc_unlocked`, `getc_unlocked`,
-and `st_atime`/`st_mtime`/`st_ctime` in `<sys/stat.h>`. Named semaphores now
+The standalone helpers follow musl. In `src/popen.nelua`, `popen` starts
+the shell with `posix_spawn`, closing the streams of earlier calls in the
+child. A list pairs each stream with the pid for `pclose`. The mount
+reader in `src/mntent.nelua` splits fields before unescaping octal bytes.
+`addmntent` escapes whitespace and backslashes on output. The same group
+of tests covers `mktemp` and `daemon` in `src/unistd.nelua`, `putc`,
+`putc_unlocked` and `getc_unlocked` in `src/stdio.nelua`, and
+`st_atime`/`st_mtime`/`st_ctime` in `<sys/stat.h>`. Named semaphores now
 accept a name without a leading slash, as musl's `__shm_mapname` and glibc
 do (leading slashes skipped; empty, `.`, `..` or an inner `/` are `EINVAL`);
 `regression/sem_close-unmap` used one and failed silently with Zig.

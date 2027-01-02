@@ -1,0 +1,21 @@
+-- Common Linux /dev/shm names for shm_open and sem_open, after musl
+-- 1.2.5 src/mman/shm_open.c. The caller supplies 9 + NAME_MAX + 1 bytes.
+global SHM_NOFOLLOW: cint <comptime> = #[ccinfo.is_arm64 and 0x8000 or 0x20000]#
+
+global function shm_path(name: *const [0]cchar, path: *[0]cchar, semaphore: boolean): cint <inline>
+  if name == nilptr then return 22 end
+  while name[0] == 47 do name = (@*const [0]cchar)(&name[1]) end
+  local n: csize = 0
+  while name[n] ~= 0 do
+    if name[n] == 47 then return 22 end -- EINVAL
+    n = n + 1
+  end
+  if n == 0 or (name[0] == 46 and (n == 1 or (n == 2 and name[1] == 46))) then return 22 end
+  local prefix: *const [0]cchar = '/dev/shm/sem.'
+  local offset: csize = 9
+  if semaphore then offset = 13 end
+  if n > 264 - offset then return 36 end -- ENAMETOOLONG, including any sem. prefix
+  for i: csize = 0, < offset do path[i] = prefix[i] end
+  for i: csize = 0, n do path[offset + i] = name[i] end
+  return 0
+end

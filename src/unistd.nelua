@@ -7108,6 +7108,67 @@ local function sigfillset(set: pointer): cint <cexport, codename 'sigfillset'>
 end
 
 ## if NELIBC_STANDALONE then
+require './shm_path.nelua'
+
+-- After musl 1.2.5 src/mman/shm_open.c. shm_open is not a cancellation
+-- point, so use the same platform operation as openat without cancellation.
+local function shm_open(name: *const [0]cchar, flags: cint, mode: cuint): cint <cexport, codename 'shm_open'>
+  local path: [265]cchar
+  local err = shm_path(name, &path[0], false)
+  if err ~= 0 then nelibc_errno_location()[0] = err; return -1 end
+  flags = flags | SHM_NOFOLLOW | O_CLOEXEC | 0x800 -- O_NONBLOCK
+  return (@cint)(syscall_result(nelibc_sys6(SYS_OPENAT, (@culong)(-100_cint),
+    (@culong)((@usize)(&path[0])), (@culong)(flags), mode, 0, 0)))
+end
+
+local function shm_unlink(name: *const [0]cchar): cint <cexport, codename 'shm_unlink'>
+  local path: [265]cchar
+  local err = shm_path(name, &path[0], false)
+  if err ~= 0 then nelibc_errno_location()[0] = err; return -1 end
+  return unlink(&path[0])
+end
+
+-- Legacy mktemp, after musl 1.2.5 src/temp/mktemp.c. As with every
+-- name-only interface, a caller that needs exclusive creation uses mkstemp.
+local function mktemp(template: *[0]cchar): *[0]cchar <cexport, codename 'mktemp'>
+  local length = temp_template_length(template, 0)
+  if length == 0 then
+    if template ~= nilptr then template[0] = 0 end
+    return template
+  end
+  local status: FileStat
+  for attempt: cint = 0, < 100 do
+    if not temp_template_randomize(template, length - 6) then template[0] = 0; return template end
+    if stat(template, &status) ~= 0 then
+      if nelibc_errno_location()[0] ~= 2 then template[0] = 0 end -- ENOENT
+      return template
+    end
+  end
+  template[0] = 0
+  nelibc_errno_location()[0] = 17 -- EEXIST
+  return template
+end
+
+-- After musl 1.2.5 src/legacy/daemon.c.
+local function daemon(nochdir: cint, noclose: cint): cint <cexport, codename 'daemon'>
+  if nochdir == 0 and chdir((@cstring)('/')) ~= 0 then return -1 end
+  if noclose == 0 then
+    local fd = open((@cstring)('/dev/null'), 2, 0)
+    if fd < 0 then return -1 end
+    local failed = dup2(fd, 0) < 0 or dup2(fd, 1) < 0 or dup2(fd, 2) < 0
+    if fd > 2 then close(fd) end
+    if failed then return -1 end
+  end
+  local pid = fork()
+  if pid < 0 then return -1 end
+  if pid > 0 then _exit(0) end
+  if setsid() < 0 then return -1 end
+  pid = fork()
+  if pid < 0 then return -1 end
+  if pid > 0 then _exit(0) end
+  return 0
+end
+
 -- Hybrids keep the host's realtime signal range and its sigpause ABI.
 local function __libc_current_sigrtmin(): cint <cexport, codename '__libc_current_sigrtmin'>
   return FIRST_REALTIME

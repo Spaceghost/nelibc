@@ -1,0 +1,144 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<stdio.h>'
+
+-- Standalone <mntent.h>, after musl 1.2.5 src/misc/mntent.c.
+local Text: type = @*[0]cchar
+local Path: type = @*const [0]cchar
+local Mount: type = @record{fsname: Text, dir: Text, kind: Text, opts: Text, freq: cint, passno: cint}
+local function nelibc_errno_location(): *[0]cint <cimport> end
+local function fopen(name: Path, mode: Path): pointer <cimport,nodecl> end
+local function fclose(f: pointer): cint <cimport,nodecl> end
+local function fseek(f: pointer, offset: clong, whence: cint): cint <cimport,nodecl> end
+local function fgetc(f: pointer): cint <cimport,nodecl> end
+local function fputc(c: cint, f: pointer): cint <cimport,nodecl> end
+local function fgets(line: Text, len: cint, f: pointer): Text <cimport,nodecl> end
+local function fputs(s: Path, f: pointer): cint <cimport,nodecl> end
+local function fprintf(f: pointer, fmt: Path, ...: cvarargs): cint <cimport,nodecl> end
+local function getline(line: *Text, cap: *csize, f: pointer): clong <cimport,nodecl> end
+local function strtol(s: Path, tail: *Text, base: cint): clong <cimport> end
+
+local function setmntent(name: Path, mode: Path): pointer <cexport, codename 'setmntent'>
+  return fopen(name, mode)
+end
+
+local function endmntent(f: pointer): cint <cexport, codename 'endmntent'>
+  if f ~= nilptr then fclose(f) end
+  return 1
+end
+
+local function blank(c: cchar): boolean <inline>
+  return c == 32 or (c >= 9 and c <= 13)
+end
+
+-- Decode in place after splitting. An escaped tab or space belongs to
+-- the field and must never be used as a delimiter.
+local function unescape(s: Text): void
+  local src: csize = 0
+  local dest: csize = 0
+  while s[src] ~= 0 do
+    local ch = s[src]
+    src = src + 1
+    if ch == 92 then
+      if s[src] == 92 then src = src + 1
+      else
+        local octal: byte = 0
+        local n: csize = 0
+        while n < 3 and s[src+n] >= 48 and s[src+n] <= 55 do
+          octal = (octal << 3) | (@byte)(s[src+n] - 48)
+          n = n + 1
+        end
+        if octal ~= 0 then ch = (@cchar)(octal); src = src + n end
+      end
+    end
+    s[dest] = ch
+    dest = dest + 1
+  end
+  s[dest] = 0
+end
+
+local function parse(line: Text, mnt: *Mount): boolean
+  local fields: [4]Text
+  local i: csize = 0
+  for k: cint = 0, < 4 do
+    while blank(line[i]) do i = i + 1 end
+    if k == 0 and (line[i] == 0 or line[i] == 35) then return false end
+    fields[k] = (@Text)(&line[i])
+    while line[i] ~= 0 and not blank(line[i]) do i = i + 1 end
+    if line[i] ~= 0 then line[i] = 0; i = i + 1 end
+    unescape(fields[k])
+  end
+  mnt.fsname, mnt.dir, mnt.kind, mnt.opts = fields[0], fields[1], fields[2], fields[3]
+  local rest: Text
+  mnt.freq = (@cint)(strtol((@Text)(&line[i]), &rest, 10))
+  mnt.passno = (@cint)(strtol(rest, nilptr, 10))
+  return true
+end
+
+local function getmntent_r(f: pointer, mnt: *Mount, line: Text, len: cint): *Mount
+    <cexport, codename 'getmntent_r'>
+  if len < 2 then nelibc_errno_location()[0] = 34; return nilptr end
+  while fgets(line, len, f) ~= nilptr do
+    local n: csize = 0
+    while line[n] ~= 0 and line[n] ~= 10 do n = n + 1 end
+    if line[n] == 0 then
+      local c = fgetc(f)
+      if c >= 0 and c ~= 10 then
+        repeat c = fgetc(f) until c < 0 or c == 10
+        nelibc_errno_location()[0] = 34 -- ERANGE
+        return nilptr
+      end
+    end
+    if parse(line, mnt) then return mnt end
+  end
+  return nilptr
+end
+
+local buf: Text
+local capacity: csize
+local current: Mount
+
+local function getmntent(f: pointer): *Mount <cexport, codename 'getmntent'>
+  while getline(&buf, &capacity, f) >= 0 do
+    if parse(buf, &current) then return &current end
+  end
+  return nilptr
+end
+
+local function write_field(f: pointer, s: Text): boolean
+  local i: csize = 0
+  while s[i] ~= 0 do
+    local c = s[i]
+    local rc: cint
+    if c == 32 then rc = fputs('\\040', f)
+    elseif c == 9 then rc = fputs('\\011', f)
+    elseif c == 10 then rc = fputs('\\012', f)
+    elseif c == 92 then rc = fputs('\\134', f)
+    elseif c == 35 then rc = fputs('\\043', f)
+    else rc = fputc((@byte)(c), f) end
+    if rc < 0 then return false end
+    i = i + 1
+  end
+  return fputc(9, f) >= 0
+end
+
+local function addmntent(f: pointer, mnt: *Mount): cint <cexport, codename 'addmntent'>
+  if fseek(f, 0, 2) ~= 0 then return 1 end
+  if not write_field(f, mnt.fsname) or not write_field(f, mnt.dir) or
+     not write_field(f, mnt.kind) or not write_field(f, mnt.opts) then return 1 end
+  if fprintf(f, '%d\t%d\n', mnt.freq, mnt.passno) < 0 then return 1 end
+  return 0
+end
+
+local function hasmntopt(mnt: *Mount, opt: Path): Text <cexport, codename 'hasmntopt'>
+  if opt[0] == 0 then return nilptr end
+  local s = mnt.opts
+  while s[0] ~= 0 do
+    local n: csize = 0
+    while opt[n] ~= 0 and s[n] == opt[n] do n = n + 1 end
+    if opt[n] == 0 and (s[n] == 0 or s[n] == 44 or s[n] == 61) then return s end
+    while s[0] ~= 0 and s[0] ~= 44 do s = (@Text)(&s[1]) end
+    if s[0] ~= 0 then s = (@Text)(&s[1]) end
+  end
+  return nilptr
+end

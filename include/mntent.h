@@ -2,7 +2,7 @@
 #define NELIBC_MNTENT_WRAPPER_H
 
 /* Hybrid builds use the host's <mntent.h>. The standalone profile provides
- * these in src/stdio_extras_adapter.c (after musl 1.2.5). */
+ * these in src/mntent.nelua (after musl 1.2.5). */
 #ifdef NELIBC_STANDALONE
 
 #include <stdio.h>
