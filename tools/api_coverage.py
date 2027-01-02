@@ -246,7 +246,33 @@ def declaration_names(text: str) -> set[str]:
     return names
 
 
-def archive_exports(nm: list[str], archives: list[Path]) -> set[str]:
+# Generated ABI families and weak aliases have no literal export name in
+# their Nelua source. Use the actual defining member from nm rather than
+# attempting to evaluate the Nelua preprocessor during a source scan.
+MEMBER_SOURCES = {
+    "complex-abi-": "src/complex_abi.nelua",
+    "credential-adapter-": "src/credential_adapter.nelua",
+    "alloc-exports-standalone-": "src/alloc/standalone_exports.nelua",
+}
+
+
+def nm_functions(output: str):
+    """Yield direct global definitions and their optional source attribution."""
+    source = None
+    for line in output.splitlines():
+        if line.endswith(":"):
+            # GNU nm prints member.o:, llvm-nm can print archive.a(member.o):.
+            member = line[:-1].rsplit("(", 1)[-1].rstrip(")")
+            source = next((path for prefix, path in MEMBER_SOURCES.items()
+                           if member.startswith(prefix) and member.endswith(".o")), None)
+            continue
+        fields = line.split()
+        if len(fields) >= 3 and fields[-2] in {"T", "W"}:
+            yield fields[-1], source
+
+
+def archive_exports(nm: list[str], archives: list[Path], *,
+                    sources: dict[str, set[str]] | None = None) -> set[str]:
     """Direct global functions. Do not silently turn __wrap_X into X."""
     exports = set()
     for path in archives:
@@ -254,10 +280,10 @@ def archive_exports(nm: list[str], archives: list[Path]) -> set[str]:
             [*nm, "-g", "--defined-only", str(path)], text=True, cwd=ROOT,
             stderr=subprocess.DEVNULL,
         )
-        for line in output.splitlines():
-            fields = line.split()
-            if len(fields) >= 3 and fields[-2] in {"T", "W"}:
-                exports.add(fields[-1])
+        for name, source in nm_functions(output):
+            exports.add(name)
+            if sources is not None and source:
+                sources.setdefault(name, set()).add(source)
     return exports
 
 
@@ -267,34 +293,25 @@ def wrapped_exports(profile: str, symbols: set[str]) -> set[str]:
     return {name for name in MUSL_WRAPPERS if "__wrap_" + name in symbols} - symbols
 
 
-C_FUNCTION = re.compile(r"\b([A-Za-z_]\w*)\s*\([^;{}]*\)\s*\{")
-
-
 def source_names(text: str, suffix: str) -> set[str]:
     """Scan each source once, then intersect with the public name set."""
     if suffix == ".nelua":
         text = re.sub(r"--\[\[.*?\]\]|--[^\n]*", " ", text, flags=re.S)
         present = set(re.findall(r"""codename\s+['"]([A-Za-z_]\w*)['"]""", text))
-        for block in re.findall(r"cemitdefn\s+\[\[(.*?)\]\]", text, re.S):
-            present.update(C_FUNCTION.findall(block))
     elif suffix == ".S":
         present = set(re.findall(r"(?m)^\s*([A-Za-z_]\w*):", remove_comments(text)))
     else:
-        text = remove_comments(text).replace("\\\n", " ")
-        text = re.sub(r"^[ \t]*#.*$", " ", text, flags=re.M)
-        text = remove_attributes(C_LITERAL.sub(" ", text))
-        present = set(C_FUNCTION.findall(text))
-        present.update(re.findall(r"(?m)^\s*DEFINE_[A-Z0-9_]+\(\s*(\w+)\s*,", text))
+        return set()
     return {name.removeprefix("__wrap_") for name in present}
 
 
-def implementation_sources(names: set[str]) -> dict[str, list[str]]:
-    found = {name: [] for name in names}
-    for pattern in ("src/**/*.nelua", "src/**/*.c", "src/**/*.S"):
+def implementation_sources(names: set[str]) -> dict[str, set[str]]:
+    found = {name: set() for name in names}
+    for pattern in ("src/**/*.nelua", "src/**/*.S"):
         for filename in glob.glob(pattern, root_dir=ROOT, recursive=True):
             path = ROOT / filename
             for name in names & source_names(path.read_text(errors="replace"), path.suffix):
-                found[name].append(filename)
+                found[name].add(filename)
     return found
 
 
@@ -359,13 +376,16 @@ def main() -> int:
 
     nm = shlex.split(args.nm)
     exports = {}
+    generated: dict[str, set[str]] = {}
     for profile, archive in profiles.items():
-        direct = archive_exports(nm, [ROOT / archive])
+        direct = archive_exports(nm, [ROOT / archive], sources=generated)
         exports[profile] = direct | wrapped_exports(profile, direct)
     symbols = set(declarations)
     for exported in exports.values():
         symbols.update(name for name in exported if is_public_api_name(name))
     sources = implementation_sources(symbols)
+    for name in symbols & generated.keys():
+        sources[name].update(generated[name])
     smoke = smoke_references(symbols)
 
     profile_names = list(profiles)

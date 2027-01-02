@@ -4,7 +4,7 @@ import os
 import re
 import unittest
 
-from api_coverage import MUSL_WRAPPERS, declaration_names, source_names, wrapped_exports
+from api_coverage import MUSL_WRAPPERS, declaration_names, nm_functions, source_names, wrapped_exports
 
 
 class CoverageTests(unittest.TestCase):
@@ -31,17 +31,8 @@ int tail(void) __attribute__((aligned(16)));
         self.assertEqual(declarations, {"location", "spawn", "tail"})
 
     def test_sources(self):
-        c = """
-#define SENTINEL ((char *)&value)
-FILE *setmntent(const char *path, const char *mode) {
-    if (strcmp(path, mode)) { return NULL; }
-    return fopen(path, mode);
-}
-DEFINE_CALL(wrapper, other)
-"""
-        names = source_names(c, ".c")
-        self.assertTrue({"setmntent", "wrapper"} <= names)
-        self.assertFalse({"strcmp", "fopen"} & names)
+        self.assertEqual(source_names("int stray(void) {return 1;}", ".c"), set())
+        self.assertEqual(source_names("-- codename 'unused'\n", ".nelua"), set())
         self.assertIn("entry", source_names("entry:\n ret", ".S"))
         self.assertIn("fread", source_names("codename '__wrap_fread'", ".nelua"))
 
@@ -52,9 +43,26 @@ __attribute__ ((aligned((2 * sizeof(int))))) int send(int fd);
 int take(void) __attribute__((deprecated("use other() instead")));
 int done(void);
 """), {"send", "take", "done"})
-        self.assertEqual(source_names("""
-__attribute__((aligned(sizeof(void *)))) int probe(void) { return 0; }
-""", ".c"), {"probe"})
+
+    def test_generated_exports_use_the_defining_member(self):
+        output = """
+complex-abi-x86_64.o:
+00000000 T cabs
+00000040 T cacosl
+         U hypot
+unrelated.o:
+00000020 T unrelated
+00000060 D data
+lib.a(credential-adapter-standalone-zig.o):
+00000000 T setgid
+alloc-exports-standalone-gcc.o:
+00000000 W malloc
+"""
+        self.assertEqual(dict(nm_functions(output)), {
+            "cabs": "src/complex_abi.nelua", "cacosl": "src/complex_abi.nelua",
+            "unrelated": None, "setgid": "src/credential_adapter.nelua",
+            "malloc": "src/alloc/standalone_exports.nelua",
+        })
 
     def test_parenthesized_declarators(self):
         self.assertEqual(declaration_names("""
