@@ -1,6 +1,5 @@
 api/aio [build]
 api/monetary [build]
-api/nl_types [build]
 api/stdio [build]
 api/unistd [build]
 api/utmpx [build]

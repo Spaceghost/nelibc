@@ -124,9 +124,9 @@ catanh,complex.h,complex.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone
 catanhf,complex.h,complex.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
 catanhl,complex.h,complex.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
 catanl,complex.h,complex.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
-catclose,nl_types.h,,,not-declared,,
-catgets,nl_types.h,,,not-declared,,
-catopen,nl_types.h,,,not-declared,,
+catclose,nl_types.h,nl_types.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
+catgets,nl_types.h,nl_types.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
+catopen,nl_types.h,nl_types.h,zig_standalone;gcc_standalone;tcc_standalone,standalone-only,,zig_glibc;gcc_glibc;zig_musl;tcc_glibc
 cbrt,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
 cbrtf,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,
 cbrtl,math.h,math.h,zig_glibc;gcc_glibc;zig_musl;tcc_glibc;zig_standalone;gcc_standalone;tcc_standalone;cosmo,implemented,,

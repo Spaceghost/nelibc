@@ -4,6 +4,7 @@
  * the ELF auxiliary vector and issued its own syscalls. */
 #include "nelibc_host.h"
 #include <string.h>
+#include <stdlib.h>
 
 #define NELIBC_HOST_EINVAL 22
 #define NELIBC_HOST_ENOMEM 12
@@ -13,6 +14,12 @@ char **environ;
 /* Host archives replace auxv_linux.o along with the Linux entry point. */
 char *program_invocation_name;
 char *program_invocation_short_name;
+
+/* The callback host supplies the environment directly. No privileged ELF
+ * launch or inherited Linux process environment is involved. */
+char *secure_getenv(const char *name) {
+  return getenv(name);
+}
 
 static char *nelibc_host_empty_environment[1];
 static const nelibc_host *nelibc_host_table;

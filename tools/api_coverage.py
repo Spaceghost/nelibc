@@ -28,6 +28,7 @@ HOST_DELEGATED = {
         "at_quick_exit", "quick_exit",
         "glob", "globfree", "ftw", "nftw",
         "warn", "warnx", "vwarn", "vwarnx", "err", "errx", "verr", "verrx",
+        "catopen", "catgets", "catclose",
         "openlog", "closelog", "syslog", "vsyslog", "setlogmask",
         "__libc_current_sigrtmin", "__libc_current_sigrtmax", "bsd_signal",
         "psiginfo", "psignal", "sigqueue", "sighold", "sigignore",

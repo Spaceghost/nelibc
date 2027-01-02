@@ -10,10 +10,7 @@
 
 #include <locale.h>
 
-#ifndef NELIBC_NL_ITEM_DEFINED
-#define NELIBC_NL_ITEM_DEFINED
-typedef int nl_item;
-#endif
+#include <nl_types.h>
 
 #define ABDAY_1 0x20000
 #define ABDAY_2 0x20001

@@ -83,13 +83,34 @@ $(DIAGNOSTIC_SMOKES): private CHECK_FLAGS += $(DIAGNOSTIC_WRAP)
 smoke-diagnostics: $(DIAGNOSTIC_SMOKES)
 	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
 
+CATALOG_SMOKES := $(addprefix $(CHECK_DIR)/catalog_smoke-,$(CHECK_STATIC))
+$(CATALOG_SMOKES): include/nl_types.h include/langinfo.h src/sys/auxv_linux.h
+.PHONY: smoke-catalog smoke-catalog-gnu
+smoke-catalog: $(CATALOG_SMOKES)
+	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
+
+# Additional interoperability check when GNU gencat is installed.
+GENCAT ?= gencat
+$(CHECK_DIR)/messages.cat: tools/catalog_messages.msg | $(CHECK_DIR)
+	LC_ALL=C $(GENCAT) --new $@ $<
+smoke-catalog-gnu: $(CATALOG_SMOKES) $(CHECK_DIR)/catalog_smoke-host-gcc $(CHECK_DIR)/messages.cat
+	@set -e; for exe in $(filter-out %.cat,$^); do echo "Running $$exe with GNU gencat"; "$$exe" $(CHECK_DIR)/messages.cat; done
+
+CATALOG_PROFILES := host-gcc $(CHECK_STATIC)
+CATALOG_BENCH := $(addprefix $(CHECK_DIR)/catalog_bench-,$(CATALOG_PROFILES))
+$(CATALOG_BENCH): tools/profile_bench.h include/nl_types.h
+.PHONY: catalog-shootout
+catalog-shootout: $(CATALOG_BENCH) $(CHECK_DIR)/messages.cat tools/profile_shootout.py
+	NELIBC_CATALOG=$(CHECK_DIR)/messages.cat python3 tools/profile_shootout.py --out $(OUT)/catalog-shootout.csv \
+		$(foreach p,$(CATALOG_PROFILES),$(p)=$(CHECK_DIR)/catalog_bench-$(p))
+
 FORMAT_BOUNDS := $(addprefix $(CHECK_DIR)/format_bounds_smoke-,$(CHECK_PROFILES))
 $(FORMAT_BOUNDS): include/stdio.h include/nelibc_stdio_standalone.h
 .PHONY: smoke-format-bounds
 smoke-format-bounds: $(FORMAT_BOUNDS)
 	@set -e; for exe in $^; do echo "Running $$exe"; "$$exe"; done
 
-smoke-matrix: smoke-standalone-api smoke-signal-api smoke-diagnostics smoke-format-bounds
+smoke-matrix: smoke-standalone-api smoke-signal-api smoke-catalog smoke-diagnostics smoke-format-bounds
 
 DIAGNOSTIC_PROFILES := host-gcc host-musl $(CHECK_STATIC)
 DIAGNOSTIC_BENCH := $(addprefix $(CHECK_DIR)/diagnostics_bench-,$(DIAGNOSTIC_PROFILES))

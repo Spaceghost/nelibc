@@ -154,6 +154,7 @@ int main(int argc, char **argv, char **envp) {
   /* Environment supplied by the host table. */
   if (getenv("BENDRTS") == NULL || strcmp(getenv("BENDRTS"), "--threads 1 --gpu off") != 0) return 4;
   if (getenv("MISSING") != NULL) return 5;
+  if (secure_getenv("BENDRTS") != getenv("BENDRTS") || secure_getenv("MISSING")) return 86;
 
   /* Numeric lookup uses the host allocator without files or networking. */
   struct addrinfo hints = {.ai_family = AF_INET, .ai_socktype = SOCK_STREAM,

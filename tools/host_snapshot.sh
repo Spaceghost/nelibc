@@ -41,6 +41,7 @@ glob src/glob.nelua
 ftw src/ftw.nelua
 err src/err.nelua
 syslog src/syslog.nelua
+catalog src/catalog.nelua
 crypt src/crypt_standalone.nelua
 extras src/extras_standalone.nelua
 iconv src/iconv_standalone.nelua
