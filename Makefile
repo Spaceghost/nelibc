@@ -599,8 +599,8 @@ $(AARCH64_PTHREAD_ADAPTERS): $(OUT)/%-aarch64-gcc.o: src/%.c src/sys/thread_linu
 $(OUT)/alloc-exports-aarch64-gcc.o: src/alloc/standalone_exports.nelua Makefile | $(OUT)
 	$(NELUA) -B -r --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS) -mno-outline-atomics' -o $@ $<
 
-$(OUT)/allocator-linux-aarch64.o: src/sys/allocator_linux_aarch64.c | $(OUT)
-	$(AARCH64_CC) -O2 $(AARCH64_NELUA_FLAGS) -mno-outline-atomics -c $< -o $@
+$(OUT)/allocator-linux-aarch64.o: src/sys/allocator_linux_aarch64.nelua Makefile | $(OUT)
+	$(NELUA) -B -r --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS) -mno-outline-atomics' -o $@ $<
 
 AARCH64_RUNTIME_OBJECTS := $(OUT)/start-linux-aarch64.o \
 	$(OUT)/clone-linux-aarch64.o $(OUT)/linux-aarch64-raw-syscall.o \
@@ -620,16 +620,19 @@ smoke-pthread-aarch64-gcc: $(OUT)/pthread-aarch64-gcc
 	@undefined=$$($(NM) -u $<) && test -z "$$undefined"
 	$(AARCH64_RUN) $<
 
-$(OUT)/math-core-aarch64.o: src/math_core_aarch64.c | $(OUT)
-	$(AARCH64_CC) -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -c $< -o $@
+$(OUT)/math-registers-aarch64.o: src/math_registers_aarch64.S | $(OUT)
+	$(AARCH64_CC) -c $< -o $@
 
-$(OUT)/math-primitives-aarch64-gcc: tools/math_primitives_aarch64_smoke.c $(OUT)/math-core-aarch64.o
+$(OUT)/math-core-aarch64.o: src/math_core_aarch64.nelua Makefile | $(OUT)
+	$(NELUA) -B -r --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS)' -o $@ $<
+
+$(OUT)/math-primitives-aarch64-gcc: tools/math_primitives_aarch64_smoke.c $(OUT)/math-core-aarch64.o $(OUT)/math-registers-aarch64.o
 	$(AARCH64_CC) -O2 -Wall -Wextra -Werror -fno-builtin -no-pie $^ -lm -o $@
 
-$(OUT)/fenv-linux-aarch64.o: src/sys/fenv_linux_aarch64.c include/fenv.h | $(OUT)
-	$(AARCH64_CC) -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -DNELIBC_STANDALONE -Iinclude -c $< -o $@
+$(OUT)/fenv-linux-aarch64.o: src/sys/fenv_linux_aarch64.nelua include/fenv.h Makefile | $(OUT)
+	$(NELUA) -B -r --cc '$(AARCH64_CC)' --cflags='$(AARCH64_NELUA_FLAGS)' -o $@ $<
 
-$(OUT)/fenv-aarch64-gcc: tools/fenv_aarch64_smoke.c $(OUT)/fenv-linux-aarch64.o \
+$(OUT)/fenv-aarch64-gcc: tools/fenv_aarch64_smoke.c $(OUT)/fenv-linux-aarch64.o $(OUT)/math-registers-aarch64.o \
 	$(OUT)/start-linux-aarch64.o $(OUT)/boot-linux-aarch64.o $(OUT)/linux-aarch64-raw-syscall.o include/fenv.h
 	$(AARCH64_CC) -O2 -Wall -Wextra -Werror $(AARCH64_NELUA_FLAGS) -frounding-math -no-pie \
 		-DNELIBC_STANDALONE -Iinclude -nostdlib -static -Wl,-e,_start \
@@ -665,7 +668,7 @@ lib-standalone-aarch64-gcc: $(OUT)/libnelibc-standalone-aarch64-gcc.a
 
 $(OUT)/libnelibc-standalone-aarch64-gcc.a: $(OUT)/boot-linux-aarch64-standalone.o \
 	$(AARCH64_RUNTIME_OBJECTS) $(AARCH64_STDIO_NELUA_OBJECTS) \
-	$(AARCH64_LIBC_NELUA_OBJECTS) $(OUT)/math-core-aarch64.o \
+	$(AARCH64_LIBC_NELUA_OBJECTS) $(OUT)/math-core-aarch64.o $(OUT)/math-registers-aarch64.o \
 	$(OUT)/fenv-linux-aarch64.o $(OUT)/setjmp-aarch64.o
 	$(RM) $@.tmp
 	$(AR) rcsD $@.tmp $^

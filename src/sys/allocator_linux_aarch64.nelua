@@ -1,0 +1,65 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- Publish the two list heads with release/acquire ordering. A writer can
+-- unmap a direct allocation only after the last reader drops the lock.
+local allocator_lock: cuint
+local direct_lock: cuint
+local slabs: pointer
+local direct: pointer
+
+local RELAXED: cint <comptime> = 0
+local ACQUIRE: cint <comptime> = 2
+local RELEASE: cint <comptime> = 3
+local function load(p: *cuint, order: cint): cuint <cimport '__atomic_load_n',nodecl> end
+local function store(p: *cuint, v: cuint, order: cint): void <cimport '__atomic_store_n',nodecl> end
+local function exchange(p: *cuint, v: cuint, order: cint): cuint <cimport '__atomic_exchange_n',nodecl> end
+local function read_head(p: *pointer, order: cint): pointer <cimport '__atomic_load_n',nodecl> end
+local function publish(p: *pointer, v: pointer, order: cint): void <cimport '__atomic_store_n',nodecl> end
+local function nelibc_aarch64_yield(): void <cimport> end
+
+local function acquire(lock: *cuint): void <inline>
+  while exchange(lock, 1, ACQUIRE) ~= 0 do
+    while load(lock, RELAXED) ~= 0 do nelibc_aarch64_yield() end
+  end
+end
+
+local function lock(): void <cexport, codename 'nelibc_allocator_lock'>
+  acquire(&allocator_lock)
+end
+
+local function unlock(): void <cexport, codename 'nelibc_allocator_unlock'>
+  store(&allocator_lock, 0, RELEASE)
+end
+
+local function publish_slabs(head: pointer): void <cexport, codename 'nelibc_allocator_slab_registry_publish'>
+  publish(&slabs, head, RELEASE)
+end
+
+local function slab_head(): pointer <cexport, codename 'nelibc_allocator_slab_registry'>
+  return read_head(&slabs, ACQUIRE)
+end
+
+local function publish_direct(head: pointer): void <cexport, codename 'nelibc_direct_registry_publish'>
+  publish(&direct, head, RELEASE)
+end
+
+local function direct_head(): pointer <cexport, codename 'nelibc_direct_registry_head'>
+  return read_head(&direct, ACQUIRE)
+end
+
+local function enter(): void <cexport, codename 'nelibc_direct_registry_read_enter'>
+  acquire(&direct_lock)
+end
+
+local function leave(): void <cexport, codename 'nelibc_direct_registry_read_leave'>
+  store(&direct_lock, 0, RELEASE)
+end
+
+local function begin_write(): void <cexport, codename 'nelibc_direct_registry_write_begin'>
+  acquire(&direct_lock)
+end
+
+local function end_write(): void <cexport, codename 'nelibc_direct_registry_write_end'>
+  store(&direct_lock, 0, RELEASE)
+end

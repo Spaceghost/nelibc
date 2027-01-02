@@ -41,4 +41,11 @@ nelibc_rt_sigreturn:
   brk #0
 .size nelibc_rt_sigreturn, .-nelibc_rt_sigreturn
 
+.globl nelibc_aarch64_yield
+.type nelibc_aarch64_yield, %function
+nelibc_aarch64_yield:
+  yield
+  ret
+.size nelibc_aarch64_yield, .-nelibc_aarch64_yield
+
 .section .note.GNU-stack,"",%progbits
