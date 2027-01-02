@@ -1,0 +1,173 @@
+require './runtime.nelua'
+
+-- The scheduler and signal delivery share per-lane wait, mask, and stack
+-- state. The host runs one lane at a time on a single hardware thread.
+global LANE_COUNT: cint <comptime> = 64
+global FREE: cint <comptime> = 0
+global RUNNABLE: cint <comptime> = 1
+global BLOCKED: cint <comptime> = 2
+global EXITED: cint <comptime> = 3
+global Stack: type = @record{sp: pointer, flags: cint, size: csize}
+global Start: type = @function(pointer): cint
+global Lane: type = @record{
+  sp: pointer, thread_pointer: pointer, tid: cint, state: cint,
+  wait_address: *cint, wait_mask: cint, timed: boolean, deadline: uint64, wake_result: clong,
+  pi_handoff: boolean, clear_tid: *cint, robust_list: pointer,
+  pending: culong, start: Start, argument: pointer, release: [3]pointer,
+  release_size: [3]csize, mask: culong, altstack: Stack
+}
+global lanes: [LANE_COUNT]Lane
+global current: *Lane
+
+global function lane_current(): *Lane
+  if current == nilptr then
+    current = &lanes[0]
+    current.state = RUNNABLE
+    current.tid = 1
+    current.thread_pointer = nelibc_host_thread_area_current()
+  end
+  return current
+end
+
+global function lane_by_tid(tid: cint): *Lane
+  if tid <= 0 then return nilptr end
+  for i: cint = 0, < LANE_COUNT do
+    local lane = &lanes[i]
+    if lane.state ~= FREE and lane.state ~= EXITED and lane.tid == tid then return lane end
+  end
+  return nilptr
+end
+
+global function lane_ready(lane: *Lane, result: clong): void <inline>
+  lane.state, lane.timed, lane.wait_address, lane.wake_result = RUNNABLE, false, nilptr, result
+end
+
+global Sigaction: type = @record{handler: pointer, flags: culong, restorer: pointer, mask: culong}
+local actions: [65]Sigaction
+local SA_RESETHAND: culong <comptime> = 0x80000000
+local SA_ONSTACK: culong <comptime> = 0x08000000
+local SA_SIGINFO: culong <comptime> = 4
+
+-- Signals 1 through 64 use bits 0 through 63, including in the pending set.
+global function signal_bit(sig: cint): culong <inline>
+  return 1_culong << (sig - 1)
+end
+
+global function host_sigaction(sig: clong, action: *Sigaction, old: *Sigaction, size: csize): clong
+  if sig <= 0 or sig > 64 or size ~= 8 then return -EINVAL end
+  if (sig == 9 or sig == 19) and action ~= nilptr then return -EINVAL end
+  local previous = actions[sig]
+  if action ~= nilptr then actions[sig] = $action end
+  if old ~= nilptr then $old = previous end
+  return 0
+end
+
+global function host_sigprocmask(how: clong, set: *culong, old: *culong, size: csize): clong
+  if size ~= 8 then return -EINVAL end
+  local lane = lane_current()
+  local previous = lane.mask
+  if set ~= nilptr then
+    if how == 0 then lane.mask = lane.mask | $set
+    elseif how == 1 then lane.mask = lane.mask & ~$set
+    elseif how == 2 then lane.mask = $set
+    else return -EINVAL end
+    lane.mask = lane.mask & ~(signal_bit(9) | signal_bit(19))
+  end
+  if old ~= nilptr then $old = previous end
+  return 0
+end
+
+global function host_sigaltstack(stack: *Stack, old: *Stack): clong
+  local lane = lane_current()
+  local previous = lane.altstack
+  if stack ~= nilptr then
+    if (stack.flags & 2) ~= 0 then lane.altstack = Stack{flags = 2}
+    elseif stack.size < 2048 then return -ENOMEM
+    else lane.altstack = $stack end
+  end
+  if old ~= nilptr then
+    $old = previous
+    if old.sp == nilptr then old.flags = 2 end
+  end
+  return 0
+end
+
+local Handler: type = @function(cint): void
+local InfoHandler: type = @function(cint, pointer, pointer): void
+local Siginfo: type = @record{
+  signo: cint, err: cint, code: cint, pad: cint, address: pointer, rest: [104]byte
+}
+## static_assert(Siginfo.value.size == 128)
+local Call: type = @record{handler: pointer, flags: culong, context: pointer, info: Siginfo}
+
+local function invoke(arg: pointer): void
+  local call = (@*Call)(arg)
+  if (call.flags & SA_SIGINFO) ~= 0 then
+    local handle = (@InfoHandler)(call.handler)
+    handle(call.info.signo, &call.info, call.context)
+  else
+    local handle = (@Handler)(call.handler)
+    handle(call.info.signo)
+  end
+end
+
+local function ignored(sig: cint): boolean
+  local handler = actions[sig].handler
+  if (@usize)(handler) == 1 then return true end -- SIG_IGN
+  if handler ~= nilptr then return false end
+  if sig == 17 or sig == 23 or sig == 28 or sig == 18 then return true end
+  host_fail('nelibc host: terminating signal with the default action\n', 128 + sig)
+  return true
+end
+
+global function deliver_signal(sig: cint): clong
+  if sig == 0 then return 0 end
+  if sig < 0 or sig > 64 then return -EINVAL end
+  if ignored(sig) then return 0 end
+  local action = &actions[sig]
+  local call = Call{handler = action.handler, flags = action.flags, info = {signo = sig}}
+  if (action.flags & SA_RESETHAND) ~= 0 then action.handler = nilptr end
+  invoke(&call)
+  return 0
+end
+
+-- Signal zero probes liveness. Another lane receives its signal on the
+-- next switch, interrupting a blocking wait if necessary.
+global function deliver_to(tid: cint, sig: cint): clong
+  local lane = lane_by_tid(tid)
+  if lane == nilptr then return -ESRCH end
+  if sig == 0 then return 0 end
+  if sig < 0 or sig > 64 then return -EINVAL end
+  if lane == lane_current() then return deliver_signal(sig) end
+  if ignored(sig) then return 0 end
+  lane.pending = lane.pending | signal_bit(sig)
+  if lane.state == BLOCKED then lane_ready(lane, -EINTR) end
+  return 0
+end
+
+local function nelibc_host_call_on_stack(top: pointer, trampoline: function(pointer): void,
+    arg: pointer): void <cimport> end
+
+local function nelibc_host_fault(sig: cint, code: cint, address: pointer, context: pointer): cint
+    <cexport, codename 'nelibc_host_fault'>
+  if sig <= 0 or sig > 64 then return -EINVAL end
+  local action = &actions[sig]
+  if (@usize)(action.handler) <= 1 then
+    host_fail('nelibc host: fault with no handler, stopping\n', 128 + sig)
+  end
+  local call = Call{handler = action.handler, flags = action.flags, context = context,
+                    info = {signo = sig, code = code, address = address}}
+  if (action.flags & SA_RESETHAND) ~= 0 then action.handler = nilptr end
+  local lane = lane_current()
+  local stack = &lane.altstack
+  if (action.flags & SA_ONSTACK) ~= 0 and stack.sp ~= nilptr and (stack.flags & 2) == 0 then
+    local base = (@usize)(stack.sp)
+    local here = (@usize)(&call)
+    if here < base or here - base >= stack.size then
+      nelibc_host_call_on_stack((@pointer)(base + stack.size), invoke, &call)
+      return 0
+    end
+  end
+  invoke(&call)
+  return 0
+end

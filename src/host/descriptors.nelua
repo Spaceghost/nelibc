@@ -1,0 +1,288 @@
+require './lanes.nelua'
+
+-- Three initial streams and eight pairs of pipe endpoints. Duplicates
+-- share the file status flags and console destination. FD_CLOEXEC stays
+-- local to the descriptor.
+global FD_COUNT: cint <comptime> = 64
+local PIPE_COUNT: cint <comptime> = 8
+local CAPACITY: csize <comptime> = 65536
+local INPUT: cint <comptime> = 1
+local CONSOLE: cint <comptime> = 2
+local READER: cint <comptime> = 3
+local WRITER: cint <comptime> = 4
+local NONBLOCK: cint <comptime> = 0x800
+local CLOEXEC: cint <comptime> = 0x80000
+local FD: type = @record{kind: cint, slot: cint, pipe: cint, cloexec: cint}
+local Pipe: type = @record{
+  readers: cint, writers: cint, head: csize, length: csize, buffer: [CAPACITY]byte
+}
+local fds: [FD_COUNT]FD = {{INPUT, 0, -1, 0}, {CONSOLE, 1, -1, 0}, {CONSOLE, 2, -1, 0}}
+local status: [3 + PIPE_COUNT * 2]cint
+local pipes: [PIPE_COUNT]Pipe
+
+global function fd_valid(fd: clong): boolean <inline>
+  return fd >= 0 and fd < FD_COUNT and fds[fd].kind ~= 0
+end
+
+local function available(minimum: cint): cint
+  for fd: cint = minimum, < FD_COUNT do
+    if fds[fd].kind == 0 then return fd end
+  end
+  return -EMFILE
+end
+
+global function host_close(fd: clong): clong
+  if not fd_valid(fd) then return -EBADF end
+  local entry = &fds[fd]
+  if entry.kind == READER then pipes[entry.pipe].readers = pipes[entry.pipe].readers - 1 end
+  if entry.kind == WRITER then pipes[entry.pipe].writers = pipes[entry.pipe].writers - 1 end
+  $entry = FD{}
+  return 0
+end
+
+local function readable(entry: *FD): boolean
+  if entry.kind == INPUT then return true end -- immediate EOF
+  if entry.kind ~= READER then return false end
+  local pipe = &pipes[entry.pipe]
+  return pipe.length > 0 or pipe.writers == 0
+end
+
+local function writable(entry: *FD): boolean
+  return entry.kind == CONSOLE or (entry.kind == WRITER and pipes[entry.pipe].length < CAPACITY)
+end
+
+global function host_pipe(out: *[0]cint, flags: cint): clong
+  if out == nilptr then return -EFAULT end
+  if (flags & ~(NONBLOCK | CLOEXEC | 0x4000)) ~= 0 then return -EINVAL end
+  local rd = available(0)
+  if rd < 0 then return rd end
+  local wr = available(rd + 1)
+  if wr < 0 then return wr end
+  for i: cint = 0, < PIPE_COUNT do
+    local pipe = &pipes[i]
+    if pipe.readers ~= 0 or pipe.writers ~= 0 then continue end
+    pipe.readers, pipe.writers, pipe.head, pipe.length = 1, 1, 0, 0
+    local slot = 3 + i * 2
+    local close: cint = 0
+    if (flags & CLOEXEC) ~= 0 then close = 1 end
+    fds[rd] = FD{READER, slot, i, close}
+    fds[wr] = FD{WRITER, slot + 1, i, close}
+    status[slot], status[slot+1] = flags & NONBLOCK, flags & NONBLOCK
+    out[0], out[1] = rd, wr
+    return 0
+  end
+  return -EMFILE
+end
+
+-- A transfer spans at most two contiguous regions of the circular buffer.
+local function pipe_read(entry: *FD, buf: Bytes, size: csize): clong
+  local pipe = &pipes[entry.pipe]
+  while pipe.length == 0 do
+    if pipe.writers == 0 then return 0 end
+    if (status[entry.slot] & NONBLOCK) ~= 0 then return -EAGAIN end
+    if not lane_yield(false, 0) then
+      host_fail('nelibc host: blocking read on an empty pipe that no lane can fill\n', NELIBC_HOST_EXIT_DEADLOCK)
+    end
+  end
+  if size > pipe.length then size = pipe.length end
+  local first: csize = CAPACITY - pipe.head
+  if first > size then first = size end
+  memcpy(buf, &pipe.buffer[pipe.head], first)
+  if first < size then memcpy(&buf[first], &pipe.buffer, size - first) end
+  pipe.head = (pipe.head + size) % CAPACITY
+  pipe.length = pipe.length - size
+  return (@clong)(size)
+end
+
+local function pipe_write(entry: *FD, buf: Bytes, size: csize): clong
+  local pipe = &pipes[entry.pipe]
+  while pipe.length == CAPACITY do
+    if pipe.readers == 0 then return -EPIPE end
+    if (status[entry.slot] & NONBLOCK) ~= 0 then return -EAGAIN end
+    if not lane_yield(false, 0) then
+      host_fail('nelibc host: blocking write on a full pipe that no lane can drain\n', NELIBC_HOST_EXIT_DEADLOCK)
+    end
+  end
+  if pipe.readers == 0 then return -EPIPE end
+  if size > CAPACITY - pipe.length then size = CAPACITY - pipe.length end
+  local tail = (pipe.head + pipe.length) % CAPACITY
+  local first: csize = CAPACITY - tail
+  if first > size then first = size end
+  memcpy(&pipe.buffer[tail], buf, first)
+  if first < size then memcpy(&pipe.buffer, &buf[first], size - first) end
+  pipe.length = pipe.length + size
+  return (@clong)(size)
+end
+
+global function host_io(fd: clong, buf: Bytes, size: csize, writing: boolean): clong
+  if not fd_valid(fd) then return -EBADF end
+  if size == 0 then return 0 end
+  if buf == nilptr then return -EFAULT end
+  local entry = &fds[fd]
+  if writing then
+    if entry.kind == CONSOLE then
+      local host = host_table()
+      return host.console_write(host.context, entry.slot, buf, size)
+    end
+    if entry.kind == WRITER then return pipe_write(entry, buf, size) end
+  else
+    if entry.kind == INPUT then return 0 end
+    if entry.kind == READER then return pipe_read(entry, buf, size) end
+  end
+  return -EBADF
+end
+
+global IoVec: type = @record{base: Bytes, length: csize}
+global function host_iov(fd: clong, vectors: *[0]IoVec, count: clong, writing: boolean): clong
+  if count < 0 or count > 1024 then return -EINVAL end
+  if not fd_valid(fd) then return -EBADF end
+  if vectors == nilptr and count > 0 then return -EFAULT end
+  local total: clong = 0
+  for i: clong = 0, < count do
+    local v = &vectors[i]
+    if v.length == 0 then continue end
+    if not writing and total > 0 and not readable(&fds[fd]) then break end
+    local n = host_io(fd, v.base, v.length, writing)
+    if n < 0 then
+      if total > 0 then break end
+      return n
+    end
+    total = total + n
+    if (@csize)(n) < v.length then break end
+  end
+  return total
+end
+
+global function host_dup3(fd: clong, dest: clong, flags: cint): clong
+  if not fd_valid(fd) or dest < 0 or dest >= FD_COUNT then return -EBADF end
+  if fd == dest or (flags & ~CLOEXEC) ~= 0 then return -EINVAL end
+  if fd_valid(dest) then host_close(dest) end
+  fds[dest] = fds[fd]
+  local entry = &fds[dest]
+  if (flags & CLOEXEC) ~= 0 then entry.cloexec = 1 else entry.cloexec = 0 end
+  if entry.kind == READER then pipes[entry.pipe].readers = pipes[entry.pipe].readers + 1 end
+  if entry.kind == WRITER then pipes[entry.pipe].writers = pipes[entry.pipe].writers + 1 end
+  return dest
+end
+
+global function host_fcntl(fd: clong, cmd: clong, arg: culong): clong
+  if not fd_valid(fd) then return -EBADF end
+  local entry = &fds[fd]
+  if cmd == 0 or cmd == 1030 then -- F_DUPFD, F_DUPFD_CLOEXEC
+    if arg >= FD_COUNT then return -EINVAL end
+    local dest = available((@cint)(arg))
+    if dest < 0 then return dest end
+    if cmd == 1030 then return host_dup3(fd, dest, CLOEXEC) end
+    return host_dup3(fd, dest, 0)
+  elseif cmd == 1 then return entry.cloexec
+  elseif cmd == 2 then entry.cloexec = (@cint)(arg & 1); return 0
+  elseif cmd == 3 then
+    local value = status[entry.slot]
+    if entry.kind == CONSOLE or entry.kind == WRITER then return value | 1 end
+    return value
+  elseif cmd == 4 then
+    status[entry.slot] = (@cint)(arg & (NONBLOCK | 0x400 | 0x2000 | 0x4000))
+    return 0
+  elseif cmd == 1032 then -- F_GETPIPE_SZ
+    if entry.kind == READER or entry.kind == WRITER then return CAPACITY end
+    return -EBADF
+  end
+  return -EINVAL
+end
+
+-- Poll and select both let ready lanes run between scans. Keep the
+-- caller's select input sets intact until a scan succeeds or times out.
+local function wait_ready(scan: function(pointer): clong, arg: pointer, timed: boolean, ns: uint64): clong
+  local deadline: uint64
+  local now: uint64
+  if timed then
+    if ns == 0 then return scan(arg) end
+    if monotonic_now(&now) ~= 0 then
+      local ready = scan(arg)
+      if ready ~= 0 then return ready end
+      host_sleep(ns)
+      return scan(arg)
+    end
+    deadline = now + ns
+  end
+  while true do
+    local ready = scan(arg)
+    if ready ~= 0 then return ready end
+    if timed and (monotonic_now(&now) ~= 0 or now >= deadline) then return scan(arg) end
+    if not lane_yield(timed, deadline) then
+      if timed then host_sleep(deadline - now); return scan(arg) end
+      host_fail('nelibc host: indefinite wait with nothing ready that no lane can change\n',
+          NELIBC_HOST_EXIT_DEADLOCK)
+    end
+  end
+end
+
+global PollFD: type = @record{fd: cint, events: cshort, revents: cshort}
+local Poll: type = @record{entries: *[0]PollFD, count: culong}
+local function poll_scan(arg: pointer): clong
+  local request = (@*Poll)(arg)
+  local ready: clong = 0
+  for i: culong = 0, < request.count do
+    local item = &request.entries[i]
+    item.revents = 0
+    if item.fd < 0 then continue end
+    if not fd_valid(item.fd) then
+      item.revents = 0x20 -- POLLNVAL
+    else
+      local entry = &fds[item.fd]
+      if (item.events & 1) ~= 0 and readable(entry) then item.revents = 1 end
+      if (item.events & 4) ~= 0 and writable(entry) then item.revents = item.revents | 4 end
+      if entry.kind == READER and pipes[entry.pipe].writers == 0 then item.revents = item.revents | 16 end
+      if entry.kind == WRITER and pipes[entry.pipe].readers == 0 then item.revents = item.revents | 8 end
+    end
+    if item.revents ~= 0 then ready = ready + 1 end
+  end
+  return ready
+end
+
+global function host_poll(entries: *[0]PollFD, count: culong, timed: boolean, ns: uint64): clong
+  if count > 1024 then return -EINVAL end
+  if count > 0 and entries == nilptr then return -EFAULT end
+  local request = Poll{entries, count}
+  return wait_ready(poll_scan, &request, timed, ns)
+end
+
+global Set: type = @*[0]culong
+local Select: type = @record{
+  count: clong, reads: Set, writes: Set, excepts: Set, ready_reads: [16]culong, ready_writes: [16]culong
+}
+local function select_scan(arg: pointer): clong
+  local req = (@*Select)(arg)
+  local ready: clong = 0
+  -- The request starts zeroed. A zero-result scan leaves both output
+  -- sets empty, and a nonzero result stops the wait.
+  for fd: clong = 0, < req.count do
+    local word = fd // 64
+    local bit = 1_culong << (fd % 64)
+    local rd = req.reads ~= nilptr and (req.reads[word] & bit) ~= 0
+    local wr = req.writes ~= nilptr and (req.writes[word] & bit) ~= 0
+    if not rd and not wr and (req.excepts == nilptr or (req.excepts[word] & bit) == 0) then continue end
+    if not fd_valid(fd) then return -EBADF end
+    if rd and readable(&fds[fd]) then
+      req.ready_reads[word] = req.ready_reads[word] | bit
+      ready = ready + 1
+    end
+    if wr and writable(&fds[fd]) then
+      req.ready_writes[word] = req.ready_writes[word] | bit
+      ready = ready + 1
+    end
+  end
+  return ready
+end
+
+global function host_select(count: clong, rd: Set, wr: Set, ex: Set, timed: boolean, ns: uint64): clong
+  if count < 0 or count > 1024 then return -EINVAL end
+  local req = Select{count = count, reads = rd, writes = wr, excepts = ex}
+  local ready = wait_ready(select_scan, &req, timed, ns)
+  if ready < 0 then return ready end
+  local n = ((@csize)(count) + 63) // 64 * #culong
+  if rd ~= nilptr then memcpy(rd, &req.ready_reads, n) end
+  if wr ~= nilptr then memcpy(wr, &req.ready_writes, n) end
+  if ex ~= nilptr then memset(ex, 0, n) end
+  return ready
+end

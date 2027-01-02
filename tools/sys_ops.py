@@ -6,7 +6,7 @@ The Nelua modules and C adapters ask the platform for operations by
 That vocabulary is Nelibc's own: a backend maps it to what its platform
 has. src/sys/linux_x86_64_ops.c maps it to Linux x86-64 syscall numbers
 through the table this script generates; the host profile
-(src/host/syscall_host.c) answers the operations from a callback table and
+(src/host/syscall_host.nelua) answers the operations from a callback table and
 never sees a Linux number.
 
 This script is the single source of the vocabulary. It writes:
@@ -106,7 +106,7 @@ OPERATIONS = [
     ("setfsuid", 122), ("setfsgid", 123), ("personality", 135),
     ("sync_file_range", 277), ("membarrier", 324),
     ("process_vm_readv", 310), ("process_vm_writev", 311),
-    ("rt_sigqueueinfo", 129),
+    ("rt_sigqueueinfo", 129), ("arch_prctl", 158),
 ]
 
 NELUA_MODULES = [
@@ -116,6 +116,7 @@ NELUA_MODULES = [
     "src/ipc.nelua",
     "src/syscall.nelua",
     "src/stdio_lock.nelua",
+    "src/host/syscall_host.nelua",
     "src/alloc.nelua",
     "src/sys/linux_x86_64.nelua",
 ]
@@ -130,7 +131,7 @@ def header() -> str:
         "/* Nelibc platform operations: the vocabulary the libc modules use to ask",
         " * the platform for work. The numbers are Nelibc's own, not any kernel's.",
         " * A backend answers them: src/sys/linux_x86_64_ops.c maps each to the",
-        " * Linux x86-64 syscall it names; src/host/syscall_host.c answers them",
+        " * Linux x86-64 syscall it names; src/host/syscall_host.nelua answers them",
         " * from a nelibc_host callback table. The operation names say which",
         " * Linux syscall's semantics and argument shapes the modules expect;",
         " * a backend for another kernel translates where its kernel differs.",

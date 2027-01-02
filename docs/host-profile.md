@@ -14,7 +14,7 @@ Nelibc's own operation vocabulary, `NELIBC_SYS_*` in `include/nelibc_sys.h`
 `nelibc_sys3`/`nelibc_sys6`. On Linux x86-64 the backend
 `src/sys/linux_x86_64_ops.c` is a table from operation to syscall number in
 front of the raw `syscall` entry points; in the host profile the backend is
-`src/host/syscall_host.c`, which answers the same operations from the table
+`src/host/syscall_host.nelua`, which answers the same operations from the table
 below. The operation names still say which Linux syscall's semantics and
 argument shapes (`timespec`, `stat`, `sigaction`, socket addresses) the
 modules expect; a backend for a kernel with different shapes translates
@@ -61,9 +61,18 @@ through the libc `exit`, so `atexit` handlers run and stdio flushes before
 
 ### What the dispatcher answers
 
-`src/host/syscall_host.c` answers the operations by name; the list below
-uses the Linux syscall names the operations are named after. It implements,
-from the table above:
+`src/host/syscall_host.nelua` dispatches by the operation names generated
+by `tools/sys_ops.py`. Use `NELIBC_SYS_ARCH_PRCTL` for thread area access.
+The Linux number 158 identifies a different operation in this table
+(`NELIBC_SYS_MQ_TIMEDSEND`, unsupported on the host).
+
+`src/host/descriptors.nelua` owns the pipe rings and descriptor flags.
+`dup` shares file status flags such as `O_NONBLOCK`, while `FD_CLOEXEC`
+belongs to each descriptor. `lanes.nelua`, `signals.nelua` and `futex.nelua`
+handle cooperative scheduling, signal delivery and waiting. The host's
+two stack transitions live in `src/host/context_x86_64.S`. The
+`host-dispatch-check-*` targets exercise both ends of a wrapped pipe,
+a queued signal 64, selective futex wakeups and the operation table.
 
 - Console: `write`, `writev` on 1 and 2; `read` on 0 returns end of file.
 - Memory: anonymous `mmap` (hints ignored, `MAP_FIXED` and file mappings
@@ -133,7 +142,7 @@ the program creates onto it as a cooperative lane:
 
 Kernel (preemptive) threads remain possible later because the host still
 sees only `nelibc_clone_thread`, `futex`, and `exit`; a host that supplies
-real threads would replace the lane scheduler in `syscall_host.c` and keep
+real threads would replace the lane scheduler in `lanes.nelua` and keep
 the rest.
 
 ### Faults

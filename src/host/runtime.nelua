@@ -1,0 +1,140 @@
+require './host_types.nelua'
+
+-- Internal operations return a value or a negative Linux errno. No syscall
+-- numbers are needed. The same public callbacks serve every lane.
+global EPERM: cint <comptime> = 1
+global ENOENT: cint <comptime> = 2
+global ESRCH: cint <comptime> = 3
+global EINTR: cint <comptime> = 4
+global EBADF: cint <comptime> = 9
+global ECHILD: cint <comptime> = 10
+global EAGAIN: cint <comptime> = 11
+global ENOMEM: cint <comptime> = 12
+global EFAULT: cint <comptime> = 14
+global EEXIST: cint <comptime> = 17
+global ENODEV: cint <comptime> = 19
+global EINVAL: cint <comptime> = 22
+global EMFILE: cint <comptime> = 24
+global ENOTTY: cint <comptime> = 25
+global ESPIPE: cint <comptime> = 29
+global EPIPE: cint <comptime> = 32
+global ERANGE: cint <comptime> = 34
+global EDEADLK: cint <comptime> = 35
+global ENOSYS: cint <comptime> = 38
+global ETIMEDOUT: cint <comptime> = 110
+
+global function host_table(): HostRef <cimport 'nelibc_host_current',nodecl> end
+global function host_fail(msg: Path, status: cint): void <cimport 'nelibc_host_fail',nodecl> end
+global function nelibc_host_thread_area_current(): pointer <cimport> end
+global function nelibc_host_thread_area_record(tp: pointer): void <cimport> end
+global function memcpy(dst: pointer, src: *const void, length: csize): pointer <cimport> end
+global function memset(dst: pointer, c: cint, length: csize): pointer <cimport> end
+global function atomic_load(p: *cint, order: cint): cint <cimport '__atomic_load_n',nodecl> end
+global function atomic_store(p: *cint, v: cint, order: cint): void <cimport '__atomic_store_n',nodecl> end
+global ACQUIRE: cint <comptime> = 2
+global RELEASE: cint <comptime> = 3
+global FUTEX_WAITERS: cint <comptime> = -2147483648
+global FUTEX_OWNER_DIED: cint <comptime> = 0x40000000
+global FUTEX_TID_MASK: cint <comptime> = 0x3fffffff
+
+global Timespec: type = @record{sec: clong, nsec: clong}
+global Timeval: type = @record{sec: clong, usec: clong}
+global SECOND: uint64 <comptime> = 1000000000
+
+global function monotonic_now(ns: *uint64): cint
+  local host = host_table()
+  if host == nilptr or host.clock_monotonic == nilptr then return -EINVAL end
+  if host.clock_monotonic(host.context, ns) ~= 0 then return -EINVAL end
+  return 0
+end
+
+global function realtime_now(ns: *uint64): cint
+  local host = host_table()
+  if host ~= nilptr and host.clock_realtime ~= nilptr and host.clock_realtime(host.context, ns) == 0 then
+    return 0
+  end
+  return monotonic_now(ns)
+end
+
+global function host_sleep(ns: uint64): cint
+  local host = host_table()
+  if host.sleep ~= nilptr then host.sleep(host.context, ns); return 0 end
+  local start: uint64
+  local now: uint64
+  if monotonic_now(&start) ~= 0 then return -EINVAL end
+  repeat
+    if monotonic_now(&now) ~= 0 then return -EINVAL end
+  until now - start >= ns
+  return 0
+end
+
+global function valid_time(t: *Timespec): boolean <inline>
+  return t.sec >= 0 and t.nsec >= 0 and t.nsec < 1000000000
+end
+
+global function nanoseconds(t: *Timespec): uint64 <inline>
+  return (@uint64)(t.sec) * SECOND + (@uint64)(t.nsec)
+end
+
+global function store_time(t: *Timespec, ns: uint64): void <inline>
+  t.sec, t.nsec = (@clong)(ns // SECOND), (@clong)(ns % SECOND)
+end
+
+global function clock_now(id: cint, ns: *uint64): cint
+  if id == 0 or id == 5 then return realtime_now(ns) end
+  if id < 0 or id > 7 then return -EINVAL end
+  return monotonic_now(ns)
+end
+
+global function host_clock_gettime(id: cint, t: *Timespec): clong
+  if t == nilptr then return -EFAULT end
+  local now: uint64
+  local rc = clock_now(id, &now)
+  if rc ~= 0 then return rc end
+  store_time(t, now)
+  return 0
+end
+
+-- Page rounding must not turn a large request into a zero-byte reservation.
+local function page_size(n: csize): csize <inline>
+  return (n + 4095_csize) & ~4095_csize
+end
+
+global function host_mmap(length: csize, flags: clong, fd: clong, offset: clong): clong
+  if length == 0 or offset ~= 0 then return -EINVAL end
+  if (flags & 0x20) == 0 or fd ~= -1 then return -ENODEV end
+  length = page_size(length)
+  if length == 0 or (flags & 0x10) ~= 0 then return -ENOMEM end
+  local host = host_table()
+  local p = host.memory_reserve(host.context, length, 4096)
+  if p == nilptr then return -ENOMEM end
+  return (@clong)((@usize)(p))
+end
+
+global function host_mprotect(p: pointer, length: csize, prot: cint): clong
+  if (@usize)(p) % 4096 ~= 0 then return -EINVAL end
+  local host = host_table()
+  if host.memory_protect == nilptr then return 0 end
+  return host.memory_protect(host.context, p, length, prot)
+end
+
+global function host_munmap(p: pointer, length: csize): clong
+  if (@usize)(p) % 4096 ~= 0 or length == 0 then return -EINVAL end
+  local host = host_table()
+  if host.memory_release == nilptr then return 0 end
+  return host.memory_release(host.context, p, length)
+end
+
+global function host_mremap(p: pointer, old_size: csize, length: csize, flags: clong): clong
+  if (@usize)(p) % 4096 ~= 0 or length == 0 then return -EINVAL end
+  length = page_size(length)
+  if length == 0 then return -ENOMEM end
+  if length <= old_size then return (@clong)((@usize)(p)) end
+  if (flags & 1) == 0 then return -ENOMEM end -- MREMAP_MAYMOVE
+  local host = host_table()
+  local new = host.memory_reserve(host.context, length, 4096)
+  if new == nilptr then return -ENOMEM end
+  memcpy(new, p, old_size)
+  if host.memory_release ~= nilptr then host.memory_release(host.context, p, old_size) end
+  return (@clong)((@usize)(new))
+end

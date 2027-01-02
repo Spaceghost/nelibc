@@ -265,4 +265,5 @@ static const unsigned short nelibc_sys_linux_x86_64_numbers[NELIBC_SYS_COUNT] = 
   310, /* process_vm_readv */
   311, /* process_vm_writev */
   129, /* rt_sigqueueinfo */
+  158, /* arch_prctl */
 };

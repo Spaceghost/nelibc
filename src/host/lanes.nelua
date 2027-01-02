@@ -1,0 +1,266 @@
+require './signals.nelua'
+
+-- Lanes cooperate. A switch saves the current stack, installs its peer's
+-- stack and returns to that peer's suspended switch (or its first entry).
+local function host_lane_switch(save: *pointer, load: pointer): void <cimport> end
+local previous_lane: *Lane
+local next_tid: cint = 2
+local created: culong
+local switches: culong
+
+local function nelibc_host_lane_stats(total: *culong, changes: *culong): void
+    <cexport, codename 'nelibc_host_lane_stats'>
+  if total ~= nilptr then $total = created end
+  if changes ~= nilptr then $changes = switches end
+end
+
+local function other_live(me: *Lane): boolean
+  for i: cint = 0, < LANE_COUNT do
+    local lane = &lanes[i]
+    if lane ~= me and lane.state ~= FREE and lane.state ~= EXITED then return true end
+  end
+  return false
+end
+
+local function after_switch(): void
+  local old = previous_lane
+  previous_lane = nilptr
+  -- Only the new lane can safely release the exited lane's stack.
+  if old ~= nilptr and old.state == EXITED then
+    for i: cint = 0, < 3 do
+      if old.release[i] ~= nilptr then
+        host_munmap(old.release[i], old.release_size[i])
+        old.release[i] = nilptr
+      end
+    end
+    old.state = FREE
+  end
+  local me = current
+  while me.pending ~= 0 do
+    for sig: cint = 1, 64 do
+      local bit = signal_bit(sig)
+      if (me.pending & bit) ~= 0 then
+        me.pending = me.pending & ~bit
+        deliver_signal(sig)
+        break
+      end
+    end
+  end
+end
+
+local function switch_to(next: *Lane): void
+  local old = lane_current()
+  if next == old then return end
+  local host = host_table()
+  if next.thread_pointer ~= old.thread_pointer then
+    if host.thread_area_set(host.context, next.thread_pointer) ~= 0 then
+      host_fail('nelibc host: could not switch the thread area\n', NELIBC_HOST_EXIT_BOOT)
+    end
+    nelibc_host_thread_area_record(next.thread_pointer)
+  end
+  previous_lane, current = old, next
+  switches = switches + 1
+  host_lane_switch(&old.sp, next.sp)
+  after_switch()
+end
+
+-- Read the clock only when a deadline is pending. Expire due waiters
+-- before selecting the next runnable lane in round-robin order.
+local function expire(): void
+  local now: uint64
+  local clocked = false
+  for i: cint = 0, < LANE_COUNT do
+    local lane = &lanes[i]
+    if lane.state ~= BLOCKED or not lane.timed then continue end
+    if not clocked then
+      if monotonic_now(&now) ~= 0 then return end
+      clocked = true
+    end
+    if lane.deadline <= now then lane_ready(lane, -ETIMEDOUT) end
+  end
+end
+
+local function idle(timed: boolean, deadline: uint64): boolean
+  for i: cint = 0, < LANE_COUNT do
+    local lane = &lanes[i]
+    if lane.state == BLOCKED and lane.timed and (not timed or lane.deadline < deadline) then
+      timed, deadline = true, lane.deadline
+    end
+  end
+  local now: uint64
+  if not timed or monotonic_now(&now) ~= 0 then return false end
+  if deadline > now then host_sleep(deadline - now) end
+  return true
+end
+
+local function pick(me: *Lane): *Lane
+  expire()
+  local start = (@cint)(((@usize)(me) - (@usize)(&lanes)) // #Lane)
+  for step: cint = 1, LANE_COUNT do
+    local lane = &lanes[(start + step) % LANE_COUNT]
+    if lane.state == RUNNABLE then return lane end
+  end
+  return nilptr
+end
+
+local function schedule(): void
+  local me = lane_current()
+  while true do
+    local next = pick(me)
+    if next ~= nilptr then
+      switch_to(next)
+      if me.state == RUNNABLE then return end
+    elseif not idle(false, 0) then
+      host_fail('nelibc host: every lane is waiting for another, stopping\n', NELIBC_HOST_EXIT_DEADLOCK)
+    end
+  end
+end
+
+global function lane_block(address: *cint, mask: cint, timed: boolean, deadline: uint64): clong
+  local me = lane_current()
+  me.state, me.wait_address, me.wait_mask = BLOCKED, address, mask
+  me.timed, me.deadline, me.wake_result = timed, deadline, 0
+  schedule()
+  return me.wake_result
+end
+
+global function lane_yield(timed: boolean, deadline: uint64): boolean
+  local me = lane_current()
+  local next = pick(me)
+  if next == me then return idle(timed, deadline) end
+  switch_to(next)
+  return true
+end
+
+global function futex_wake(address: *cint, count: cint, mask: cint): clong
+  local woken: clong = 0
+  for i: cint = 0, < LANE_COUNT do
+    if woken >= count then break end
+    local lane = &lanes[i]
+    if lane.state == BLOCKED and lane.wait_address == address and (lane.wait_mask & mask) ~= 0 then
+      lane_ready(lane, 0)
+      woken = woken + 1
+    end
+  end
+  return woken
+end
+
+-- Walk the thread's Linux robust list. Mark owned locks and wake a
+-- waiter before clearing the thread id.
+local Links: type = @*[0]pointer
+local function robust_exit(lane: *Lane): void
+  local head = (@Links)(lane.robust_list)
+  if head == nilptr then return end
+  local offset = (@usize)(head[1])
+  local entry = (@Links)(head[0])
+  for count: cint = 0, < 2048 do
+    if entry == nilptr or entry == head then break end
+    local next = (@Links)(entry[0])
+    if entry ~= head[2] then
+      local lock = (@*cint)((@usize)(entry) + offset)
+      local value = atomic_load(lock, ACQUIRE)
+      if (value & FUTEX_TID_MASK) == lane.tid then
+        atomic_store(lock, (value & FUTEX_WAITERS) | FUTEX_OWNER_DIED, RELEASE)
+        if (value & FUTEX_WAITERS) ~= 0 then futex_wake(lock, 1, -1) end
+      end
+    end
+    entry = next
+  end
+  lane.robust_list = nilptr
+end
+
+global function lane_exit(status: cint): void
+  local me = lane_current()
+  robust_exit(me)
+  if me.clear_tid ~= nilptr then
+    atomic_store(me.clear_tid, 0, RELEASE)
+    futex_wake(me.clear_tid, 1, -1)
+    me.clear_tid = nilptr
+  end
+  me.pending, me.state = 0, EXITED
+  if not other_live(me) then
+    local host = host_table()
+    host.exit(host.context, status)
+  end
+  schedule()
+  while true do end
+end
+
+local function lane_entry(): void
+  local me = current
+  after_switch()
+  lane_exit(me.start(me.argument))
+end
+
+local function nelibc_clone_thread(start: pointer, arg: pointer, top: pointer, tls: pointer, tid: *cint): clong
+    <cexport, codename 'nelibc_clone_thread'>
+  if start == nilptr or top == nilptr then return -EINVAL end
+  local me = lane_current()
+  local lane: *Lane
+  for i: cint = 0, < LANE_COUNT do
+    if lanes[i].state == FREE then lane = &lanes[i]; break end
+  end
+  if lane == nilptr then return -EAGAIN end
+  $lane = Lane{}
+  repeat
+    lane.tid = next_tid
+    next_tid = next_tid + 1
+    if next_tid > FUTEX_TID_MASK then next_tid = 2 end
+  until lane_by_tid(lane.tid) == nilptr
+  if tls == nilptr then tls = me.thread_pointer end
+  lane.thread_pointer, lane.mask = tls, me.mask
+  lane.start, lane.argument, lane.clear_tid = (@Start)(start), arg, tid
+  -- Six saved registers, a return address, and an unused word so the
+  -- entry sees the SysV stack alignment of eight modulo sixteen.
+  local sp = (@*[0]pointer)(((@usize)(top) & ~15_usize) - 8 * #pointer)
+  for i: cint = 0, < 6 do sp[i] = nilptr end
+  sp[6] = (@pointer)(lane_entry)
+  lane.sp = sp
+  if tid ~= nilptr then atomic_store(tid, lane.tid, RELEASE) end
+  lane.state = RUNNABLE
+  created = created + 1
+  local child = lane.tid
+  switch_to(lane)
+  return child
+end
+
+local function nelibc_thread_detached_exit(stack: pointer, stack_size: csize, tls: pointer,
+    tls_size: csize, cleanup: pointer, cleanup_size: csize): void
+    <cexport, codename 'nelibc_thread_detached_exit'>
+  local me = lane_current()
+  me.release[0], me.release_size[0] = stack, stack_size
+  me.release[1], me.release_size[1] = tls, tls_size
+  me.release[2], me.release_size[2] = cleanup, cleanup_size
+  lane_exit(0)
+end
+
+local function sleep_for(ns: uint64): clong
+  local now: uint64
+  if monotonic_now(&now) ~= 0 or not other_live(lane_current()) then return host_sleep(ns) end
+  local rc = lane_block(nilptr, -1, true, now + ns)
+  if rc == -EINTR then return rc end
+  return 0
+end
+
+global function host_nanosleep(id: cint, flags: cint, requested: *Timespec, remaining: *Timespec): clong
+  if requested == nilptr then return -EFAULT end
+  if not valid_time(requested) or id < 0 or id > 7 then return -EINVAL end
+  local total = nanoseconds(requested)
+  local start: uint64
+  if (flags & 1) ~= 0 then -- TIMER_ABSTIME
+    if clock_now(id, &start) ~= 0 then return -EINVAL end
+    if total <= start then return 0 end
+    return sleep_for(total - start)
+  end
+  local clocked = monotonic_now(&start) == 0
+  local rc = sleep_for(total)
+  if remaining ~= nilptr then
+    local left: uint64 = 0
+    local now: uint64
+    if rc == -EINTR and clocked and monotonic_now(&now) == 0 and now - start < total then
+      left = total - (now - start)
+    end
+    store_time(remaining, left)
+  end
+  return rc
+end

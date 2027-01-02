@@ -1,0 +1,106 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<nelibc_sys.h>'
+
+-- Exercise the operation boundary directly so the tests can distinguish
+-- an unsupported operation from a public wrapper's argument checks.
+local NELIBC_SYS_MQ_TIMEDSEND: culong <const,cimport,nodecl>
+local NELIBC_SYS_ARCH_PRCTL: culong <const,cimport,nodecl>
+local NELIBC_SYS_MMAP: culong <const,cimport,nodecl>
+local NELIBC_SYS_RT_SIGACTION: culong <const,cimport,nodecl>
+local NELIBC_SYS_GETTID: culong <const,cimport,nodecl>
+local NELIBC_SYS_TKILL: culong <const,cimport,nodecl>
+local NELIBC_SYS_FUTEX: culong <const,cimport,nodecl>
+local NELIBC_SYS_DUP3: culong <const,cimport,nodecl>
+local NELIBC_SYS_FCNTL: culong <const,cimport,nodecl>
+local NELIBC_SYS_PIPE2: culong <const,cimport,nodecl>
+local NELIBC_SYS_READ: culong <const,cimport,nodecl>
+local NELIBC_SYS_WRITE: culong <const,cimport,nodecl>
+local NELIBC_SYS_CLOSE: culong <const,cimport,nodecl>
+local NELIBC_SYS_POLL: culong <const,cimport,nodecl>
+local function nelibc_sys3(op: culong, a: culong, b: culong, c: culong): clong <cimport,nodecl> end
+local function nelibc_sys6(op: culong, a: culong, b: culong, c: culong, d: culong, e: culong,
+    f: culong): clong <cimport,nodecl> end
+local function nelibc_host_thread_area_current(): pointer <cimport> end
+local function sched_yield(): cint <cimport> end
+local function pthread_create(thread: *pointer, attr: pointer, start: function(pointer): pointer,
+    arg: pointer): cint <cimport> end
+local function pthread_join(thread: pointer, result: *pointer): cint <cimport> end
+local function addr(p: pointer): culong <inline>
+  return (@culong)((@usize)(p))
+end
+
+local Action: type = @record{handler: pointer, flags: culong, restorer: pointer, mask: culong}
+local seen: cint <volatile>
+local tid: culong <volatile>
+local lock: cint
+local rc: clong <volatile>
+local function on_signal(sig: cint): void
+  seen = sig
+end
+
+local function wait_futex(arg: pointer): pointer
+  tid = (@culong)(nelibc_sys3(NELIBC_SYS_GETTID, 0, 0, 0))
+  rc = nelibc_sys6(NELIBC_SYS_FUTEX, addr(&lock), 9, 0, 0, 0, 2) -- WAIT_BITSET
+  return nilptr
+end
+
+local function lanes(): cint
+  local action = Action{handler = (@pointer)(on_signal)}
+  if nelibc_sys6(NELIBC_SYS_RT_SIGACTION, 64, addr(&action), 0, 8, 0, 0) ~= 0 then return 10 end
+  local thread: pointer
+  if pthread_create(&thread, nilptr, wait_futex, nilptr) ~= 0 then return 11 end
+  -- pthread_create releases its startup gate before this yield.
+  sched_yield()
+  if tid == 0 then return 12 end
+  if nelibc_sys3(NELIBC_SYS_TKILL, tid, 64, 0) ~= 0 then return 13 end
+  if pthread_join(thread, nilptr) ~= 0 or rc ~= -4 or seen ~= 64 then return 14 end
+  if pthread_create(&thread, nilptr, wait_futex, nilptr) ~= 0 then return 15 end
+  sched_yield()
+  if nelibc_sys6(NELIBC_SYS_FUTEX, addr(&lock), 10, 1, 0, 0, 1) ~= 0 then return 16 end
+  if nelibc_sys6(NELIBC_SYS_FUTEX, addr(&lock), 10, 1, 0, 0, 2) ~= 1 then return 17 end
+  if pthread_join(thread, nilptr) ~= 0 or rc ~= 0 then return 18 end
+  return 0
+end
+
+local PollFD: type = @record{fd: cint, events: cshort, revents: cshort}
+local src: [65536]byte
+local dst: [65536]byte
+local function descriptors(): cint
+  local pair: [2]cint
+  if nelibc_sys3(NELIBC_SYS_PIPE2, addr(&pair), 0, 0) ~= 0 then return 20 end
+  local rd = (@culong)(pair[0])
+  local wr = (@culong)(pair[1])
+  if nelibc_sys3(NELIBC_SYS_DUP3, rd, 50, 0x80000) ~= 50 then return 21 end
+  if nelibc_sys3(NELIBC_SYS_FCNTL, 50, 4, 0x800) ~= 0 then return 22 end
+  if nelibc_sys3(NELIBC_SYS_FCNTL, rd, 3, 0) ~= 0x800 then return 23 end
+  if nelibc_sys3(NELIBC_SYS_FCNTL, rd, 1, 0) ~= 0 or nelibc_sys3(NELIBC_SYS_FCNTL, 50, 1, 0) ~= 1 then
+    return 24
+  end
+  if nelibc_sys3(NELIBC_SYS_READ, rd, addr(&dst), 1) ~= -11 then return 25 end
+  for i: cint = 0, < 65536 do src[i] = (@byte)(i % 251) end
+  if nelibc_sys3(NELIBC_SYS_WRITE, wr, addr(&src), 65533) ~= 65533 then return 26 end
+  if nelibc_sys3(NELIBC_SYS_READ, 50, addr(&dst), 65533) ~= 65533 then return 27 end
+  if nelibc_sys3(NELIBC_SYS_WRITE, wr, addr(&src), 65536) ~= 65536 then return 28 end
+  if nelibc_sys3(NELIBC_SYS_READ, rd, addr(&dst), 65536) ~= 65536 then return 29 end
+  for i: cint = 0, < 65536 do if dst[i] ~= src[i] then return 30 end end
+  if nelibc_sys3(NELIBC_SYS_CLOSE, wr, 0, 0) ~= 0 then return 31 end
+  local item = PollFD{50, 1, 0}
+  if nelibc_sys3(NELIBC_SYS_POLL, addr(&item), 1, 0) ~= 1 or (item.revents & 16) == 0 then return 32 end
+  if nelibc_sys3(NELIBC_SYS_READ, rd, addr(&dst), 1) ~= 0 then return 33 end
+  if nelibc_sys3(NELIBC_SYS_CLOSE, rd, 0, 0) ~= 0 or nelibc_sys3(NELIBC_SYS_CLOSE, 50, 0, 0) ~= 0 then
+    return 34
+  end
+  return 0
+end
+
+local function main(argc: cint, argv: pointer, env: pointer): cint <cexport, codename 'main'>
+  local tp: pointer
+  if nelibc_sys3(NELIBC_SYS_MQ_TIMEDSEND, 0, 0, 0) ~= -38 then return 1 end
+  if nelibc_sys3(NELIBC_SYS_ARCH_PRCTL, 0x1003, addr(&tp), 0) ~= 0 then return 2 end
+  if tp == nilptr or tp ~= nelibc_host_thread_area_current() then return 3 end
+  if nelibc_sys6(NELIBC_SYS_MMAP, 0, ~0_culong, 0, 0x22, ~0_culong, 0) ~= -12 then return 4 end
+  local result = descriptors()
+  if result ~= 0 then return result end
+  return lanes()
+end

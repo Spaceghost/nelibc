@@ -1,0 +1,147 @@
+require './lanes.nelua'
+
+-- Convert absolute real-time deadlines to the monotonic time used by
+-- the scheduler. Plain FUTEX_WAIT takes a relative duration.
+local function to_deadline(operation: clong, relative: boolean, timeout: *Timespec, out: *uint64): cint
+  if not valid_time(timeout) then return -EINVAL end
+  local target = nanoseconds(timeout)
+  local now: uint64
+  if monotonic_now(&now) ~= 0 then return -EINVAL end
+  if relative then $out = now + target
+  elseif (operation & 256) ~= 0 then
+    local real: uint64
+    if realtime_now(&real) ~= 0 then return -EINVAL end
+    $out = now
+    if target > real then $out = now + (target - real) end
+  else $out = target end
+  return 0
+end
+
+local function first_waiter(p: *cint): *Lane
+  for i: cint = 0, < LANE_COUNT do
+    if lanes[i].state == BLOCKED and lanes[i].wait_address == p then return &lanes[i] end
+  end
+  return nilptr
+end
+
+local function requeue(from: *cint, to: *cint, count: cint): clong
+  local moved: clong = 0
+  for i: cint = 0, < LANE_COUNT do
+    if moved >= count then break end
+    if lanes[i].state == BLOCKED and lanes[i].wait_address == from then
+      lanes[i].wait_address = to
+      moved = moved + 1
+    end
+  end
+  return moved
+end
+
+local function signed12(value: cint): cint <inline>
+  local field = value & 0xfff
+  if field >= 0x800 then return field - 0x1000 end
+  return field
+end
+
+local function wake_op(p: *cint, count: cint, other: *cint, count2: cint, encoded: cint): clong
+  if other == nilptr then return -EFAULT end
+  local op = (encoded >> 28) & 7
+  local cmp = (encoded >> 24) & 15
+  local operand: cint = signed12(encoded >> 12)
+  local limit = signed12(encoded)
+  if encoded < 0 then operand = (@cint)(1_cuint << (operand & 31)) end -- FUTEX_OP_OPARG_SHIFT
+  local old = atomic_load(other, ACQUIRE)
+  local value: cint
+  if op == 0 then value = operand
+  elseif op == 1 then value = (@cint)((@cuint)(old) + (@cuint)(operand))
+  elseif op == 2 then value = old | operand
+  elseif op == 3 then value = old & ~operand
+  elseif op == 4 then value = old ~ operand
+  else return -ENOSYS end
+  atomic_store(other, value, RELEASE)
+  local hit: boolean
+  if cmp == 0 then hit = old == limit
+  elseif cmp == 1 then hit = old ~= limit
+  elseif cmp == 2 then hit = old < limit
+  elseif cmp == 3 then hit = old <= limit
+  elseif cmp == 4 then hit = old > limit
+  elseif cmp == 5 then hit = old >= limit
+  else return -ENOSYS end
+  local result: clong = futex_wake(p, count, -1)
+  if hit then result = result + futex_wake(other, count2, -1) end
+  return result
+end
+
+local function compare_exchange(p: *cint, old: *cint, v: cint, weak: boolean, success: cint,
+    failure: cint): boolean <cimport '__atomic_compare_exchange_n',nodecl> end
+
+-- A priority-inheritance unlock hands ownership directly to the first
+-- waiting lane. Preserve the waiters bit if more lanes are blocked.
+local function with_waiters(p: *cint, tid: cint): cint
+  if first_waiter(p) ~= nilptr then return tid | FUTEX_WAITERS end
+  return tid
+end
+
+local function pi_unlock(p: *cint, me: *Lane): clong
+  if (atomic_load(p, ACQUIRE) & FUTEX_TID_MASK) ~= me.tid then return -EPERM end
+  local waiter = first_waiter(p)
+  if waiter == nilptr then
+    atomic_store(p, 0, RELEASE)
+  else
+    lane_ready(waiter, 0)
+    waiter.pi_handoff = true
+    atomic_store(p, with_waiters(p, waiter.tid), RELEASE)
+  end
+  return 0
+end
+
+local function pi_lock(p: *cint, attempt: boolean, timed: boolean, deadline: uint64): clong
+  local me = lane_current()
+  while true do
+    local old = atomic_load(p, ACQUIRE)
+    local owner = old & FUTEX_TID_MASK
+    if owner == 0 then
+      local next = with_waiters(p, me.tid | (old & FUTEX_OWNER_DIED))
+      if compare_exchange(p, &old, next, false, 4, ACQUIRE) then return 0 end
+      if attempt then return -EAGAIN end
+      continue
+    end
+    if attempt then return -EAGAIN end
+    if owner == me.tid then return -EDEADLK end
+    if lane_by_tid(owner) == nilptr then return -ESRCH end
+    if (old & FUTEX_WAITERS) == 0 and
+        not compare_exchange(p, &old, old | FUTEX_WAITERS, false, 4, ACQUIRE) then continue end
+    me.pi_handoff = false
+    local result = lane_block(p, -1, timed, deadline)
+    if me.pi_handoff then me.pi_handoff = false; return 0 end
+    if result == -ETIMEDOUT or result == -EINTR then return result end
+  end
+end
+
+global function host_futex(p: *cint, operation: clong, value: cint, arg: culong,
+    other: *cint, extra: cint): clong
+  if p == nilptr then return -EFAULT end
+  local op = operation & 0x7f
+  if (op == 9 or op == 10) and extra == 0 then return -EINVAL end
+  if op == 1 then return futex_wake(p, value, -1) end
+  if op == 10 then return futex_wake(p, value, extra) end
+  if op == 5 then return wake_op(p, value, other, (@cint)(arg), extra) end
+  if op == 3 or op == 4 then
+    if other == nilptr then return -EFAULT end
+    if op == 4 and atomic_load(p, ACQUIRE) ~= extra then return -EAGAIN end
+    local woken = futex_wake(p, value, -1)
+    return woken + requeue(p, other, (@cint)(arg))
+  end
+  if op == 7 then return pi_unlock(p, lane_current()) end
+  if op == 8 then return pi_lock(p, true, false, 0) end
+  local waiting = op == 0 or op == 9
+  if not waiting and op ~= 6 and op ~= 13 then return -ENOSYS end
+  if waiting and atomic_load(p, ACQUIRE) ~= value then return -EAGAIN end
+  local deadline: uint64 = 0
+  if arg ~= 0 then
+    local rc = to_deadline(operation, op == 0, (@*Timespec)(arg), &deadline)
+    if rc ~= 0 then return rc end
+  end
+  if not waiting then return pi_lock(p, false, arg ~= 0, deadline) end
+  if op == 0 then extra = -1 end
+  return lane_block(p, extra, arg ~= 0, deadline)
+end

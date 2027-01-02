@@ -728,4 +728,7 @@ static const unsigned short linux_aarch64_numbers[NELIBC_SYS_COUNT] = {
 #ifdef __NR_rt_sigqueueinfo
   [NELIBC_SYS_RT_SIGQUEUEINFO] = __NR_rt_sigqueueinfo + 1,
 #endif
+#ifdef __NR_arch_prctl
+  [NELIBC_SYS_ARCH_PRCTL] = __NR_arch_prctl + 1,
+#endif
 };

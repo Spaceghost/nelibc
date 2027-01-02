@@ -1,7 +1,7 @@
 /* Nelibc platform operations: the vocabulary the libc modules use to ask
  * the platform for work. The numbers are Nelibc's own, not any kernel's.
  * A backend answers them: src/sys/linux_x86_64_ops.c maps each to the
- * Linux x86-64 syscall it names; src/host/syscall_host.c answers them
+ * Linux x86-64 syscall it names; src/host/syscall_host.nelua answers them
  * from a nelibc_host callback table. The operation names say which
  * Linux syscall's semantics and argument shapes the modules expect;
  * a backend for another kernel translates where its kernel differs.
@@ -278,7 +278,8 @@ enum nelibc_sys_op {
   NELIBC_SYS_PROCESS_VM_READV = 259,
   NELIBC_SYS_PROCESS_VM_WRITEV = 260,
   NELIBC_SYS_RT_SIGQUEUEINFO = 261,
-  NELIBC_SYS_COUNT = 262
+  NELIBC_SYS_ARCH_PRCTL = 262,
+  NELIBC_SYS_COUNT = 263
 };
 
 /* Perform an operation. Results follow the Linux convention the modules

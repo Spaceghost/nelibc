@@ -5,14 +5,16 @@
 HOST_CFLAGS := -DNELIBC_STANDALONE -std=c11 -ffreestanding -fno-builtin -fno-stack-protector -fno-sanitize=all -Iinclude
 HOST_LINK_FLAGS := -DNELIBC_STANDALONE -nostdlib -static -no-pie -fno-pie -fno-stack-protector -ffreestanding -fno-builtin -fno-sanitize=all -Wl,-e,_start -Wl,--build-id=none -Iinclude
 
-$(OUT)/host-syscall-zig.o: src/host/syscall_host.c include/nelibc_host.h | $(OUT)
-	$(ZIG) cc $(ZIGFLAGS) $(HOST_CFLAGS) -c $< -o $@
-$(OUT)/host-boot-zig.o: src/host/boot_host.nelua src/host/host_types.nelua include/nelibc_host.h host.mk | $(OUT)
-	$(NELUA) -B -r --cc '$(ZIG) cc $(ZIGFLAGS)' --cflags='$(HOST_CFLAGS)' -o $@ $<
-$(OUT)/host-syscall-gcc.o: src/host/syscall_host.c include/nelibc_host.h | $(OUT)
-	gcc $(HOST_CFLAGS) -fno-tree-loop-distribute-patterns -c $< -o $@
-$(OUT)/host-boot-gcc.o: src/host/boot_host.nelua src/host/host_types.nelua include/nelibc_host.h host.mk | $(OUT)
-	$(NELUA) -B -r --cc 'gcc' --cflags='$(HOST_CFLAGS) -fno-tree-loop-distribute-patterns' -o $@ $<
+HOST_DISPATCH := $(addprefix src/host/,syscall_host.nelua runtime.nelua descriptors.nelua futex.nelua lanes.nelua signals.nelua)
+HOST_BACKEND := $(foreach cc,gcc zig,$(OUT)/host-boot-$(cc).o $(OUT)/host-syscall-$(cc).o)
+$(HOST_BACKEND): src/host/host_types.nelua include/nelibc_host.h host.mk | $(OUT)
+$(OUT)/host-syscall-gcc.o $(OUT)/host-boot-gcc.o: private HOST_EXTRA := -fno-tree-loop-distribute-patterns
+$(OUT)/host-syscall-zig.o $(OUT)/host-syscall-gcc.o: $(OUT)/host-syscall-%.o: $(HOST_DISPATCH)
+	$(NELUA) -B -r --cc '$(PROFILE_CC_$*)' --cflags='$(HOST_CFLAGS) $(HOST_EXTRA)' -o $@ src/host/syscall_host.nelua
+$(OUT)/host-boot-zig.o $(OUT)/host-boot-gcc.o: $(OUT)/host-boot-%.o: src/host/boot_host.nelua
+	$(NELUA) -B -r --cc '$(PROFILE_CC_$*)' --cflags='$(HOST_CFLAGS) $(HOST_EXTRA)' -o $@ src/host/boot_host.nelua
+$(OUT)/host-context-zig.o $(OUT)/host-context-gcc.o: $(OUT)/host-context-%.o: src/host/context_x86_64.S | $(OUT)
+	$(PROFILE_CC_$*) -c $< -o $@
 
 # The environment adapter, compiled for the host archive without
 # nelibc_thread_detached_exit: that helper unmaps its own stack and leaves
@@ -47,12 +49,12 @@ $(OUT)/sys-linux-x86_64-host-gcc-asm.o: src/sys/linux_x86_64.S | $(OUT)
 define host-archive
 	cp $< $@
 	$(AR) d $@ start-linux-x86_64-standalone-$(1).o sys-linux-x86_64-standalone-$(1)-asm.o sys-ops-standalone-$(1).o environment-adapter-standalone-$(1).o syscall-standalone-$(1).o auxv_linux-standalone-$(1).o
-	$(AR) rs $@ $(OUT)/sys-linux-x86_64-host-$(1)-asm.o $(OUT)/environment-adapter-host-$(1).o $(OUT)/host-syscall-$(1).o $(OUT)/host-boot-$(1).o
+	$(AR) rs $@ $(OUT)/sys-linux-x86_64-host-$(1)-asm.o $(OUT)/environment-adapter-host-$(1).o $(OUT)/host-syscall-$(1).o $(OUT)/host-boot-$(1).o $(OUT)/host-context-$(1).o
 endef
 
-$(OUT)/libnelibc-host-zig.a: $(OUT)/libnelibc-standalone-zig.a $(OUT)/host-syscall-zig.o $(OUT)/host-boot-zig.o $(OUT)/environment-adapter-host-zig.o $(OUT)/sys-linux-x86_64-host-zig-asm.o
+$(OUT)/libnelibc-host-zig.a: $(OUT)/libnelibc-standalone-zig.a $(OUT)/host-syscall-zig.o $(OUT)/host-boot-zig.o $(OUT)/host-context-zig.o $(OUT)/environment-adapter-host-zig.o $(OUT)/sys-linux-x86_64-host-zig-asm.o
 	$(call host-archive,zig)
-$(OUT)/libnelibc-host-gcc.a: $(OUT)/libnelibc-standalone-gcc.a $(OUT)/host-syscall-gcc.o $(OUT)/host-boot-gcc.o $(OUT)/environment-adapter-host-gcc.o $(OUT)/sys-linux-x86_64-host-gcc-asm.o
+$(OUT)/libnelibc-host-gcc.a: $(OUT)/libnelibc-standalone-gcc.a $(OUT)/host-syscall-gcc.o $(OUT)/host-boot-gcc.o $(OUT)/host-context-gcc.o $(OUT)/environment-adapter-host-gcc.o $(OUT)/sys-linux-x86_64-host-gcc-asm.o
 	$(call host-archive,gcc)
 
 lib-host-zig: $(OUT)/libnelibc-host-zig.a
@@ -99,16 +101,21 @@ host-smoke-gcc: $(OUT)/libnelibc-host-gcc.a tools/host_smoke.c tools/host_linux.
 	gcc $(HOST_LINK_FLAGS) -fno-tree-loop-distribute-patterns tools/host_smoke.c tools/host_linux.c $(OUT)/libnelibc-host-gcc.a -o $(OUT)/host-smoke-gcc
 	$(call host-smoke-run,gcc)
 
-# Run the failure cases inside a successfully booted host. Validate TLS
-# size checks, the image and control block, and failed binding cleanup.
-.PHONY: host-boot-check-zig host-boot-check-gcc
-host-boot-check-gcc: private BOOT_EXTRA := -fno-tree-loop-distribute-patterns
-host-boot-check-zig host-boot-check-gcc: host-boot-check-%: $(OUT)/libnelibc-host-%.a tools/host_boot_probe.nelua src/host/host_types.nelua tools/host_linux.c
-	$(NELUA) -B -r --cc '$(STDIO_CC_$*)' --cflags='$(HOST_CFLAGS) $(BOOT_EXTRA)' -o $(OUT)/$@.o tools/host_boot_probe.nelua
-	$(STDIO_CC_$*) $(HOST_LINK_FLAGS) $(BOOT_EXTRA) $(OUT)/$@.o tools/host_linux.c $< -o $(OUT)/$@
+# Link the Nelua probes through the same Linux callback harness as the
+# ordinary C consumer. The dispatcher probe also uses the public op enum.
+HOST_PROBES := $(foreach kind,boot dispatch,host-$(kind)-check-zig host-$(kind)-check-gcc)
+.PHONY: $(HOST_PROBES)
+host-boot-check-gcc host-dispatch-check-gcc: private HOST_EXTRA := -fno-tree-loop-distribute-patterns
+host-boot-check-zig host-boot-check-gcc: host-boot-check-%: $(OUT)/libnelibc-host-%.a tools/host_boot_probe.nelua src/host/host_types.nelua
+host-dispatch-check-zig host-dispatch-check-gcc: host-dispatch-check-%: $(OUT)/libnelibc-host-%.a tools/host_dispatch_probe.nelua include/nelibc_sys.h
+host-boot-check-gcc host-dispatch-check-gcc: private PROBE_CC = $(PROFILE_CC_gcc)
+host-boot-check-zig host-dispatch-check-zig: private PROBE_CC = $(PROFILE_CC_zig)
+$(HOST_PROBES): tools/host_linux.c host.mk
+	$(NELUA) -B -r --cc '$(PROBE_CC)' --cflags='$(HOST_CFLAGS) $(HOST_EXTRA)' -o $(OUT)/$@.o $(filter tools/%.nelua,$^)
+	$(PROBE_CC) $(HOST_LINK_FLAGS) $(HOST_EXTRA) $(OUT)/$@.o tools/host_linux.c $(filter %.a,$^) -o $(OUT)/$@
 	$(OUT)/$@
 
-host-matrix: host-check-zig host-check-gcc host-smoke-zig host-smoke-gcc host-boot-check-zig host-boot-check-gcc
+host-matrix: host-check-zig host-check-gcc host-smoke-zig host-smoke-gcc $(HOST_PROBES)
 
 # Link any Bend-emitted C file, unmodified, against the host profile and run
 # it under the Linux host:

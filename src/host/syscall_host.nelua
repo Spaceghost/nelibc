@@ -1,0 +1,340 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+require './descriptors.nelua'
+require './futex.nelua'
+
+-- nelibc_sys operations this module uses; tools/sys_ops.py keeps the block current. (begin)
+local SYS_READ: culong <comptime> = 0
+local SYS_WRITE: culong <comptime> = 1
+local SYS_OPEN: culong <comptime> = 2
+local SYS_CLOSE: culong <comptime> = 3
+local SYS_STAT: culong <comptime> = 4
+local SYS_FSTAT: culong <comptime> = 5
+local SYS_LSTAT: culong <comptime> = 6
+local SYS_POLL: culong <comptime> = 7
+local SYS_LSEEK: culong <comptime> = 8
+local SYS_MMAP: culong <comptime> = 9
+local SYS_MPROTECT: culong <comptime> = 10
+local SYS_MUNMAP: culong <comptime> = 11
+local SYS_BRK: culong <comptime> = 12
+local SYS_RT_SIGACTION: culong <comptime> = 13
+local SYS_RT_SIGPROCMASK: culong <comptime> = 14
+local SYS_IOCTL: culong <comptime> = 15
+local SYS_PREAD64: culong <comptime> = 16
+local SYS_PWRITE64: culong <comptime> = 17
+local SYS_READV: culong <comptime> = 18
+local SYS_WRITEV: culong <comptime> = 19
+local SYS_ACCESS: culong <comptime> = 20
+local SYS_PIPE: culong <comptime> = 21
+local SYS_SELECT: culong <comptime> = 22
+local SYS_SCHED_YIELD: culong <comptime> = 23
+local SYS_MREMAP: culong <comptime> = 24
+local SYS_MSYNC: culong <comptime> = 25
+local SYS_MADVISE: culong <comptime> = 26
+local SYS_DUP: culong <comptime> = 27
+local SYS_DUP2: culong <comptime> = 28
+local SYS_NANOSLEEP: culong <comptime> = 30
+local SYS_ALARM: culong <comptime> = 32
+local SYS_GETPID: culong <comptime> = 34
+local SYS_CLONE: culong <comptime> = 51
+local SYS_FORK: culong <comptime> = 52
+local SYS_VFORK: culong <comptime> = 53
+local SYS_EXECVE: culong <comptime> = 54
+local SYS_EXIT: culong <comptime> = 55
+local SYS_WAIT4: culong <comptime> = 56
+local SYS_KILL: culong <comptime> = 57
+local SYS_UNAME: culong <comptime> = 58
+local SYS_FCNTL: culong <comptime> = 59
+local SYS_GETCWD: culong <comptime> = 65
+local SYS_READLINK: culong <comptime> = 68
+local SYS_UMASK: culong <comptime> = 72
+local SYS_GETTIMEOFDAY: culong <comptime> = 73
+local SYS_GETRLIMIT: culong <comptime> = 74
+local SYS_GETRUSAGE: culong <comptime> = 75
+local SYS_SYSINFO: culong <comptime> = 76
+local SYS_TIMES: culong <comptime> = 77
+local SYS_GETUID: culong <comptime> = 78
+local SYS_GETGID: culong <comptime> = 79
+local SYS_GETEUID: culong <comptime> = 82
+local SYS_GETEGID: culong <comptime> = 83
+local SYS_SETPGID: culong <comptime> = 84
+local SYS_GETPPID: culong <comptime> = 85
+local SYS_GETPGRP: culong <comptime> = 86
+local SYS_SETSID: culong <comptime> = 87
+local SYS_GETPGID: culong <comptime> = 96
+local SYS_SIGALTSTACK: culong <comptime> = 101
+local SYS_SCHED_GETPARAM: culong <comptime> = 107
+local SYS_SCHED_SETSCHEDULER: culong <comptime> = 108
+local SYS_SCHED_GETSCHEDULER: culong <comptime> = 109
+local SYS_SCHED_GET_PRIORITY_MAX: culong <comptime> = 110
+local SYS_SCHED_GET_PRIORITY_MIN: culong <comptime> = 111
+local SYS_PRCTL: culong <comptime> = 114
+local SYS_GETTID: culong <comptime> = 121
+local SYS_TKILL: culong <comptime> = 135
+local SYS_TIME: culong <comptime> = 136
+local SYS_FUTEX: culong <comptime> = 137
+local SYS_SCHED_SETAFFINITY: culong <comptime> = 138
+local SYS_SCHED_GETAFFINITY: culong <comptime> = 139
+local SYS_SET_TID_ADDRESS: culong <comptime> = 141
+local SYS_CLOCK_GETTIME: culong <comptime> = 149
+local SYS_CLOCK_GETRES: culong <comptime> = 150
+local SYS_CLOCK_NANOSLEEP: culong <comptime> = 151
+local SYS_EXIT_GROUP: culong <comptime> = 152
+local SYS_TGKILL: culong <comptime> = 155
+local SYS_OPENAT: culong <comptime> = 163
+local SYS_NEWFSTATAT: culong <comptime> = 167
+local SYS_READLINKAT: culong <comptime> = 172
+local SYS_FACCESSAT: culong <comptime> = 174
+local SYS_PSELECT6: culong <comptime> = 175
+local SYS_PPOLL: culong <comptime> = 176
+local SYS_SET_ROBUST_LIST: culong <comptime> = 178
+local SYS_GET_ROBUST_LIST: culong <comptime> = 179
+local SYS_DUP3: culong <comptime> = 193
+local SYS_PIPE2: culong <comptime> = 194
+local SYS_PRLIMIT64: culong <comptime> = 197
+local SYS_GETRANDOM: culong <comptime> = 200
+local SYS_STATX: culong <comptime> = 206
+local SYS_ARCH_PRCTL: culong <comptime> = 262
+-- (end nelibc_sys operations)
+
+local Limit: type = @record{current: culong, maximum: culong}
+local function fill_limit(resource: clong, limit: *Limit): clong
+  if resource < 0 or resource > 15 then return -EINVAL end
+  if limit == nilptr then return 0 end
+  local infinity = ~0_culong
+  if resource == 3 then $limit = Limit{8 << 20, infinity} -- RLIMIT_STACK
+  elseif resource == 7 then $limit = Limit{FD_COUNT, FD_COUNT}
+  elseif resource == 6 then $limit = Limit{1, 1}
+  elseif resource == 11 or resource == 12 then $limit = Limit{}
+  else $limit = Limit{infinity, infinity} end
+  return 0
+end
+
+local function affinity(length: csize, mask: Set): clong
+  local host = host_table()
+  local count: cint = host.cpu_count
+  if count < 1 then count = 1 end
+  if count > 1024 then count = 1024 end
+  local size = ((@csize)(count) + 63) // 64 * 8
+  if mask == nilptr then return -EFAULT end
+  if length < size then return -EINVAL end
+  if length > 128 then length = 128 end
+  memset(mask, 0, length)
+  for cpu: cint = 0, < count do mask[cpu // 64] = mask[cpu // 64] | (1_culong << (cpu % 64)) end
+  return (@clong)(size)
+end
+
+local function strcpy(dest: Text, source: Path): Text <cimport> end
+local function uname(buf: Text): clong
+  if buf == nilptr then return -EFAULT end
+  memset(buf, 0, 390)
+  strcpy(buf, 'Linux')
+  strcpy(&buf[65], 'nelibc-host')
+  strcpy(&buf[130], '0.0.0-nelibc-host')
+  strcpy(&buf[195], '#1 single-lane')
+  strcpy(&buf[260], 'x86_64')
+  return 0
+end
+
+local reported: [16]cuint
+local function unsupported(host: HostRef, op: culong): clong
+  if op < 512 then
+    local slot = op // 32
+    local bit = 1_cuint << (op % 32)
+    if (reported[slot] & bit) ~= 0 then return -ENOSYS end
+    reported[slot] = reported[slot] | bit
+  end
+  if host.unsupported ~= nilptr then host.unsupported(host.context, op) end
+  return -ENOSYS
+end
+
+-- Distinguish the millisecond, timeval and timespec timeout conventions
+-- while sharing the actual readiness scans.
+local function poll_wait(op: culong, items: culong, count: culong, timeout: culong): clong
+  local timed = false
+  local ns: uint64 = 0
+  if op == SYS_POLL then
+    local ms = (@cint)(timeout)
+    timed = ms >= 0
+    if ms > 0 then ns = (@uint64)(ms) * 1000000 end
+  elseif timeout ~= 0 then
+    local t = (@*Timespec)(timeout)
+    if not valid_time(t) then return -EINVAL end
+    ns, timed = nanoseconds(t), true
+  end
+  return host_poll((@*[0]PollFD)(items), count, timed, ns)
+end
+
+local function select_wait(op: culong, count: clong, rd: Set, wr: Set, ex: Set, timeout: culong): clong
+  local ns: uint64 = 0
+  if timeout ~= 0 then
+    if op == SYS_SELECT then
+      local t = (@*Timeval)(timeout)
+      if t.sec < 0 or t.usec < 0 or t.usec >= 1000000 then return -EINVAL end
+      ns = (@uint64)(t.sec) * SECOND + (@uint64)(t.usec) * 1000
+    else
+      local t = (@*Timespec)(timeout)
+      if not valid_time(t) then return -EINVAL end
+      ns = nanoseconds(t)
+    end
+  end
+  return host_select(count, rd, wr, ex, timeout ~= 0, ns)
+end
+
+-- The numbers here are Nelibc operations, never raw Linux syscall numbers.
+-- The callback backend returns values and negative errors to the same
+-- public wrappers as the Linux backend.
+local function nelibc_sys6(op: culong, a: culong, b: culong, c: culong, d: culong, e: culong, f: culong): clong
+    <cexport, codename 'nelibc_sys6'>
+  local host = host_table()
+  if host == nilptr then
+    if op == SYS_EXIT or op == SYS_EXIT_GROUP then while true do end end
+    return -ENOSYS
+  end
+  local fd = (@clong)(a)
+  switch op do
+  case SYS_READ, SYS_WRITE then return host_io(fd, (@Bytes)(b), c, op == SYS_WRITE)
+  case SYS_READV, SYS_WRITEV then return host_iov(fd, (@*[0]IoVec)(b), (@clong)(c), op == SYS_WRITEV)
+  case SYS_CLOSE then return host_close(fd)
+  case SYS_LSEEK, SYS_PREAD64, SYS_PWRITE64 then return -ESPIPE
+  case SYS_OPEN, SYS_OPENAT, SYS_STAT, SYS_FSTAT, SYS_LSTAT, SYS_NEWFSTATAT, SYS_STATX,
+       SYS_ACCESS, SYS_FACCESSAT, SYS_READLINK, SYS_READLINKAT then return -ENOENT
+  case SYS_IOCTL then
+    if not fd_valid(fd) then return -EBADF end
+    return -ENOTTY
+  case SYS_FCNTL then return host_fcntl(fd, (@clong)(b), c)
+  case SYS_DUP then return host_fcntl(fd, 0, 0)
+  case SYS_DUP2 then
+    if a ~= b then return host_dup3(fd, (@clong)(b), 0) end
+    if not fd_valid(fd) then return -EBADF end
+    return fd
+  case SYS_DUP3 then return host_dup3(fd, (@clong)(b), (@cint)(c))
+  case SYS_PIPE then return host_pipe((@*[0]cint)(a), 0)
+  case SYS_PIPE2 then return host_pipe((@*[0]cint)(a), (@cint)(b))
+  case SYS_POLL, SYS_PPOLL then return poll_wait(op, a, b, c)
+  case SYS_SELECT, SYS_PSELECT6 then return select_wait(op, fd, (@Set)(b), (@Set)(c), (@Set)(d), e)
+  case SYS_GETCWD then
+    if b < 2 then return -ERANGE end
+    if a == 0 then return -EFAULT end
+    strcpy((@Text)(a), '/')
+    return 2
+  case SYS_UMASK then return 18 -- 022 octal
+
+  case SYS_MMAP then return host_mmap(b, (@clong)(d), (@clong)(e), (@clong)(f))
+  case SYS_MPROTECT then return host_mprotect((@pointer)(a), b, (@cint)(c))
+  case SYS_MUNMAP then return host_munmap((@pointer)(a), b)
+  case SYS_MREMAP then return host_mremap((@pointer)(a), b, c, (@clong)(d))
+  case SYS_BRK then return -ENOMEM
+  case SYS_MSYNC, SYS_MADVISE then return 0
+
+  case SYS_RT_SIGACTION then return host_sigaction(fd, (@*Sigaction)(b), (@*Sigaction)(c), d)
+  case SYS_RT_SIGPROCMASK then return host_sigprocmask(fd, (@*culong)(b), (@*culong)(c), d)
+  case SYS_SIGALTSTACK then return host_sigaltstack((@*Stack)(a), (@*Stack)(b))
+  case SYS_KILL then return deliver_signal((@cint)(b))
+  case SYS_TKILL then return deliver_to((@cint)(a), (@cint)(b))
+  case SYS_TGKILL then return deliver_to((@cint)(b), (@cint)(c))
+  case SYS_ALARM then return 0
+
+  case SYS_SCHED_YIELD then lane_yield(false, 0); return 0
+  case SYS_FUTEX then return host_futex((@*cint)(a), (@clong)(b), (@cint)(c), d, (@*cint)(e), (@cint)(f))
+  case SYS_ARCH_PRCTL then
+    if a == 0x1002 then -- ARCH_SET_FS
+      local tp = (@pointer)(b)
+      local lane = lane_current()
+      local rc = host.thread_area_set(host.context, tp)
+      if rc == 0 then
+        nelibc_host_thread_area_record(tp)
+        lane.thread_pointer = tp
+      end
+      return rc
+    elseif a == 0x1003 then -- ARCH_GET_FS
+      if b == 0 then return -EFAULT end
+      $(@*pointer)(b) = nelibc_host_thread_area_current()
+      return 0
+    end
+    return -EINVAL
+  case SYS_GETTID then return lane_current().tid
+  case SYS_SET_TID_ADDRESS then
+    local lane = lane_current()
+    lane.clear_tid = (@*cint)(a)
+    return lane.tid
+  case SYS_SET_ROBUST_LIST then
+    local lane = lane_current()
+    lane.robust_list = (@pointer)(a)
+    return 0
+  case SYS_GET_ROBUST_LIST then
+    local lane = lane_current()
+    if a ~= 0 and a ~= (@culong)(lane.tid) then return -ESRCH end
+    if b == 0 or c == 0 then return -EFAULT end
+    $(@*pointer)(b) = lane.robust_list
+    $(@*csize)(c) = 24
+    return 0
+  case SYS_SCHED_GETPARAM then
+    if b ~= 0 then $(@*cint)(b) = 0 end
+    return 0
+  case SYS_SCHED_SETSCHEDULER then
+    if b == 0 then return 0 end
+    return -EPERM
+  case SYS_SCHED_GETSCHEDULER, SYS_SCHED_SETAFFINITY then return 0
+  case SYS_SCHED_GETAFFINITY then return affinity(b, (@Set)(c))
+  case SYS_SCHED_GET_PRIORITY_MAX, SYS_SCHED_GET_PRIORITY_MIN then
+    if a ~= 1 and a ~= 2 then return 0 end
+    if op == SYS_SCHED_GET_PRIORITY_MAX then return 99 end
+    return 1
+  case SYS_EXIT then lane_exit((@cint)(a)); while true do end
+  case SYS_EXIT_GROUP then host.exit(host.context, (@cint)(a)); while true do end
+  case SYS_WAIT4 then return -ECHILD
+
+  case SYS_NANOSLEEP then return host_nanosleep(1, 0, (@*Timespec)(a), (@*Timespec)(b))
+  case SYS_CLOCK_NANOSLEEP then return host_nanosleep((@cint)(a), (@cint)(b), (@*Timespec)(c), (@*Timespec)(d))
+  case SYS_CLOCK_GETTIME then return host_clock_gettime((@cint)(a), (@*Timespec)(b))
+  case SYS_CLOCK_GETRES then
+    if a > 7 then return -EINVAL end
+    if b ~= 0 then $(@*Timespec)(b) = Timespec{0, 1} end
+    return 0
+  case SYS_TIME, SYS_GETTIMEOFDAY then
+    if op == SYS_GETTIMEOFDAY and a == 0 then return 0 end
+    local ns: uint64
+    local rc = realtime_now(&ns)
+    if rc ~= 0 then return rc end
+    local sec = (@clong)(ns // SECOND)
+    if op == SYS_TIME then
+      if a ~= 0 then $(@*clong)(a) = sec end
+      return sec
+    end
+    $(@*Timeval)(a) = Timeval{sec, (@clong)(ns % SECOND // 1000)}
+    return 0
+  case SYS_TIMES then
+    local ns: uint64
+    if a ~= 0 then memset((@pointer)(a), 0, 32) end
+    if monotonic_now(&ns) ~= 0 then return 0 end
+    return (@clong)(ns // 10000000)
+
+  case SYS_GETUID, SYS_GETGID, SYS_GETEUID, SYS_GETEGID then return 0
+  case SYS_GETPID, SYS_SETPGID, SYS_GETPPID, SYS_GETPGRP, SYS_GETPGID, SYS_SETSID then return 1
+  case SYS_UNAME then return uname((@Text)(a))
+  case SYS_GETRLIMIT then return fill_limit(fd, (@*Limit)(b))
+  case SYS_PRLIMIT64 then
+    if c ~= 0 then
+      local requested = (@*Limit)(c)
+      if requested.current > requested.maximum then return -EINVAL end
+    end
+    return fill_limit((@clong)(b), (@*Limit)(d))
+  case SYS_GETRUSAGE then
+    if b ~= 0 then memset((@pointer)(b), 0, 144) end
+    return 0
+  case SYS_PRCTL then
+    if a == 15 then return 0 end
+    if a ~= 16 then return -EINVAL end
+    if b == 0 then return -EFAULT end
+    strcpy((@Text)(b), 'nelibc')
+    return 0
+  case SYS_CLONE, SYS_FORK, SYS_VFORK, SYS_EXECVE, SYS_SYSINFO, SYS_GETRANDOM then return -ENOSYS
+  else return unsupported(host, op)
+  end
+end
+
+local function nelibc_sys3(op: culong, a: culong, b: culong, c: culong): clong
+    <cexport, codename 'nelibc_sys3'>
+  return nelibc_sys6(op, a, b, c, 0, 0, 0)
+end

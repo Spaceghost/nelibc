@@ -810,12 +810,12 @@ float-divide-precheck-matrix: float-divide-precheck-zig float-divide-precheck-gc
 # charge of the entire group.
 hybrid-stdio-objs = $(addprefix $(OUT)/,$(addsuffix -$(1).o,stdio-format stdio-lock-hybrid stdio-host-adapter stdio-format-host-adapter stdio-asprintf-hybrid))
 hybrid-targets = $(addprefix $(OUT)/$(1)-,gcc.o zig.o zig-musl.o tcc.o)
-STDIO_CC_gcc = gcc
-STDIO_CC_zig = $(ZIG) cc $(ZIGFLAGS)
-STDIO_CC_zig-musl = $(STDIO_CC_zig)
-STDIO_CC_tcc = $(TCC)
+PROFILE_CC_gcc = gcc
+PROFILE_CC_zig = $(ZIG) cc $(ZIGFLAGS)
+PROFILE_CC_zig-musl = $(PROFILE_CC_zig)
+PROFILE_CC_tcc = $(TCC)
 STDIO_TARGET_zig-musl = -target x86_64-linux-musl
-STDIO_NELUA = $(NELUA) -B -r --cc '$(STDIO_CC_$*)' --cflags='$(strip $(STDIO_TARGET_$*) -fno-builtin)'
+STDIO_NELUA = $(NELUA) -B -r --cc '$(PROFILE_CC_$*)' --cflags='$(strip $(STDIO_TARGET_$*) -fno-builtin)'
 
 $(OUT)/stdio-format-gcc-raw.o $(OUT)/stdio-format-zig-raw.o $(OUT)/stdio-format-zig-musl-raw.o: $(OUT)/stdio-format-%-raw.o: src/stdio.nelua src/long_double.nelua Makefile | $(OUT)
 	$(STDIO_NELUA) -o $@ $<
@@ -841,11 +841,11 @@ $(call hybrid-targets,stdio-format-host-adapter): $(OUT)/stdio-format-host-adapt
 $(OUT)/alloc-hybrid-adapter-zig-musl.o: private ALLOC_DEFINES := -D NELIBC_MUSL=true
 $(OUT)/alloc-hybrid-adapter-tcc.o: private ALLOC_DEFINES := -D NELIBC_TCC=true
 $(call hybrid-targets,alloc-hybrid-adapter): $(OUT)/alloc-hybrid-adapter-%.o: src/alloc_hybrid_adapter.nelua Makefile | $(OUT)
-	$(NELUA) -B -r --cc '$(STDIO_CC_$*)' --cflags='$(strip $(STDIO_TARGET_$*) -fno-builtin -fno-sanitize=all)' $(ALLOC_DEFINES) -o $@ $<
+	$(NELUA) -B -r --cc '$(PROFILE_CC_$*)' --cflags='$(strip $(STDIO_TARGET_$*) -fno-builtin -fno-sanitize=all)' $(ALLOC_DEFINES) -o $@ $<
 
 $(OUT)/stdio-host-adapter-zig-musl.o: private HOST_FILE_DEFINES := -D NELIBC_MUSL=true
 $(call hybrid-targets,stdio-host-adapter): $(OUT)/stdio-host-adapter-%.o: src/stdio_host_adapter.nelua Makefile | $(OUT)
-	$(NELUA) -B -r --cc '$(STDIO_CC_$*)' --cflags='$(strip $(STDIO_TARGET_$*) -D_GNU_SOURCE -fno-builtin -fno-sanitize=all)' $(HOST_FILE_DEFINES) -o $@ $<
+	$(NELUA) -B -r --cc '$(PROFILE_CC_$*)' --cflags='$(strip $(STDIO_TARGET_$*) -D_GNU_SOURCE -fno-builtin -fno-sanitize=all)' $(HOST_FILE_DEFINES) -o $@ $<
 	@# TinyCC ignores weak on imported data. Keep the glibc fast path optional.
 	$(if $(filter tcc,$*),$(OBJCOPY) --weaken-symbol=__libc_single_threaded $@)
 
@@ -1279,8 +1279,8 @@ libc-test-standalone-zig: libc-test-api-zig
 MALLOC_OWNERSHIP_TESTS := $(addprefix malloc-ownership-,gcc zig tcc)
 .PHONY: $(MALLOC_OWNERSHIP_TESTS)
 $(MALLOC_OWNERSHIP_TESTS): malloc-ownership-%: $(OUT)/libnelibc-%.a tools/allocator_ownership.nelua
-	$(NELUA) -B -r --cc '$(STDIO_CC_$*)' --cflags=-fno-builtin -o $(OUT)/$@.o tools/allocator_ownership.nelua
-	$(if $(filter tcc,$*),$(ZIG) cc $(ZIGFLAGS),$(STDIO_CC_$*)) -pthread -fno-builtin $(OUT)/$@.o $< -ldl $(if $(filter tcc,$*),$(TCC_LIBTCC1)) -o $(OUT)/$@
+	$(NELUA) -B -r --cc '$(PROFILE_CC_$*)' --cflags=-fno-builtin -o $(OUT)/$@.o tools/allocator_ownership.nelua
+	$(if $(filter tcc,$*),$(ZIG) cc $(ZIGFLAGS),$(PROFILE_CC_$*)) -pthread -fno-builtin $(OUT)/$@.o $< -ldl $(if $(filter tcc,$*),$(TCC_LIBTCC1)) -o $(OUT)/$@
 	$(OUT)/$@
 
 malloc-ownership-matrix: $(MALLOC_OWNERSHIP_TESTS)

@@ -67,6 +67,7 @@ thread src/thread.nelua
 alloc src/alloc.nelua
 alloc_exports src/alloc/standalone_exports.nelua
 boot_host src/host/boot_host.nelua
+syscall_host src/host/syscall_host.nelua
 spawn src/spawn_standalone.nelua
 popen src/popen.nelua
 mqueue src/mqueue.nelua
@@ -88,7 +89,7 @@ done
 for c in credential_adapter environment_adapter complex_abi; do
   cp "src/$c.c" "$OUT/src/$c.c"
 done
-cp src/host/syscall_host.c "$OUT/src/syscall_host.c"
+cp src/host/context_x86_64.S "$OUT/src/context_x86_64.S"
 cp src/sys/linux_x86_64.S "$OUT/src/linux_x86_64.S"
 cp src/memory_x86_64.S "$OUT/src/memory_x86_64.S"
 cp src/math_core_x86_64.S "$OUT/src/math_core_x86_64.S"
@@ -127,7 +128,7 @@ CFLAGS_environment_adapter := -g0 -ffunction-sections -fno-asynchronous-unwind-t
 C_OBJECTS := $(filter-out environment_adapter,$(basename $(notdir $(wildcard src/*.c))))
 OBJECTS := $(addprefix $(O)/,$(addsuffix .o,$(C_OBJECTS))) \
   $(O)/environment_adapter_host.o \
-  $(O)/linux_x86_64_host.o $(O)/memory_x86_64.o $(O)/math_core_x86_64.o $(O)/setjmp_x86_64.o
+  $(O)/linux_x86_64_host.o $(O)/context_x86_64.o $(O)/memory_x86_64.o $(O)/math_core_x86_64.o $(O)/setjmp_x86_64.o
 
 all: $(O)/libnelibc-host.a
 
@@ -154,6 +155,8 @@ $(O)/linux_x86_64_host.o: src/linux_x86_64.S | $(O)
 $(O)/environment_adapter_host.o: $(O)/environment_adapter.o
 	$(OBJCOPY) --remove-section=.text.nelibc_thread_detached_exit $< $@
 
+$(O)/context_x86_64.o: src/context_x86_64.S | $(O)
+	$(CC) -c $< -o $@
 $(O)/memory_x86_64.o: src/memory_x86_64.S | $(O)
 	$(CC) -c $< -o $@
 $(O)/math_core_x86_64.o: src/math_core_x86_64.S | $(O)
