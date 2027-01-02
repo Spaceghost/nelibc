@@ -115,6 +115,7 @@ NELUA_MODULES = [
     "src/spawn_standalone.nelua",
     "src/ipc.nelua",
     "src/syscall.nelua",
+    "src/stdio_lock.nelua",
     "src/alloc.nelua",
     "src/sys/linux_x86_64.nelua",
 ]

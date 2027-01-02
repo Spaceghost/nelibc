@@ -1,0 +1,47 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<pthread.h>'
+
+-- TinyCC lacks the atomic builtins used by the per-stream futex path.
+-- The hybrid profile shares a recursive mutex initialized by the host.
+local Mutex: type <cimport,nodecl,codename 'pthread_mutex_t'> = @record{}
+local Attr: type <cimport,nodecl,codename 'pthread_mutexattr_t'> = @record{}
+local Once: type <cimport,nodecl,codename 'pthread_once_t'> = @record{}
+local PTHREAD_MUTEX_RECURSIVE: cint <const,cimport,nodecl>
+local function pthread_once(once: *Once, init: function(): void): cint <cimport,nodecl> end
+local function pthread_mutex_init(m: *Mutex, attr: *Attr): cint <cimport,nodecl> end
+local function pthread_mutex_lock(m: *Mutex): cint <cimport,nodecl> end
+local function pthread_mutex_trylock(m: *Mutex): cint <cimport,nodecl> end
+local function pthread_mutex_unlock(m: *Mutex): cint <cimport,nodecl> end
+local function pthread_mutexattr_init(attr: *Attr): cint <cimport,nodecl> end
+local function pthread_mutexattr_settype(attr: *Attr, kind: cint): cint <cimport,nodecl> end
+local function pthread_mutexattr_destroy(attr: *Attr): cint <cimport,nodecl> end
+
+local mutex: Mutex
+local once: Once -- PTHREAD_ONCE_INIT is zero on the TinyCC/glibc target.
+
+local function initialize(): void
+  local attr: Attr
+  pthread_mutexattr_init(&attr)
+  pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE)
+  pthread_mutex_init(&mutex, &attr)
+  pthread_mutexattr_destroy(&attr)
+end
+
+local function nelibc_stdio_lock(word: *cint, owner: *cint, depth: *cint): void
+    <cexport, codename 'nelibc_stdio_lock'>
+  pthread_once(&once, initialize)
+  pthread_mutex_lock(&mutex)
+end
+
+local function nelibc_stdio_trylock(word: *cint, owner: *cint, depth: *cint): cint
+    <cexport, codename 'nelibc_stdio_trylock'>
+  pthread_once(&once, initialize)
+  if pthread_mutex_trylock(&mutex) == 0 then return 0 end
+  return 1
+end
+
+local function nelibc_stdio_unlock(word: *cint, owner: *cint, depth: *cint): void
+    <cexport, codename 'nelibc_stdio_unlock'>
+  pthread_mutex_unlock(&mutex)
+end

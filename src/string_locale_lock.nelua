@@ -1,0 +1,40 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- The public string functions need per-thread storage even in the
+-- freestanding profile, which has no locale cache or pthread dependency.
+local Text: type = @*[0]cchar
+## if NELIBC_TCC then
+-- Nelua's threadlocal qualifier expands to nothing for TinyCC. The
+-- supported mob build accepts __thread and emits real ELF TLS symbols.
+local state: Text <cqualifier '__thread'>
+local buffer: [32]cchar <cqualifier '__thread'>
+## else
+local state: Text <threadlocal>
+local buffer: [32]cchar <threadlocal>
+## end
+
+local function nelibc_strtok_state(): *Text <cexport, codename 'nelibc_strtok_state'>
+  return &state
+end
+
+local function nelibc_strsignal_buffer(): Text <cexport, codename 'nelibc_strsignal_buffer'>
+  return (@Text)(&buffer)
+end
+
+## if not NELIBC_FREESTANDING then
+## cinclude '<pthread.h>'
+local Mutex: type <cimport,nodecl,codename 'pthread_mutex_t'> = @record{}
+local function pthread_mutex_lock(m: *Mutex): cint <cimport,nodecl> end
+local function pthread_mutex_unlock(m: *Mutex): cint <cimport,nodecl> end
+-- Both glibc and musl use an all-zero PTHREAD_MUTEX_INITIALIZER.
+local mutex: Mutex
+
+local function nelibc_locale_cache_lock(): void <cexport, codename 'nelibc_locale_cache_lock'>
+  pthread_mutex_lock(&mutex)
+end
+
+local function nelibc_locale_cache_unlock(): void <cexport, codename 'nelibc_locale_cache_unlock'>
+  pthread_mutex_unlock(&mutex)
+end
+## end

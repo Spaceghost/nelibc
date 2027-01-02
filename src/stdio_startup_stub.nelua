@@ -1,0 +1,12 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- Small programs can leave stdio out. Linking the full module supplies
+-- the strong initializer, and only hybrid builds need the host sink.
+local function nelibc_stdio_init(): void <cexport, codename 'nelibc_stdio_init', cattribute 'weak'>
+end
+
+local function nelibc_host_format_write(stream: pointer, buf: *const void, size: csize): csize
+    <cexport, codename 'nelibc_host_format_write', cattribute 'weak'>
+  return 0
+end

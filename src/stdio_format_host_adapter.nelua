@@ -1,0 +1,44 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+require 'C.stdarg'
+
+-- The host FILE stays opaque. Only the sink and stream lock depend on
+-- its owner. Argument decoding and formatting live in stdio.nelua.
+local Format: type = @*const [0]cchar
+local function nelibc_host_stdout(): pointer <cimport> end
+local function nelibc_host_stream_lock(stream: pointer): cint <cimport> end
+local function nelibc_host_stream_unlock(stream: pointer, token: cint): void <cimport> end
+local function nelibc_vfprintf_host(stream: pointer, fmt: Format, args: cvalist): cint <cimport> end
+local function fwrite_unlocked(buf: *const void, size: csize, n: csize, stream: pointer): csize <cimport> end
+
+local function nelibc_host_format_write(stream: pointer, buf: *const void, size: csize): csize
+    <cexport, codename 'nelibc_host_format_write'>
+  return fwrite_unlocked(buf, 1, size, stream)
+end
+
+local function vfprintf(stream: pointer, fmt: Format, args: cvalist): cint <cexport, codename 'vfprintf'>
+  local token = nelibc_host_stream_lock(stream)
+  local rc = nelibc_vfprintf_host(stream, fmt, args)
+  nelibc_host_stream_unlock(stream, token)
+  return rc
+end
+
+local function fprintf(stream: pointer, fmt: Format, ...: cvarargs): cint <cexport, codename 'fprintf'>
+  local args: cvalist
+  C.va_start(args, fmt)
+  local rc = vfprintf(stream, fmt, args)
+  C.va_end(args)
+  return rc
+end
+
+local function vprintf(fmt: Format, args: cvalist): cint <cexport, codename 'vprintf'>
+  return vfprintf(nelibc_host_stdout(), fmt, args)
+end
+
+local function printf(fmt: Format, ...: cvarargs): cint <cexport, codename 'printf'>
+  local args: cvalist
+  C.va_start(args, fmt)
+  local rc = vprintf(fmt, args)
+  C.va_end(args)
+  return rc
+end

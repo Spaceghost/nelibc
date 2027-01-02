@@ -1,0 +1,138 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+## cinclude '<stdio.h>'
+
+-- FILE, fpos_t and the stream buffers belong to the host. Keep them opaque.
+local Text: type = @*const [0]cchar
+local stdin: pointer <cimport,nodecl>
+local stdout: pointer <cimport,nodecl>
+local stderr: pointer <cimport,nodecl>
+local BUFSIZ: cint <const,cimport,nodecl>
+local function flockfile(stream: pointer): void <cimport,nodecl> end
+local function funlockfile(stream: pointer): void <cimport,nodecl> end
+
+local function nelibc_host_stdin(): pointer <cexport, codename 'nelibc_host_stdin'>
+  return stdin
+end
+
+local function nelibc_host_stdout(): pointer <cexport, codename 'nelibc_host_stdout'>
+  return stdout
+end
+
+local function nelibc_host_stderr(): pointer <cexport, codename 'nelibc_host_stderr'>
+  return stderr
+end
+
+local function nelibc_host_bufsiz(): csize <cexport, codename 'nelibc_host_bufsiz'>
+  return BUFSIZ
+end
+
+## if NELIBC_MUSL then
+local function host_fdopen(fd: cint, mode: Text): pointer <cimport '__fdopen'> end
+## else
+-- Glibc's internal entry points bypass our interposed public functions.
+local function host_fdopen(fd: cint, mode: Text): pointer <cimport '_IO_fdopen'> end
+local function _IO_fclose(stream: pointer): cint <cimport> end
+local function _IO_flockfile(stream: pointer): void <cimport> end
+local function _IO_ftrylockfile(stream: pointer): cint <cimport> end
+local function _IO_funlockfile(stream: pointer): void <cimport> end
+local function _IO_fgetpos(stream: pointer, pos: pointer): cint <cimport> end
+local function _IO_fsetpos(stream: pointer, pos: *const void): cint <cimport> end
+local function _IO_setvbuf(stream: pointer, buf: pointer, mode: cint, size: csize): cint <cimport> end
+local function freopen64(path: Text, mode: Text, stream: pointer): pointer <cimport,nodecl> end
+local __libc_single_threaded: cchar <cimport,volatile,cattribute 'weak'>
+
+local function nelibc_host_fclose(stream: pointer): cint <cexport, codename 'nelibc_host_fclose'>
+  return _IO_fclose(stream)
+end
+
+local function nelibc_host_flockfile(stream: pointer): void <cexport, codename 'nelibc_host_flockfile'>
+  _IO_flockfile(stream)
+end
+
+local function nelibc_host_ftrylockfile(stream: pointer): cint <cexport, codename 'nelibc_host_ftrylockfile'>
+  return _IO_ftrylockfile(stream)
+end
+
+local function nelibc_host_funlockfile(stream: pointer): void <cexport, codename 'nelibc_host_funlockfile'>
+  _IO_funlockfile(stream)
+end
+
+local function nelibc_host_fgetpos(stream: pointer, pos: pointer): cint <cexport, codename 'nelibc_host_fgetpos'>
+  return _IO_fgetpos(stream, pos)
+end
+
+local function nelibc_host_fsetpos(stream: pointer, pos: *const void): cint
+    <cexport, codename 'nelibc_host_fsetpos'>
+  return _IO_fsetpos(stream, pos)
+end
+
+local function nelibc_host_setvbuf(stream: pointer, buf: pointer, mode: cint, size: csize): cint
+    <cexport, codename 'nelibc_host_setvbuf'>
+  return _IO_setvbuf(stream, buf, mode, size)
+end
+
+-- On musl, freopen64 aliases freopen and would recurse.
+local function nelibc_host_freopen(path: Text, mode: Text, stream: pointer): pointer
+    <cexport, codename 'nelibc_host_freopen'>
+  return freopen64(path, mode, stream)
+end
+## end
+
+local function nelibc_host_fdopen(fd: cint, mode: Text): pointer <cexport, codename 'nelibc_host_fdopen'>
+  return host_fdopen(fd, mode)
+end
+
+local function nelibc_host_stream_lock(stream: pointer): cint <cexport, codename 'nelibc_host_stream_lock'>
+## if not NELIBC_MUSL then
+  if &__libc_single_threaded ~= nilptr and __libc_single_threaded ~= 0 then return 0 end
+## end
+  flockfile(stream)
+  return 1
+end
+
+local function nelibc_host_stream_unlock(stream: pointer, token: cint): void
+    <cexport, codename 'nelibc_host_stream_unlock'>
+  if token ~= 0 then funlockfile(stream) end
+end
+
+local function nelibc_host_fmemopen_glibc_termination(): cint
+    <cexport, codename 'nelibc_host_fmemopen_glibc_termination'>
+## if NELIBC_MUSL then
+  return 0
+## else
+  return 1
+## end
+end
+
+-- cookie_io_functions_t is passed by value. On both hybrid targets the
+-- seek callback uses a signed 64-bit offset, and ssize_t is a long.
+local CookieIO: type <cimport,nodecl,codename 'cookie_io_functions_t'> = @record{
+  read: function(pointer, *[0]cchar, csize): clong,
+  write: function(pointer, Text, csize): clong,
+  seek: function(pointer, *clong, cint): cint,
+  close: function(pointer): cint
+}
+local function fopencookie(cookie: pointer, mode: Text, io: CookieIO): pointer <cimport,nodecl> end
+local function nelibc_open_memstream_write(cookie: pointer, buf: Text, n: csize): clong <cimport> end
+local function nelibc_open_memstream_seek(cookie: pointer, offset: *clong, whence: cint): cint <cimport> end
+local function nelibc_open_memstream_close(cookie: pointer): cint <cimport> end
+local function nelibc_fmemopen_read(cookie: pointer, buf: *[0]cchar, n: csize): clong <cimport> end
+local function nelibc_fmemopen_write(cookie: pointer, buf: Text, n: csize): clong <cimport> end
+local function nelibc_fmemopen_seek(cookie: pointer, offset: *clong, whence: cint): cint <cimport> end
+local function nelibc_fmemopen_close(cookie: pointer): cint <cimport> end
+
+local function nelibc_host_open_memstream(cookie: pointer): pointer
+    <cexport, codename 'nelibc_host_open_memstream'>
+  local io: CookieIO
+  io.write, io.seek, io.close = nelibc_open_memstream_write, nelibc_open_memstream_seek, nelibc_open_memstream_close
+  return fopencookie(cookie, 'w', io)
+end
+
+local function nelibc_host_fmemopen_cookie(cookie: pointer, mode: Text): pointer
+    <cexport, codename 'nelibc_host_fmemopen_cookie'>
+  local io: CookieIO
+  io.read, io.write = nelibc_fmemopen_read, nelibc_fmemopen_write
+  io.seek, io.close = nelibc_fmemopen_seek, nelibc_fmemopen_close
+  return fopencookie(cookie, mode, io)
+end

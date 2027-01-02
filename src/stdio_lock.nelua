@@ -1,0 +1,68 @@
+## pragmas.nogc = true
+## pragmas.noentrypoint = true
+
+-- nelibc_sys operations this module uses; tools/sys_ops.py keeps the block current. (begin)
+local SYS_GETTID: culong <comptime> = 121
+local SYS_FUTEX: culong <comptime> = 137
+-- (end nelibc_sys operations)
+
+local function nelibc_sys6(op: culong, a: culong, b: culong, c: culong,
+    d: culong, e: culong, f: culong): clong <cimport> end
+## if NELIBC_STANDALONE then
+local function current_tid(): cint <cimport 'nelibc_thread_current_tid'> end
+## else
+-- A hybrid caller may fork without invalidating the standalone TLS cache.
+local function nelibc_sys3(op: culong, a: culong, b: culong, c: culong): clong <cimport> end
+local function current_tid(): cint <inline>
+  return (@cint)(nelibc_sys3(SYS_GETTID, 0, 0, 0))
+end
+## end
+
+local ACQUIRE: cint <comptime> = 2
+local RELEASE: cint <comptime> = 3
+local function load(p: *cint, order: cint): cint <cimport '__atomic_load_n',nodecl> end
+local function store(p: *cint, v: cint, order: cint): void <cimport '__atomic_store_n',nodecl> end
+local function exchange(p: *cint, v: cint, order: cint): cint <cimport '__atomic_exchange_n',nodecl> end
+local function compare_exchange(p: *cint, old: *cint, v: cint, weak: boolean, success: cint,
+    failure: cint): boolean <cimport '__atomic_compare_exchange_n',nodecl> end
+
+-- 0 is free, 1 is held, 2 is held with possible waiters. A woken
+-- thread acquires in state 2 so the next unlock wakes another sleeper.
+local function acquire(word: *cint, owner: *cint, depth: *cint, wait: boolean): cint
+  local tid = current_tid()
+  if load(owner, ACQUIRE) == tid then
+    $depth = $depth + 1
+    return 0
+  end
+  local expected: cint = 0
+  if not compare_exchange(word, &expected, 1, false, ACQUIRE, 0) then
+    if not wait then return 1 end
+    while exchange(word, 2, ACQUIRE) ~= 0 do
+      nelibc_sys6(SYS_FUTEX, (@culong)((@usize)(word)), 128, 2, 0, 0, 0)
+    end
+  end
+  $depth = 1
+  store(owner, tid, RELEASE)
+  return 0
+end
+
+local function nelibc_stdio_lock(word: *cint, owner: *cint, depth: *cint): void
+    <cexport, codename 'nelibc_stdio_lock'>
+  acquire(word, owner, depth, true)
+end
+
+local function nelibc_stdio_trylock(word: *cint, owner: *cint, depth: *cint): cint
+    <cexport, codename 'nelibc_stdio_trylock'>
+  return acquire(word, owner, depth, false)
+end
+
+local function nelibc_stdio_unlock(word: *cint, owner: *cint, depth: *cint): void
+    <cexport, codename 'nelibc_stdio_unlock'>
+  if load(owner, ACQUIRE) ~= current_tid() then return end
+  $depth = $depth - 1
+  if $depth ~= 0 then return end
+  store(owner, 0, RELEASE)
+  if exchange(word, 0, RELEASE) == 2 then
+    nelibc_sys6(SYS_FUTEX, (@culong)((@usize)(word)), 129, 1, 0, 0, 0)
+  end
+end

@@ -884,8 +884,9 @@ Hybrid `strcoll` and `strxfrm` are implemented in `src/string_locale.nelua`.
 They call the host's locale-specific entry points with the current thread
 locale, so host `setlocale`/`uselocale` changes are honored. Non-C global
 locales use an eight-entry process-lifetime cache; long names or a full cache
-use temporary locale objects. `src/string_locale_lock.c` supplies only the
-portable pthread mutex used to protect that cache. `make collation-shootout-matrix` measures host and Nelibc
+use temporary locale objects. `src/string_locale_lock.nelua` protects the cache with a
+host pthread mutex. It also supplies per-thread storage for `strtok` and
+`strsignal`. `make collation-shootout-matrix` measures host and Nelibc
 `strcoll`/`strxfrm` in global and thread-specific locale modes; set
 `COLLATION_LOCALE=de_DE.utf8` to select another installed locale.
 Standalone Nelibc uses unsigned-byte ordering in C and has a German

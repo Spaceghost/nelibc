@@ -71,19 +71,19 @@ mqueue src/mqueue.nelua
 mntent src/mntent.nelua
 unistd src/unistd.nelua
 stdio src/stdio.nelua
+stdio_lock src/stdio_lock.nelua
+stdio_startup_stub src/stdio_startup_stub.nelua
 math_core src/math_core.nelua
 fenv src/fenv_standalone.nelua
 '
 echo "$MODULES" | while read -r name source; do
   [ -n "$name" ] || continue
   set --
-  case "$name" in unistd|stdio) set -- -D NELIBC_STANDALONE=true ;; esac
+  case "$name" in unistd|stdio|stdio_lock) set -- -D NELIBC_STANDALONE=true ;; esac
   $NELUA -c -r "$@" -o "$OUT/src/$name.c" "$source"
 done
 
-for c in credential_adapter stdio_lock_standalone \
-    stdio_startup_stub environment_adapter \
-    complex_abi; do
+for c in credential_adapter environment_adapter complex_abi; do
   cp "src/$c.c" "$OUT/src/$c.c"
 done
 cp src/alloc/standalone_exports.c "$OUT/src/alloc_exports.c"
