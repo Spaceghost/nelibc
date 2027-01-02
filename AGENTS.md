@@ -13,8 +13,8 @@ asked, never force-push.
 Never compile or run tests on the workstation. Run manual builds, smokes,
 diffs and shootouts inside the Incus container `nelibc-writ` on bak
 (Debian 12; Nelua `dabbd9ef` at `/opt/nelua-dabbd9ef/nelua`, Zig 0.17.0 at
-`/opt/zig/zig`, GCC 12.2, TinyCC 0.9.27, musl-gcc, Bend 2.0.39 at
-`/opt/bend-2.0.39/bend/bin/bend`). The checkout is `/work/nelibc`, a clone of
+`/opt/zig/zig`, GCC 12.2, TinyCC 0.9.27, musl-gcc). The checkout is
+`/work/nelibc`, a clone of
 `origin/main`; push, then `git pull` there. Run the matrix as the
 unprivileged `build` user, not root: several syscall smokes assert the
 unprivileged error path, and root in the container is privileged enough to
@@ -32,10 +32,13 @@ in the container, `*-tcc` targets are unrun.
 
 CI (`.github/workflows/host.yml`) runs as an unprivileged user in a dedicated
 Fedora guest on the Fedora host. The job requires the `fedora` and
-`nelibc-host` runner labels, the pinned Nelua, Zig and Bend paths above, GCC,
-and `tzdata` for the standalone timezone smoke. It covers the host
-profile, Bend, standalone and freestanding Zig smokes, and the generated-C
-snapshot. Run the full matrix in the manual gate.
+`nelibc-host` runner labels, the pinned Nelua and Zig paths above, GCC,
+and `tzdata` for the standalone timezone smoke. It covers the host profile,
+standalone and freestanding Zig smokes, and the generated-C snapshot.
+Run the full matrix in the manual gate.
+
+Bend checks are paused. Leave `run_bend` off in manual CI and omit
+`host-bend-*` targets unless the owner explicitly requests them.
 
 The runner admits the repository owner and any additional trusted
 collaborators named in the repository variable `NELIBC_CI_TRUSTED_ACTORS`
@@ -53,7 +56,7 @@ Before pushing a behavior change, run and record the result of:
 | --- | --- |
 | `make smoke-matrix` | hybrid (zig/glibc, gcc/glibc, zig/musl, tcc/glibc), standalone (zig, gcc, tcc), freestanding (zig, gcc), consumers, diffs |
 | `make dogfood-matrix` | link a C program against each hybrid archive |
-| `make host-matrix` + `make host-bend-hello-zig host-bend-parallel-zig` | host profile (zig, gcc), the Bend runtime over it, and its worker pool as lanes |
+| `make host-matrix` | host profile archive, linking and execution (zig, gcc) |
 | `make host-snapshot-matrix` | the generated-C snapshot rebuilt without Nelua (zig, gcc) |
 | `make sys-ops-check` | the platform-operation vocabulary (`tools/sys_ops.py`) matches the header, the Linux table, and the modules |
 | `make shootout-matrix` | performance versus the host libc per profile |

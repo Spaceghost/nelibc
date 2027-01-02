@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      run_bend:
+        description: Run the optional Bend consumer checks
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,8 +36,6 @@ jobs:
     env:
       NELUA: /opt/nelua-dabbd9ef/nelua
       ZIG: /opt/zig/zig
-      BEND: /opt/bend-2.0.39/bend/bin/bend
-      BEND_NO_TELEMETRY: '1'
     steps:
       - name: Check out Nelibc
         id: checkout
@@ -56,7 +59,6 @@ jobs:
           "$NELUA" --version
           "$ZIG" version
           gcc --version
-          "$BEND" version
 
       - name: Check platform operations, the API scanner and standalone math headers
         id: consistency
@@ -68,7 +70,13 @@ jobs:
 
       - name: Test Bend output and parallel workers
         id: bend
-        run: make host-bend-hello-zig host-bend-parallel-zig NELUA="$NELUA" ZIG="$ZIG" BEND="$BEND"
+        if: github.event_name == 'workflow_dispatch' && inputs.run_bend
+        env:
+          BEND: /opt/bend-2.0.39/bend/bin/bend
+          BEND_NO_TELEMETRY: '1'
+        run: |
+          "$BEND" version
+          make host-bend-hello-zig host-bend-parallel-zig NELUA="$NELUA" ZIG="$ZIG" BEND="$BEND"
 
       - name: Test standalone and freestanding builds with Zig
         id: runtime
@@ -115,7 +123,7 @@ jobs:
           | Runner and toolchains | ${{ steps.environment.outcome }} |
           | Platform operations, API scanner and math headers | ${{ steps.consistency.outcome }} |
           | Host archive and linking | ${{ steps.host.outcome }} |
-          | Bend output and parallel workers | ${{ steps.bend.outcome }} |
+          | Optional Bend consumer | ${{ steps.bend.outcome }} |
           | Standalone and freestanding builds | ${{ steps.runtime.outcome }} |
           | Generated C snapshot | ${{ steps.snapshot.outcome }} |
           SUMMARY

@@ -163,13 +163,24 @@ still runs.
 
 ```sh
 make host-matrix
+make host-snapshot-matrix
+```
+
+`host-matrix` runs the Zig and GCC archive, link and execution checks.
+`host-snapshot-matrix` checks both compilers against the generated C.
+
+### Optional Bend consumer
+
+These tests are paused for routine builds. They run only when requested
+directly or when a maintainer selects `run_bend` in a manual CI run.
+
+```sh
 make -j3 host-bend-hello-zig host-bend-parallel-zig BEND=/path/to/bend
 make host-bend-run-zig BEND_C=program.c BEND_OUT=build/my-program \
   BEND_ARGS='+RTS --threads 1 --gpu off'
 ```
 
-`host-matrix` runs the Zig and GCC archive, link and execution checks. The
-two Bend smokes require the Bend compiler. They emit C on each run and
+The two Bend smokes require the Bend compiler. They emit C on each run and
 check `hi` and `65536` respectively. Requesting the Bend and standalone
 targets in one Make invocation lets the consumers share a single build
 of each archive.
@@ -202,8 +213,8 @@ needs a clang-based driver (`zig cc`) for `musttail`.
 
 ## Evidence
 
-The [December integration report](integration-gate-20261227.md) covers the
-current archive, both Bend programs and the generated-C snapshot.
+The [January integration report](integration-gate-20270102-locales.md)
+records the host and snapshot checks and the Bend tests run before the pause.
 
 Recorded on 2026-11-04 in an Incus container (Debian 12, bak) with Nelua
 `3c29419` (Spaceghost/nelua-lang, the Drift pin), Zig 0.17.0, GCC 12.2, Bend

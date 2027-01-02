@@ -160,9 +160,9 @@ make smoke-standalone-armv7-gcc ARMV7_RUN=qemu-arm-static
 | Write a network client | [Resolve a hostname](docs/quickstart.md#resolve-a-hostname-with-standalone-nelibc) · [Parse a DNS reply](docs/quickstart.md#read-an-existing-dns-reply) |
 | Run a threaded runtime on your own kernel | [Provide memory, clock and console callbacks](docs/host-profile.md) · [Inspect the C interface](include/nelibc_host.h) |
 
-The host profile runs [Bend](https://github.com/bendlang/bend) workers as
-cooperative lanes on one hardware thread. The [integration run](docs/integration-gate-20270102.md#host-profile-and-compiler-compatibility)
-checks both console output and parallel work.
+The host profile runs cooperative threads on a single hardware thread.
+Use [the host checks](docs/host-profile.md#build-and-check) to test the
+callback interface and rebuild the generated C snapshot with GCC and Zig.
 
 <details>
 <summary><strong>Bootstrap Nelua</strong> · Rebuild Nelibc with a compiler running on Nelibc</summary>
